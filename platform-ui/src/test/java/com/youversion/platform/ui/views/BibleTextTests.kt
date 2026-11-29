@@ -2375,6 +2375,22 @@ class BibleTextTests {
     }
 
     @Test
+    fun `highlightColorsForReference draws the first of two highlights on the same verse`() {
+        val colors =
+            highlightColorsForReference(
+                cachedHighlights =
+                    listOf(
+                        cachedHighlight(verse = 1, hexColor = "#ffec5b"),
+                        cachedHighlight(verse = 1, hexColor = "#b4ffc1"),
+                    ),
+                reference = chapterReference,
+                readerColorScheme = PureWhite,
+            )
+
+        assertEquals(Color(0xFFFFEC5B), colors.values.single())
+    }
+
+    @Test
     fun `highlighted verses render on text blocks`() {
         coEvery { mockVersionRepository.version(any()) } returns ltrVersion
         coEvery {
