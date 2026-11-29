@@ -597,7 +597,9 @@ class BibleReaderViewModelNotesTests {
 
         viewModel.onAction(Action.DismissNoteSaveError)
         viewModel.onAction(Action.SaveNote)
-        assertEquals("Born of the Spirit", createdRequests.single().content)
+        val created = createdRequests.single()
+        assertEquals("Born of the Spirit", created.content)
+        assertEquals(savedNote.references, created.references)
         assertNull(state.noteDraft)
     }
 

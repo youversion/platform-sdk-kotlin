@@ -788,8 +788,8 @@ internal class BibleReaderViewModel(
      * Without the write permission the draft is held, text included, while the reader grants it, and reopens once it
      * lands. A failure keeps the draft, request id included, so retrying cannot create the note twice. Success closes
      * the composer; the note indicators then reload the chapter's notes and highlights. An edited note the server no
-     * longer has, such as one deleted on another device, leaves the list and its edit becomes a new note, with the
-     * error shown, so saving again creates it instead of failing forever.
+     * longer has, such as one deleted on another device, leaves the list and its edit becomes a new note on the same
+     * passage, with the error shown, so saving again creates it instead of failing forever.
      */
     private fun saveNote() {
         val draft = _state.value.noteDraft ?: return
@@ -811,7 +811,14 @@ internal class BibleReaderViewModel(
         }
         mutateNote(draft, draft.copy(isSaving = true), "Failed to save note", save) {
             if (editingNote != null && isEditingNoteGone) {
-                _state.update { it.copy(noteDraft = draft.forgetting(editingNote).copy(showsSaveError = true)) }
+                val references = editingNote.references.orEmpty().ifEmpty { draft.references }
+                val newNote =
+                    draft.forgetting(editingNote).copy(
+                        references = references,
+                        referenceTitle = noteReferenceTitle(references),
+                        showsSaveError = true,
+                    )
+                _state.update { it.copy(noteDraft = newNote) }
             } else {
                 _state.update { it.copy(noteDraft = null) }
                 clearVerseSelection()
