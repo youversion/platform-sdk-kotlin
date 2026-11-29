@@ -567,6 +567,41 @@ class BibleReaderViewModelNotesTests {
     }
 
     @Test
+    fun `deleting the edited note after only a color change keeps just that color`() {
+        editSavedNote()
+        viewModel.onAction(Action.UpdateNote("Born again", isPublic = true, hexColor = "b4ffc1"))
+
+        viewModel.onAction(Action.DeleteSavedNote(savedNote))
+
+        val draft = assertNotNull(state.noteDraft)
+        assertEquals("", draft.content)
+        assertFalse(draft.isPublic)
+        assertEquals("b4ffc1", draft.hexColor)
+    }
+
+    @Test
+    fun `saving an edit to a note deleted elsewhere turns the edit into a new note`() {
+        val changesBefore = NoteChanges.changeCount.value
+        updateNote = { throw mockk<YouVersionNetworkException> { every { statusCode } returns 404 } }
+        editSavedNote()
+        viewModel.onAction(Action.UpdateNote("Born of the Spirit", isPublic = true, hexColor = "FFEC5B"))
+
+        viewModel.onAction(Action.SaveNote)
+
+        val draft = assertNotNull(state.noteDraft)
+        assertTrue(draft.showsSaveError)
+        assertNull(draft.editingNote)
+        assertEquals(listOf(otherNote), draft.savedNotes)
+        assertEquals("Born of the Spirit", draft.content)
+        assertEquals(changesBefore + 1, NoteChanges.changeCount.value)
+
+        viewModel.onAction(Action.DismissNoteSaveError)
+        viewModel.onAction(Action.SaveNote)
+        assertEquals("Born of the Spirit", createdRequests.single().content)
+        assertNull(state.noteDraft)
+    }
+
+    @Test
     fun `a note the server already deleted counts as deleted`() {
         val changesBefore = NoteChanges.changeCount.value
         deleteNote = { throw mockk<YouVersionNetworkException> { every { statusCode } returns 404 } }

@@ -787,22 +787,35 @@ internal class BibleReaderViewModel(
      * Creates the open draft's note, or changes the saved note it is editing, sending only the fields that changed.
      * Without the write permission the draft is held, text included, while the reader grants it, and reopens once it
      * lands. A failure keeps the draft, request id included, so retrying cannot create the note twice. Success closes
-     * the composer; the note indicators then reload the chapter's notes and highlights.
+     * the composer; the note indicators then reload the chapter's notes and highlights. An edited note the server no
+     * longer has, such as one deleted on another device, leaves the list and its edit becomes a new note, with the
+     * error shown, so saving again creates it instead of failing forever.
      */
     private fun saveNote() {
         val draft = _state.value.noteDraft ?: return
         if (!draft.canSave || draft.sessionId != currentSessionId() || !holdNoteDraftUnlessWritable(draft)) return
         val editingNote = draft.editingNote
+        var isEditingNoteGone = false
         val save: suspend () -> Unit = {
             if (editingNote == null) {
                 notesApi.createNote(draft.createRequest())
             } else {
-                notesApi.updateNote(editingNote.id, draft.update())
+                try {
+                    notesApi.updateNote(editingNote.id, draft.update())
+                } catch (e: YouVersionNetworkException) {
+                    if (e.statusCode != HttpURLConnection.HTTP_NOT_FOUND) throw e
+                    isEditingNoteGone = true
+                    NoteChanges.notifyChanged()
+                }
             }
         }
         mutateNote(draft, draft.copy(isSaving = true), "Failed to save note", save) {
-            _state.update { it.copy(noteDraft = null) }
-            clearVerseSelection()
+            if (editingNote != null && isEditingNoteGone) {
+                _state.update { it.copy(noteDraft = draft.forgetting(editingNote).copy(showsSaveError = true)) }
+            } else {
+                _state.update { it.copy(noteDraft = null) }
+                clearVerseSelection()
+            }
         }
     }
 

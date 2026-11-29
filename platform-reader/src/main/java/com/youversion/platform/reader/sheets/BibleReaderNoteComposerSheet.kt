@@ -153,7 +153,11 @@ internal fun BibleReaderNoteComposerSheet(
         ) {
             NoteHeader(
                 referenceTitle =
-                    draft.editingNote?.let { noteReferenceTitle(it.references.orEmpty()) } ?: draft.referenceTitle,
+                    draft.editingNote
+                        ?.references
+                        ?.takeIf { it.isNotEmpty() }
+                        ?.let(noteReferenceTitle)
+                        ?: draft.referenceTitle,
                 isPublic = draft.isPublic,
                 isEnabled = !draft.isBusy,
                 onToggleVisibility = { onUpdate(draft.content, !draft.isPublic, draft.hexColor) },

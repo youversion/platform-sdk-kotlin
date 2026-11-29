@@ -182,6 +182,28 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     @Test
+    fun `an edited note whose passage cannot be read keeps the selection's title`() {
+        draft =
+            draft?.editing(
+                Note(
+                    id = "n2",
+                    title = null,
+                    content = "Unreadable passage",
+                    color = null,
+                    references = null,
+                    languageTag = null,
+                    tags = null,
+                    status = NoteStatus.PRIVATE,
+                    createdTime = null,
+                    updatedTime = null,
+                ),
+            )
+        renderComposer()
+
+        composeTestRule.onNodeWithText("John 3:16").assertIsDisplayed()
+    }
+
+    @Test
     fun `Save waits for a change to the edited note`() {
         renderComposer()
         composeTestRule.onNodeWithTag("saved_note_card").performClick()
