@@ -347,6 +347,8 @@ class BibleReaderViewModelNotesTests {
 
         viewModel.onAction(Action.NoteSignInCompleted)
         assertTrue(state.showVerseActionSheet)
+        viewModel.onAction(Action.ShowSavedNotes(verse1, listOf(mockk<Note>())))
+        assertNull(state.noteDraft)
         viewModel.onAction(Action.StartNote)
         assertTrue(state.shouldStartNoteSignIn)
 

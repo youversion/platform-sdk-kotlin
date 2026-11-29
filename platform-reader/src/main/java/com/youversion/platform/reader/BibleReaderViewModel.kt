@@ -738,13 +738,15 @@ internal class BibleReaderViewModel(
 
     /**
      * Opens the composer for [reference] with the [notes] already attached to it listed below, unless they are empty,
-     * nobody is signed in, or a draft is already open. As in the Swift SDK, the verse selection is left as it is.
+     * nobody is signed in, or a draft is open or held with changes while the reader grants the notes permission.
+     * Opening leaves the verse selection as it is; closing or saving the composer clears it, as in the Swift SDK.
      */
     private fun showSavedNotes(
         reference: BibleReference,
         notes: List<Note>,
     ) {
         if (notes.isEmpty() || !isSignedIn() || _state.value.noteDraft != null) return
+        if (pendingNoteDraft?.hasChanges == true) return
         pendingNoteDraft = null
         val references = listOf(reference)
         val draft =
@@ -758,7 +760,7 @@ internal class BibleReaderViewModel(
         _state.update { it.copy(noteDraft = draft, showVerseActionSheet = false) }
     }
 
-    /** The passage [references] name in the reader's version, with gaps kept, such as `John 3:1-2, 7`. */
+    /** The passage [references] name in the reader's version, with gaps kept, such as `John 3:1-2, John 3:7`. */
     fun noteReferenceTitle(references: List<BibleReference>): String =
         references.joinToString(", ") { reference ->
             bibleVersion?.displayTitle(reference, includesVersionAbbreviation = false) ?: reference.asUSFM
