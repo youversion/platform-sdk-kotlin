@@ -211,6 +211,19 @@ BibleText(
 
 A marked number gets a rounded fill drawn over any highlight. Its tap area is at least 48dp (`minimumTouchTargetSize`), wins over a tap on the verse text around it, and goes to the nearest number where two overlap. TalkBack reads the verse number unless you set `contentDescription`. The style is read on every recomposition, so Compose state it reads, such as `savedVerses` above, updates the marks.
 
+#### Marking Verses with Notes
+
+`BibleTextWithNoteIndicators` marks every verse the signed-in user has a note on, in the displayed Bible version: blue on a plain verse, translucent gray over a highlight. It takes the same parameters as `BibleText`, plus `onNoteIndicatorTap`, which receives the tapped verse and every note attached to it, newest first:
+
+```kotlin
+BibleTextWithNoteIndicators(
+    reference = BibleReference(versionId = 3034, bookUSFM = "JHN", chapter = 3),
+    onNoteIndicatorTap = { verse, notes -> showNotes(verse, notes) },
+)
+```
+
+Notes load only for a signed-in user who granted `YouVersionPermissions.READ_NOTES`. A note created, updated, or deleted through `YouVersionApi.notes` reloads the marks and the chapter's highlights. `BibleReader` shows these marks itself, and tapping one opens the notes composer with the verse's saved notes listed below.
+
 ### Bible Reader
 
 Displays a full Bible reading experience, very similar to the YouVersion Bible app, ready to be added as a tab in your app.
