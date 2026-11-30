@@ -362,9 +362,8 @@ private fun BibleTextContent(
     if (blocksState.loadingPhase != BibleTextLoadingPhase.SUCCESS) {
         placeholder(blocksState.loadingPhase)
     } else {
-        val verseIndicatorTargets = remember { VerseIndicatorTargets() }
         ProvideVersionDirection(isRightToLeft = blocksState.isVersionRightToLeft) {
-            CompositionLocalProvider(LocalVerseIndicatorTargets provides verseIndicatorTargets) {
+            CompositionLocalProvider(LocalVerseIndicatorTargets provides blocksState.verseIndicatorTargets) {
                 Column {
                     blocksState.visibleBlocks.indices.forEach { index ->
                         BibleBlockContent(

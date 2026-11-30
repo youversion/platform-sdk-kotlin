@@ -241,7 +241,7 @@ internal class VerseIndicatorTargets {
             ?.first ?: fallback
 }
 
-/** The tap targets of the [BibleText] being drawn, shared by its blocks so overlapping targets resolve across them. */
+/** The tap targets of the chapter being drawn, shared by its blocks so overlapping targets resolve across them. */
 internal val LocalVerseIndicatorTargets = staticCompositionLocalOf<VerseIndicatorTargets?> { null }
 
 /**

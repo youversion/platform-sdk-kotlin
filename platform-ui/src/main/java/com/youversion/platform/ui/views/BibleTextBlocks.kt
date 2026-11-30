@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,6 +59,8 @@ public class BibleTextBlocksState internal constructor(
     internal val textOptions: BibleTextOptions,
     internal val highlights: Map<BibleReference, Color>,
     internal val isVersionRightToLeft: Boolean,
+    /** The tap targets of every block's verse indicators, shared so overlapping targets resolve across blocks. */
+    internal val verseIndicatorTargets: VerseIndicatorTargets,
 ) {
     // Blocks that render as nothing are dropped up front so an index into this list is also an index into the
     // items the chapter emits, which is what makes a block addressable as a scroll target.
@@ -111,6 +114,7 @@ public fun rememberBibleTextBlocksState(
     var styledOptions by remember(reference) { mutableStateOf(textOptions) }
     var loadingPhase by remember(reference) { mutableStateOf(BibleTextLoadingPhase.INACTIVE) }
     var isVersionRightToLeft by remember { mutableStateOf(false) }
+    val verseIndicatorTargets = remember { VerseIndicatorTargets() }
     val versionRepository: BibleVersionRepository = PlatformKoinGraph.koinApplication.koin.get()
     val chapterRepository: BibleChapterRepository = PlatformKoinGraph.koinApplication.koin.get()
     val highlightsRepository: BibleHighlightsRepository = PlatformKoinGraph.koinApplication.koin.get()
@@ -203,6 +207,7 @@ public fun rememberBibleTextBlocksState(
             textOptions = styledOptions,
             highlights = highlights,
             isVersionRightToLeft = isVersionRightToLeft,
+            verseIndicatorTargets = verseIndicatorTargets,
         )
     }
 }
@@ -276,21 +281,23 @@ public fun LazyListScope.bibleTextBlocks(
             }
 
         ProvideVersionDirection(isRightToLeft = state.isVersionRightToLeft) {
-            Column(modifier = Modifier.fillMaxWidth().alpha(blockAlpha.value).then(focusModifier)) {
-                BibleBlockContent(
-                    visibleBlocks = state.visibleBlocks,
-                    index = index,
-                    textOptions = state.textOptions,
-                    selectedVerses = selectedVerses,
-                    highlights = state.highlights,
-                    focusedReference = fadingFocus,
-                    unfocusedAlpha = unfocusedAlpha.value,
-                    layoutState = layoutState,
-                    onVerseTap = onVerseTap,
-                    onFootnoteTap = onFootnoteTap,
-                    verseIndicatorStyle = verseIndicatorStyle,
-                    onVerseIndicatorTap = onVerseIndicatorTap,
-                )
+            CompositionLocalProvider(LocalVerseIndicatorTargets provides state.verseIndicatorTargets) {
+                Column(modifier = Modifier.fillMaxWidth().alpha(blockAlpha.value).then(focusModifier)) {
+                    BibleBlockContent(
+                        visibleBlocks = state.visibleBlocks,
+                        index = index,
+                        textOptions = state.textOptions,
+                        selectedVerses = selectedVerses,
+                        highlights = state.highlights,
+                        focusedReference = fadingFocus,
+                        unfocusedAlpha = unfocusedAlpha.value,
+                        layoutState = layoutState,
+                        onVerseTap = onVerseTap,
+                        onFootnoteTap = onFootnoteTap,
+                        verseIndicatorStyle = verseIndicatorStyle,
+                        onVerseIndicatorTap = onVerseIndicatorTap,
+                    )
+                }
             }
         }
     }

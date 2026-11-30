@@ -37,6 +37,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollToIndex
@@ -3014,6 +3015,54 @@ class BibleTextTests {
 
         tapCharacter(text, text.indexOf('1'))
         tapCharacter(text, text.indexOf('2'))
+
+        assertEquals(listOf(verse(1), verse(2)), indicatorTaps)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(sdk = [34])
+    fun `in a lazy list a tap where indicators in neighboring blocks overlap reaches the closer number`() {
+        val verses = labeledVerses(listOf("Light.", "Amen."))
+        val secondVerseStart = verses.indexOf(" 2")
+        coEvery { mockVersionRepository.version(any()) } returns ltrVersion
+        coEvery {
+            BibleVersionRendering.textBlocks(any(), any(), any(), any(), any(), any(), any(), any(), any())
+        } returns
+            listOf(
+                annotatedBlock("", marginTop = 0.dp).modified(text = verses.subSequence(0, secondVerseStart)),
+                annotatedBlock(
+                    "",
+                    marginTop = 0.dp,
+                ).modified(text = verses.subSequence(secondVerseStart, verses.length)),
+            )
+        val indicatorTaps = mutableListOf<BibleReference>()
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                val state = rememberBibleTextBlocksState(chapterReference, BibleTextOptions(fontSize = 12.sp))
+                LazyColumn(modifier = Modifier.width(400.dp)) {
+                    bibleTextBlocks(
+                        state = state,
+                        verseIndicatorStyle = { BibleVerseIndicatorStyle(Color.Blue) },
+                        onVerseIndicatorTap = { indicatorTaps += it },
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        val firstTarget = composeTestRule.onNodeWithContentDescription("1").getBoundsInRoot()
+        val secondTarget = composeTestRule.onNodeWithContentDescription("2").getBoundsInRoot()
+        val firstCenter = (firstTarget.top + firstTarget.bottom) / 2
+        assertTrue(secondTarget.top < firstCenter)
+
+        listOf(firstTarget, secondTarget).forEach { target ->
+            val center =
+                with(composeTestRule.density) {
+                    Offset(((target.left + target.right) / 2).toPx(), ((target.top + target.bottom) / 2).toPx())
+                }
+            composeTestRule.onRoot().performTouchInput { click(center) }
+            composeTestRule.waitForIdle()
+        }
 
         assertEquals(listOf(verse(1), verse(2)), indicatorTaps)
     }
