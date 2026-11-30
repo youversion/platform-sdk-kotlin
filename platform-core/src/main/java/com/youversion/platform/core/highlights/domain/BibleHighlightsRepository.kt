@@ -231,7 +231,8 @@ public class BibleHighlightsRepository internal constructor(
      * that load to finish and then starts a single fresh load, so a forced reload always reflects server state fetched
      * after this call rather than being silently dropped. It schedules at most one follow-up load: if another load has
      * already registered by the time the in-flight one finishes, that newer load began after this call and so already
-     * reflects post-call state, and this defers to it instead of chaining more reloads.
+     * reflects post-call state, and this defers to it instead of chaining more reloads. A note change is handled the
+     * same way as [forceReload] when a load is in flight, since that load may have started before the change.
      */
     public fun ensureHighlightsForChapterLoaded(
         reference: BibleReference,
@@ -245,7 +246,8 @@ public class BibleHighlightsRepository internal constructor(
             )
 
         val noteChangeCount = NoteChanges.changeCount.value
-        if (seenNoteChangeCount.getAndSet(noteChangeCount) != noteChangeCount) {
+        val hasNoteChanged = seenNoteChangeCount.getAndSet(noteChangeCount) != noteChangeCount
+        if (hasNoteChanged) {
             cache.forgetRecentChapterFetches()
         }
         if (!forceReload && cache.hasRecentlyLoadedChapter(chapter)) {
@@ -253,7 +255,7 @@ public class BibleHighlightsRepository internal constructor(
         }
         val load = cache.markChapterAsLoading(chapter)
         if (load == null) {
-            if (forceReload) {
+            if (forceReload || hasNoteChanged) {
                 loadScope.launch {
                     cache.awaitChapterLoaded(chapter)
                     cache.markChapterAsLoading(chapter)?.let { freshLoad ->

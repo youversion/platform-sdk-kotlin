@@ -1188,6 +1188,24 @@ class BibleHighlightsRepositoryTests {
         }
 
     @Test
+    fun `a note change during an in-flight load starts a fresh load once that load finishes`() =
+        runTest(testDispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            val api = FakeHighlightsApi(highlightsGate = gate)
+            val repository = repository(api)
+            val chapter = BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 1)
+
+            repository.ensureHighlightsForChapterLoaded(chapter)
+            runCurrent()
+            NoteChanges.notifyChanged()
+            repository.ensureHighlightsForChapterLoaded(chapter)
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(2, api.highlightsCount)
+        }
+
+    @Test
     fun `hasPendingOperations stays true while a claimed batch is still in flight`() =
         runTest(testDispatcher) {
             val createGate = CompletableDeferred<Unit>()
