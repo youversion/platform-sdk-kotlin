@@ -1,5 +1,6 @@
 public final class com/youversion/platform/ui/dataexchange/DataExchangeEffectsKt {
 	public static final fun rememberDataExchange (Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)Lkotlin/jvm/functions/Function2;
+	public static final fun rememberDataExchangeWithPermissionValues (Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)Lkotlin/jvm/functions/Function2;
 }
 
 public final class com/youversion/platform/ui/dataexchange/DataExchangeHandler {
@@ -7,14 +8,18 @@ public final class com/youversion/platform/ui/dataexchange/DataExchangeHandler {
 	public fun <init> (Landroidx/activity/result/ActivityResultRegistry;)V
 	public final fun requestDataExchange (Ljava/util/Set;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun requestDataExchange$default (Lcom/youversion/platform/ui/dataexchange/DataExchangeHandler;Ljava/util/Set;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun requestDataExchangeWithPermissionValues (Ljava/util/Set;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun requestDataExchangeWithPermissionValues$default (Lcom/youversion/platform/ui/dataexchange/DataExchangeHandler;Ljava/util/Set;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
 public final class com/youversion/platform/ui/dataexchange/DataExchangeResult {
 	public static final field $stable I
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getGrantedPermissionValues ()Ljava/util/List;
 	public final fun getGrantedPermissions ()Ljava/util/List;
 	public final fun getStatus ()Lcom/youversion/platform/ui/dataexchange/DataExchangeStatus;
 	public final fun grants (Lcom/youversion/platform/core/users/model/SignInWithYouVersionPermission;)Z
+	public final fun grants (Ljava/lang/String;)Z
 	public fun hashCode ()I
 	public final fun isGranted ()Z
 	public fun toString ()Ljava/lang/String;
@@ -65,6 +70,7 @@ public final class com/youversion/platform/ui/dataexchange/DataExchangeStatus$Un
 
 public final class com/youversion/platform/ui/signin/AuthenticationEffectsKt {
 	public static final fun rememberSignIn (Landroidx/compose/runtime/Composer;I)Lkotlin/jvm/functions/Function2;
+	public static final fun rememberSignInWithPermissionValues (Landroidx/compose/runtime/Composer;I)Lkotlin/jvm/functions/Function2;
 }
 
 public final class com/youversion/platform/ui/signin/ComposableSingletons$SignInErrorAlertKt {
@@ -85,6 +91,7 @@ public final class com/youversion/platform/ui/signin/SignInHandler {
 	public static final field $stable I
 	public fun <init> (Landroid/content/Context;Landroidx/activity/result/ActivityResultRegistry;)V
 	public final fun signIn (Ljava/util/Set;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun signInWithPermissionValues (Ljava/util/Set;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/youversion/platform/ui/signin/SignInViewModel : androidx/lifecycle/AndroidViewModel {
@@ -199,6 +206,7 @@ public final class com/youversion/platform/ui/views/BibleTextFootnoteMode : java
 
 public final class com/youversion/platform/ui/views/BibleTextKt {
 	public static final fun BibleText (Lcom/youversion/platform/core/bibles/domain/BibleReference;Lcom/youversion/platform/ui/views/BibleTextOptions;Ljava/util/Set;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+	public static final fun BibleText (Lcom/youversion/platform/core/bibles/domain/BibleReference;Lcom/youversion/platform/ui/views/BibleTextOptions;Ljava/util/Set;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;III)V
 }
 
 public final class com/youversion/platform/ui/views/BibleTextLoadingPhase : java/lang/Enum {
@@ -210,6 +218,10 @@ public final class com/youversion/platform/ui/views/BibleTextLoadingPhase : java
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/youversion/platform/ui/views/BibleTextLoadingPhase;
 	public static fun values ()[Lcom/youversion/platform/ui/views/BibleTextLoadingPhase;
+}
+
+public final class com/youversion/platform/ui/views/BibleTextNoteIndicatorsKt {
+	public static final fun BibleTextWithNoteIndicators (Lcom/youversion/platform/core/bibles/domain/BibleReference;Lcom/youversion/platform/ui/views/BibleTextOptions;Ljava/util/Set;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class com/youversion/platform/ui/views/BibleTextOptions {
@@ -238,6 +250,19 @@ public final class com/youversion/platform/ui/views/BibleTextOptions {
 public final class com/youversion/platform/ui/views/BibleTextOptions$Companion {
 }
 
+public final class com/youversion/platform/ui/views/BibleVerseIndicatorStyle {
+	public static final field $stable I
+	public synthetic fun <init> (JLandroidx/compose/ui/graphics/Color;JLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (JLandroidx/compose/ui/graphics/Color;JLjava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBackgroundColor-0d7_KjU ()J
+	public final fun getContentDescription ()Ljava/lang/String;
+	public final fun getForegroundColor-QN2ZGVo ()Landroidx/compose/ui/graphics/Color;
+	public final fun getMinimumTouchTargetSize-MYxV2XQ ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/youversion/platform/ui/views/ComposableSingletons$BibleIntroTextKt {
 	public static final field INSTANCE Lcom/youversion/platform/ui/views/ComposableSingletons$BibleIntroTextKt;
 	public fun <init> ()V
@@ -247,7 +272,14 @@ public final class com/youversion/platform/ui/views/ComposableSingletons$BibleIn
 public final class com/youversion/platform/ui/views/ComposableSingletons$BibleTextKt {
 	public static final field INSTANCE Lcom/youversion/platform/ui/views/ComposableSingletons$BibleTextKt;
 	public fun <init> ()V
+	public final fun getLambda$-2053065873$platform_ui_release ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$661006613$platform_ui_release ()Lkotlin/jvm/functions/Function3;
+}
+
+public final class com/youversion/platform/ui/views/ComposableSingletons$BibleTextNoteIndicatorsKt {
+	public static final field INSTANCE Lcom/youversion/platform/ui/views/ComposableSingletons$BibleTextNoteIndicatorsKt;
+	public fun <init> ()V
+	public final fun getLambda$1452712329$platform_ui_release ()Lkotlin/jvm/functions/Function3;
 }
 
 public final class com/youversion/platform/ui/views/ComposableSingletons$SignInWithYouVersionPromptSheetKt {
@@ -266,6 +298,7 @@ public final class com/youversion/platform/ui/views/SignInWithYouVersionButtonDe
 }
 
 public final class com/youversion/platform/ui/views/SignInWithYouVersionButtonKt {
+	public static final fun SignInWithYouVersionButton (Ljava/util/Set;Landroidx/compose/foundation/layout/PaddingValues;Landroidx/compose/ui/graphics/Shape;Lcom/youversion/platform/ui/views/SignInWithYouVersionButtonMode;ZZLkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
 	public static final fun SignInWithYouVersionButton (Lkotlin/jvm/functions/Function0;Landroidx/compose/foundation/layout/PaddingValues;Landroidx/compose/ui/graphics/Shape;Lcom/youversion/platform/ui/views/SignInWithYouVersionButtonMode;ZZLkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
 }
 

@@ -7,32 +7,47 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
+import com.youversion.platform.core.YouVersionPlatformConfiguration
 import com.youversion.platform.core.api.YouVersionApi
+import com.youversion.platform.core.api.YouVersionNetworkException
 import com.youversion.platform.core.bibles.domain.BibleChapterRepository
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.bibles.domain.BibleVersionRepository
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.core.highlights.domain.BibleHighlightsRepository
 import com.youversion.platform.core.highlights.models.BibleHighlight
+import com.youversion.platform.core.highlights.models.highlightRgbOrNull
+import com.youversion.platform.core.highlights.models.isSameHighlightColor
 import com.youversion.platform.core.languages.domain.LanguageRepository
-import com.youversion.platform.core.users.model.SignInWithYouVersionPermission
+import com.youversion.platform.core.notes.api.NoteChanges
+import com.youversion.platform.core.notes.api.NotesApi
+import com.youversion.platform.core.notes.models.Note
+import com.youversion.platform.core.users.model.YouVersionPermissions
 import com.youversion.platform.reader.domain.BibleReaderRepository
 import com.youversion.platform.reader.domain.CopyManager
 import com.youversion.platform.reader.domain.HighlightRequest
+import com.youversion.platform.reader.domain.NoteDraft
 import com.youversion.platform.reader.domain.ShareManager
 import com.youversion.platform.reader.domain.UserSettingsRepository
+import com.youversion.platform.reader.sheets.HighlightColor
+import com.youversion.platform.reader.sheets.HighlightSwatch
 import com.youversion.platform.ui.theme.ReaderTheme
 import com.youversion.platform.ui.theme.ui.BibleReaderTheme
 import com.youversion.platform.ui.views.components.LanguageRowItem
 import com.youversion.platform.ui.views.rendering.BibleVersionRendering
 import com.youversion.platform.ui.views.versions.BibleVersionsViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.net.HttpURLConnection
 
 internal class BibleReaderViewModel(
     bibleReference: BibleReference?,
@@ -48,8 +63,16 @@ internal class BibleReaderViewModel(
     private val shareManager: ShareManager,
     private val isSignedIn: () -> Boolean = { YouVersionApi.isSignedIn },
     private val hasHighlightsPermission: () -> Boolean = {
-        YouVersionApi.hasPermission(SignInWithYouVersionPermission.HIGHLIGHTS)
+        YouVersionApi.hasPermission(YouVersionPermissions.HIGHLIGHTS)
     },
+    private val hasWriteNotesPermission: () -> Boolean = {
+        YouVersionApi.hasPermission(YouVersionPermissions.WRITE_NOTES)
+    },
+    private val isSignInEnabled: () -> Boolean = { YouVersionPlatformConfiguration.isSignInEnabled },
+    private val notesApi: NotesApi = YouVersionApi.notes,
+    private val hasValidToken: suspend () -> Boolean = { YouVersionApi.hasValidToken() },
+    private val currentSessionId: () -> String? = { YouVersionApi.currentSessionId },
+    sessionIdChanges: Flow<String?> = YouVersionPlatformConfiguration.configState.map { currentSessionId() },
 ) : ViewModel() {
     /**
      * A highlight change the reader asked for but that is waiting on the highlights permission. Captured when the
@@ -73,12 +96,20 @@ internal class BibleReaderViewModel(
      * so the dim is seen fading in rather than arriving already applied from behind the sheet.
      */
     private var pendingFocusedReference: BibleReference? = null
+
+    /**
+     * A note the reader started that waits on signing in for the notes permission. Held in memory only, so it survives
+     * the reader being recreated but not the process ending while the browser is open; it holds a selection and no
+     * text yet, so tapping Save again is all that is lost.
+     */
+    private var pendingNoteDraft: NoteDraft? = null
+    private var noteMutationJob: Job? = null
     private val _state: MutableStateFlow<State>
     val state: StateFlow<State> by lazy { _state.asStateFlow() }
 
     /**
      * The signed-in user's cached highlights. Exposed so the verse action sheet recomposes when highlights change and
-     * re-evaluates [isColorPresentOnAnySelectedVerses] / [isColorPresentOnAllSelectedVerses].
+     * re-evaluates [highlightSwatches].
      */
     internal val highlights: StateFlow<List<BibleHighlight>>
         get() = bibleHighlightsRepository.highlights
@@ -126,6 +157,28 @@ internal class BibleReaderViewModel(
         loadLanguages()
         observeHighlightRequest()
         restoreHighlightRequest()
+        sessionIdChanges.onEach(::dropNoteDraftsOfOtherSessions).launchIn(viewModelScope)
+    }
+
+    /**
+     * Drops the drafts that belong to a session other than [sessionId], so a sign-out or another account signing in
+     * never saves or resumes the previous account's note. A pending draft captured while signed out belongs to no
+     * session yet and is bound to the first one that signs in, so it is dropped once that account leaves even if its
+     * notes permission is still pending.
+     */
+    private fun dropNoteDraftsOfOtherSessions(sessionId: String?) {
+        bindPendingNoteDraft(sessionId)
+        if (pendingNoteDraft?.sessionId?.let { it != sessionId } == true) {
+            pendingNoteDraft = null
+            _state.update {
+                it.copy(shouldStartNoteSignIn = false, selectedVerses = emptySet(), showVerseActionSheet = false)
+            }
+        }
+        if (_state.value.noteDraft?.let { it.sessionId != sessionId } == true) {
+            noteMutationJob?.cancel()
+            noteMutationJob = null
+            _state.update { it.copy(noteDraft = null, selectedVerses = emptySet(), showVerseActionSheet = false) }
+        }
     }
 
     /**
@@ -374,12 +427,60 @@ internal class BibleReaderViewModel(
                 shareSelectedVerses()
             }
 
+            is Action.PerformCustomVerseAction -> {
+                performCustomVerseAction(action.verseAction, action.awaitSheetClosed)
+            }
+
             is Action.AddHighlight -> {
                 addHighlight(action.hexColor)
             }
 
             is Action.RemoveHighlight -> {
                 removeHighlight(action.hexColor)
+            }
+
+            is Action.StartNote -> {
+                startNote()
+            }
+
+            is Action.ShowSavedNotes -> {
+                showSavedNotes(action.reference, action.notes)
+            }
+
+            is Action.NoteSignInCompleted -> {
+                continuePendingNote()
+            }
+
+            is Action.UpdateNote -> {
+                updateNoteDraft { it.edited(action.content, action.isPublic, action.hexColor) }
+            }
+
+            is Action.SaveNote -> {
+                saveNote()
+            }
+
+            is Action.EditSavedNote -> {
+                updateNoteDraft { it.editing(action.note) }
+            }
+
+            is Action.DeleteSavedNote -> {
+                deleteSavedNote(action.note)
+            }
+
+            is Action.RequestDismissNote -> {
+                requestDismissNote()
+            }
+
+            is Action.ConfirmDiscardNote -> {
+                discardNote()
+            }
+
+            is Action.CancelDiscardNote -> {
+                updateNoteDraft { it.copy(showsDiscardConfirmation = false) }
+            }
+
+            is Action.DismissNoteSaveError -> {
+                updateNoteDraft { it.copy(showsSaveError = false) }
             }
 
             is Action.SignInCompleted -> {
@@ -431,6 +532,7 @@ internal class BibleReaderViewModel(
 
     private fun toggleVerseSelection(reference: BibleReference) {
         highlightRequest = null
+        pendingNoteDraft = null
         _state.update { currentState ->
             val newSelection =
                 if (currentState.selectedVerses.contains(reference)) {
@@ -446,6 +548,7 @@ internal class BibleReaderViewModel(
     }
 
     private fun clearVerseSelection() {
+        pendingNoteDraft = null
         _state.update {
             it.copy(
                 selectedVerses = emptySet(),
@@ -526,6 +629,7 @@ internal class BibleReaderViewModel(
      */
     private fun continueAfterSignIn() {
         _state.update { it.copy(shouldStartSignIn = false) }
+        continuePendingNote()
         val request = highlightRequest ?: return
         if (!isSignedIn()) {
             highlightRequest = null
@@ -542,6 +646,273 @@ internal class BibleReaderViewModel(
     private fun cancelSignIn() {
         highlightRequest = null
         _state.update { it.copy(shouldStartSignIn = false) }
+        pendingNoteDraft?.let { draft ->
+            pendingNoteDraft = null
+            restoreSelection(draft)
+        }
+    }
+
+    /**
+     * Captures the selection as a note draft and opens the composer, or holds the draft and asks the reader to sign in
+     * when they have no account with the notes permission. As in the Swift SDK, a draft already held for the same
+     * passage is reused, so retrying after a cancelled grant keeps what was typed. A signed-out reader sees the sign-in prompt first; a
+     * signed-in reader goes straight to the browser, since only signing in again grants the notes permission.
+     */
+    private fun startNote() {
+        val selection = _state.value.selectedVerses
+        if (selection.isEmpty()) return
+        val canWriteNotes = isSignedIn() && hasWriteNotesPermission()
+        if (!canWriteNotes && !isSignInEnabled()) return
+        val references = BibleReference.referencesByMerging(selection.toList())
+        val draft =
+            pendingNoteDraft
+                ?.takeIf { it.references == references }
+                ?.let { it.copy(sessionId = it.sessionId ?: currentSessionId()) }
+                ?: NoteDraft(
+                    references = references,
+                    selection = selection,
+                    referenceTitle = noteReferenceTitle(references),
+                    sessionId = currentSessionId(),
+                )
+        if (canWriteNotes) {
+            pendingNoteDraft = null
+            openNoteDraft(draft)
+        } else {
+            pendingNoteDraft = draft
+            val isSignedIn = isSignedIn()
+            _state.update {
+                it.copy(
+                    showVerseActionSheet = false,
+                    shouldStartSignIn = !isSignedIn,
+                    shouldStartNoteSignIn = isSignedIn,
+                )
+            }
+        }
+    }
+
+    /**
+     * Opens a held draft now that the notes permission is available. Called by the reader when the permission lands,
+     * since the sign-in that grants it can finish its token exchange after the browser has already returned. A no-op
+     * when nothing is held or the permission is still absent.
+     */
+    fun openPendingNoteIfPermitted() {
+        if (pendingNoteDraft != null && isSignedIn() && hasWriteNotesPermission()) {
+            continuePendingNote()
+        }
+    }
+
+    /**
+     * Resumes the held draft after a sign-in attempt. It opens only for the account that started it, or for the one
+     * that signed in to continue a signed-out draft, and only once the notes permission was granted. One that landed
+     * in another account drops the draft. Otherwise the reader returns to their selection and the draft stays held
+     * until the permission lands, through [openPendingNoteIfPermitted], or the selection changes.
+     */
+    private fun continuePendingNote() {
+        _state.update { it.copy(shouldStartNoteSignIn = false) }
+        val draft = pendingNoteDraft ?: return
+        val sessionId = currentSessionId()
+        when {
+            draft.sessionId != null && draft.sessionId != sessionId -> {
+                pendingNoteDraft = null
+                clearVerseSelection()
+            }
+
+            isSignedIn() && hasWriteNotesPermission() -> {
+                pendingNoteDraft = null
+                openNoteDraft(draft.copy(sessionId = sessionId))
+            }
+
+            else -> {
+                bindPendingNoteDraft(sessionId)
+                restoreSelection(draft)
+            }
+        }
+    }
+
+    /** Binds a held draft captured while signed out to [sessionId], the first session seen after it. */
+    private fun bindPendingNoteDraft(sessionId: String?) {
+        val draft = pendingNoteDraft ?: return
+        if (draft.sessionId == null && sessionId != null) {
+            pendingNoteDraft = draft.copy(sessionId = sessionId)
+        }
+    }
+
+    private fun openNoteDraft(draft: NoteDraft) {
+        _state.update { it.copy(noteDraft = draft, showVerseActionSheet = false, selectedVerses = draft.selection) }
+    }
+
+    private fun restoreSelection(draft: NoteDraft) {
+        _state.update { it.copy(selectedVerses = draft.selection, showVerseActionSheet = true) }
+    }
+
+    /**
+     * Opens the composer for [reference] with the [notes] already attached to it listed below, unless they are empty,
+     * nobody is signed in, or a draft is open or held with changes while the reader grants the notes permission.
+     * Opening leaves the verse selection as it is; closing or saving the composer clears it, as in the Swift SDK.
+     */
+    private fun showSavedNotes(
+        reference: BibleReference,
+        notes: List<Note>,
+    ) {
+        if (notes.isEmpty() || !isSignedIn() || _state.value.noteDraft != null) return
+        if (pendingNoteDraft?.hasChanges == true) return
+        pendingNoteDraft = null
+        val references = listOf(reference)
+        val draft =
+            NoteDraft(
+                references = references,
+                selection = setOf(reference),
+                referenceTitle = noteReferenceTitle(references),
+                sessionId = currentSessionId(),
+                savedNotes = notes,
+            )
+        _state.update { it.copy(noteDraft = draft, showVerseActionSheet = false) }
+    }
+
+    /** The passage [references] name in the reader's version, with gaps kept, such as `John 3:1-2, John 3:7`. */
+    fun noteReferenceTitle(references: List<BibleReference>): String =
+        references.joinToString(", ") { reference ->
+            bibleVersion?.displayTitle(reference, includesVersionAbbreviation = false) ?: reference.asUSFM
+        }
+
+    /** Applies [change] to the open draft, unless there is none or a save or deletion is in flight. */
+    private fun updateNoteDraft(change: (NoteDraft) -> NoteDraft) {
+        _state.update { state ->
+            val draft = state.noteDraft
+            if (draft == null || draft.isBusy) state else state.copy(noteDraft = change(draft))
+        }
+    }
+
+    /**
+     * Creates the open draft's note, or changes the saved note it is editing, sending only the fields that changed.
+     * Without the write permission the draft is held, text included, while the reader grants it, and reopens once it
+     * lands. A failure keeps the draft, request id included, so retrying cannot create the note twice. Success closes
+     * the composer; the note indicators then reload the chapter's notes and highlights. An edited note the server no
+     * longer has, such as one deleted on another device, leaves the list and its edit becomes a new note on the same
+     * passage, with the error shown, so saving again creates it instead of failing forever.
+     */
+    private fun saveNote() {
+        val draft = _state.value.noteDraft ?: return
+        if (!draft.canSave || draft.sessionId != currentSessionId() || !holdNoteDraftUnlessWritable(draft)) return
+        val editingNote = draft.editingNote
+        var isEditingNoteGone = false
+        val save: suspend () -> Unit = {
+            if (editingNote == null) {
+                notesApi.createNote(draft.createRequest())
+            } else {
+                try {
+                    notesApi.updateNote(editingNote.id, draft.update())
+                } catch (e: YouVersionNetworkException) {
+                    if (e.statusCode != HttpURLConnection.HTTP_NOT_FOUND) throw e
+                    isEditingNoteGone = true
+                    NoteChanges.notifyChanged()
+                }
+            }
+        }
+        mutateNote(draft, draft.copy(isSaving = true), "Failed to save note", save) {
+            if (editingNote != null && isEditingNoteGone) {
+                val references = editingNote.references.orEmpty().ifEmpty { draft.references }
+                val newNote =
+                    draft.forgetting(editingNote).copy(
+                        references = references,
+                        referenceTitle = noteReferenceTitle(references),
+                        showsSaveError = true,
+                    )
+                _state.update { it.copy(noteDraft = newNote) }
+            } else {
+                _state.update { it.copy(noteDraft = null) }
+                clearVerseSelection()
+            }
+        }
+    }
+
+    /**
+     * Deletes [note], one of the open draft's saved notes, keeping the composer and anything the reader typed. It
+     * needs the write permission as saving does, and a failure leaves the note listed. A note the server no longer
+     * has counts as deleted, so retrying a delete whose response was lost does not fail forever.
+     */
+    private fun deleteSavedNote(note: Note) {
+        val draft = _state.value.noteDraft ?: return
+        if (draft.isBusy || draft.sessionId != currentSessionId() || note !in draft.savedNotes) return
+        if (!holdNoteDraftUnlessWritable(draft)) return
+        val delete: suspend () -> Unit = {
+            try {
+                notesApi.deleteNote(note.id)
+            } catch (e: YouVersionNetworkException) {
+                if (e.statusCode != HttpURLConnection.HTTP_NOT_FOUND) throw e
+                NoteChanges.notifyChanged()
+            }
+        }
+        mutateNote(draft, draft.copy(isDeleting = true), "Failed to delete note", delete) {
+            _state.update { state -> state.copy(noteDraft = state.noteDraft?.deleting(note)?.copy(isDeleting = false)) }
+        }
+    }
+
+    /**
+     * Whether the reader can write notes now. Otherwise the open [draft] is held while they sign in for the
+     * permission, or, when sign-in is disabled, shows an error.
+     */
+    private fun holdNoteDraftUnlessWritable(draft: NoteDraft): Boolean {
+        if (hasWriteNotesPermission()) return true
+        if (isSignInEnabled()) {
+            pendingNoteDraft = draft
+            _state.update { it.copy(noteDraft = null, shouldStartNoteSignIn = true) }
+        } else {
+            updateNoteDraft { it.copy(showsSaveError = true) }
+        }
+        return false
+    }
+
+    /**
+     * Shows [busyDraft] while [mutation] runs, then calls [onSuccess] or shows the error over [draft]. A result that
+     * returns after the draft closed or the account changed is ignored.
+     */
+    private fun mutateNote(
+        draft: NoteDraft,
+        busyDraft: NoteDraft,
+        failureMessage: String,
+        mutation: suspend () -> Unit,
+        onSuccess: () -> Unit,
+    ) {
+        _state.update { it.copy(noteDraft = busyDraft.copy(showsSaveError = false)) }
+        noteMutationJob =
+            viewModelScope.launch {
+                val isMutated =
+                    try {
+                        hasValidToken()
+                        mutation()
+                        true
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Logger.w(failureMessage, e)
+                        false
+                    }
+                noteMutationJob = null
+                if (_state.value.noteDraft?.requestId != draft.requestId || draft.sessionId != currentSessionId()) {
+                    return@launch
+                }
+                if (isMutated) {
+                    onSuccess()
+                } else {
+                    _state.update { it.copy(noteDraft = draft.copy(showsSaveError = true)) }
+                }
+            }
+    }
+
+    private fun requestDismissNote() {
+        val draft = _state.value.noteDraft ?: return
+        when {
+            draft.isBusy -> Unit
+            draft.hasChanges -> updateNoteDraft { it.copy(showsDiscardConfirmation = true) }
+            else -> discardNote()
+        }
+    }
+
+    private fun discardNote() {
+        if (_state.value.noteDraft?.isBusy != false) return
+        _state.update { it.copy(noteDraft = null) }
+        clearVerseSelection()
     }
 
     private fun applyHighlight(request: HighlightRequest) {
@@ -577,10 +948,43 @@ internal class BibleReaderViewModel(
     }
 
     /**
-     * Whether [hexColor] is already highlighted on at least one of the currently selected verses. The color picker uses
-     * this to decide whether to offer a remove affordance for the color.
+     * The color picker's swatches for the selection, as the Swift SDK builds them: one per red, green and blue, the
+     * palette in order and then each other color on the selection. A color is selected, and removed when tapped, when
+     * it is on every selected verse or is outside the palette; a palette color on only some of them is added to all.
      */
-    fun isColorPresentOnAnySelectedVerses(hexColor: String): Boolean = selectedVersesWithColor(hexColor).isNotEmpty()
+    fun highlightSwatches(): List<HighlightSwatch> {
+        val paletteHexColors = HighlightColor.entries.map { it.hexColor }
+        val selectedHexColors =
+            _state.value.selectedVerses
+                .flatMap { bibleHighlightsRepository.highlights(overlapping = it) }
+                .map { it.hexColor.lowercase() }
+                .distinct()
+                .filter { highlightRgbOrNull(it) != null }
+                .sortedWith(
+                    compareBy(
+                        { hex ->
+                            paletteHexColors.indexOfFirst { isSameHighlightColor(it, hex) }.takeIf { it >= 0 }
+                                ?: Int.MAX_VALUE
+                        },
+                        { it },
+                    ),
+                )
+        val selectedByRgb = selectedHexColors.reversed().associateBy { highlightRgbOrNull(it) }
+        val availableRgb =
+            paletteHexColors.filterNot { isColorPresentOnAllSelectedVerses(it) }.mapNotNullTo(mutableSetOf()) {
+                highlightRgbOrNull(it)
+            }
+        val seenRgb = mutableSetOf<Long>()
+        return (paletteHexColors + selectedHexColors).mapNotNull { hex ->
+            val rgb = highlightRgbOrNull(hex)?.takeIf { seenRgb.add(it) } ?: return@mapNotNull null
+            val isSelected = rgb !in availableRgb
+            HighlightSwatch(
+                hexColor = if (isSelected) selectedByRgb[rgb] ?: hex else hex,
+                highlightColor = HighlightColor.entries.firstOrNull { highlightRgbOrNull(it.hexColor) == rgb },
+                isSelected = isSelected,
+            )
+        }
+    }
 
     /**
      * Whether [hexColor] is already highlighted on every currently selected verse. Returns false when nothing is
@@ -595,13 +999,8 @@ internal class BibleReaderViewModel(
         _state.value.selectedVerses.filterTo(mutableSetOf()) { reference ->
             bibleHighlightsRepository
                 .highlights(overlapping = reference)
-                .any { isSameHexColor(it.hexColor, hexColor) }
+                .any { isSameHighlightColor(it.hexColor, hexColor) }
         }
-
-    private fun isSameHexColor(
-        first: String,
-        second: String,
-    ): Boolean = first.removePrefix("#").equals(second.removePrefix("#"), ignoreCase = true)
 
     private fun copySelectedVerses() {
         val version = bibleVersion ?: return
@@ -636,6 +1035,20 @@ internal class BibleReaderViewModel(
             if (textSegments.isNotEmpty()) {
                 copyManager.copyText(label = "verse", text = textSegments.joinToString("\n\n"))
             }
+        }
+    }
+
+    private fun performCustomVerseAction(
+        verseAction: BibleReaderVerseAction,
+        awaitSheetClosed: suspend () -> Unit,
+    ) {
+        val selectedVerses = _state.value.selectedVerses.toList()
+        if (selectedVerses.isEmpty()) return
+        val mergedReferences = BibleReference.referencesByMerging(selectedVerses)
+        clearVerseSelection()
+        viewModelScope.launch {
+            awaitSheetClosed()
+            verseAction.onClick?.invoke(mergedReferences)
         }
     }
 
@@ -766,6 +1179,10 @@ internal class BibleReaderViewModel(
         val showDataExchangeConfirmation: Boolean = false,
         val shouldStartDataExchangeFlow: Boolean = false,
         val hasHighlightRequest: Boolean = false,
+        /** The note the composer is showing, or `null` when it is closed. */
+        val noteDraft: NoteDraft? = null,
+        /** Whether a signed-in reader is to be sent to sign in again for the notes permission. */
+        val shouldStartNoteSignIn: Boolean = false,
         val showingIntroFootnotes: Boolean = false,
         val introFootnotes: List<AnnotatedString> = emptyList(),
         val introBookUSFM: String? = null,
@@ -898,6 +1315,15 @@ internal class BibleReaderViewModel(
 
         data object ShareSelectedVerses : Action
 
+        /**
+         * Runs a host app's own verse action: the selection is merged into ranges and cleared, and once
+         * [awaitSheetClosed] returns, handed to the action's callback.
+         */
+        data class PerformCustomVerseAction(
+            val verseAction: BibleReaderVerseAction,
+            val awaitSheetClosed: suspend () -> Unit = {},
+        ) : Action
+
         data class AddHighlight(
             val hexColor: String,
         ) : Action
@@ -905,6 +1331,46 @@ internal class BibleReaderViewModel(
         data class RemoveHighlight(
             val hexColor: String,
         ) : Action
+
+        /** Open the notes composer for the selection, signing in first when the reader cannot save notes yet. */
+        data object StartNote : Action
+
+        /** Open the composer for [reference] with the saved [notes] attached to it, from a tapped note indicator. */
+        data class ShowSavedNotes(
+            val reference: BibleReference,
+            val notes: List<Note>,
+        ) : Action
+
+        /** The sign-in [State.shouldStartNoteSignIn] asked for finished, whether or not it succeeded. */
+        data object NoteSignInCompleted : Action
+
+        /** The reader changed the open draft's text, visibility, or color. */
+        data class UpdateNote(
+            val content: String,
+            val isPublic: Boolean,
+            val hexColor: String?,
+        ) : Action
+
+        data object SaveNote : Action
+
+        /** Load the saved [note] into the composer for editing, replacing any unsaved changes. */
+        data class EditSavedNote(
+            val note: Note,
+        ) : Action
+
+        /** Delete the saved [note] listed below the composer, which the reader has confirmed. */
+        data class DeleteSavedNote(
+            val note: Note,
+        ) : Action
+
+        /** The reader asked to close the composer; unsaved changes are confirmed first. */
+        data object RequestDismissNote : Action
+
+        data object ConfirmDiscardNote : Action
+
+        data object CancelDiscardNote : Action
+
+        data object DismissNoteSaveError : Action
 
         /** A sign-in attempt finished; continue any highlight the reader asked for before signing in. */
         data object SignInCompleted : Action

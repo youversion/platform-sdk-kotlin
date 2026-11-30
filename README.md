@@ -28,6 +28,8 @@ currently not available.
   - [Highlights](#highlights)
   - [Search API](#search-api)
   - [Verse Images API](#verse-images-api)
+  - [Videos API](#videos-api)
+  - [Notes API](#notes-api)
   - [Building SDK Models in Tests](#building-sdk-models-in-tests)
 - [Sample App](#sample-app)
 - [For Different Use Cases](#-for-different-use-cases)
@@ -42,8 +44,10 @@ currently not available.
 ## Features
 - 📖 **Scripture Display** - Easy-to-use Jetpack Compose components for displaying Bible verses, chapters, and passages with `BibleText`
 - 📕 **Bible Reader** - A complete Bible reading experience inside your app with `BibleReader`
-- 🔍 **Search** - Built-in search in `BibleReader`, plus API access to verse and topic search, unified search (verses, topics, and images in one request), and suggested and trending queries
+- 🔍 **Search** - Built-in search in `BibleReader`, plus API access to verse, topic, image, and video search, unified search (verses, topics, images, and videos in one request), and suggested and trending queries
 - 🖼️ **Verse Images** - API access to verse art, filtered by passage and language
+- 🎬 **Videos** - API access to an organization's playlists and to video metadata, thumbnails, and playback streams
+- 📝 **Notes** - API access to list, create, update, and delete the signed-in user's notes, attached to verses
 - 🖍️ **Highlights** - The signed-in user's YouVersion highlights are rendered in `BibleText` and can be created, recolored, and removed from the reader
 - 🔐 **User Authentication** - Seamless "Sign In with YouVersion" integration using `SignInWithYouVersionButton`, with a top-level toggle to disable all sign-in UI
 - 🌅 **Verse of the Day** - Built-in `VerseOfTheDay` component and API access to VOTD data
@@ -191,6 +195,35 @@ fun Demo() {
 
 When the user is signed in and has granted the `highlights` permission, `BibleText` also renders their YouVersion highlights behind the verse text. See [Highlights](#highlights).
 
+#### Marking Verse Numbers
+
+To mark some verse numbers, for example the verses your app has saved something for, pass `verseIndicatorStyle`. It returns a style for a verse, or null to leave its number as it is. Pass `onVerseIndicatorTap` to make the marked numbers tappable:
+
+```kotlin
+BibleText(
+    reference = BibleReference(versionId = 3034, bookUSFM = "JHN", chapter = 3),
+    verseIndicatorStyle = { verse ->
+        if (verse in savedVerses) BibleVerseIndicatorStyle(backgroundColor = Color(0xFFFFE08A)) else null
+    },
+    onVerseIndicatorTap = { verse -> openSavedItem(verse) },
+)
+```
+
+A marked number gets a rounded fill drawn over any highlight. Its tap area is at least 48dp (`minimumTouchTargetSize`), wins over a tap on the verse text around it, and goes to the nearest number where two overlap. TalkBack reads the verse number unless you set `contentDescription`. The style is read on every recomposition, so Compose state it reads, such as `savedVerses` above, updates the marks.
+
+#### Marking Verses with Notes
+
+`BibleTextWithNoteIndicators` marks every verse the signed-in user has a note on, in the displayed Bible version: blue on a plain verse, translucent gray over a highlight. It takes the same parameters as `BibleText`, plus `onNoteIndicatorTap`, which receives the tapped verse and every note attached to it, newest first:
+
+```kotlin
+BibleTextWithNoteIndicators(
+    reference = BibleReference(versionId = 3034, bookUSFM = "JHN", chapter = 3),
+    onNoteIndicatorTap = { verse, notes -> showNotes(verse, notes) },
+)
+```
+
+Notes load only for a signed-in user who granted `YouVersionPermissions.READ_NOTES`. A note created, updated, or deleted through `YouVersionApi.notes` reloads the marks and the chapter's highlights. `BibleReader` shows these marks itself, and tapping one opens the notes composer with the verse's saved notes listed below.
+
 ### Bible Reader
 
 Displays a full Bible reading experience, very similar to the YouVersion Bible app, ready to be added as a tab in your app.
@@ -209,7 +242,7 @@ YouVersionPlatformConfiguration.configure(
     context = this,
     appKey = "YOUR_APP_KEY_HERE",
     appName = "Your App Name",
-    signInPromptMessage = "Sign in to see your **YouVersion** highlights in **Your App Name**",
+    signInPromptMessage = "Sign in to see your **YouVersion** highlights and notes in **Your App Name**",
 )
 ```
 
@@ -224,6 +257,27 @@ BibleReader(
 ```
 
 To offer your own fonts in the reader's font settings sheet, or to render a bottom bar beneath the reader, pass `fontDefinitionProvider` and `bottomBar`.
+
+#### Verse Actions
+
+Selecting verses opens an action sheet that offers Highlight, Save, Copy, and Share by default. Pass `verseActions` to reorder them, leave some out, or add your own:
+
+```kotlin
+BibleReader(
+    verseActions =
+        listOf(
+            BibleReaderVerseAction(id = "bookmark", label = stringResource(R.string.bookmark), icon = Icons.Outlined.BookmarkBorder) { references ->
+                saveBookmark(references)
+            },
+        ) + BibleReaderVerseAction.defaults,
+)
+```
+
+A custom action's callback receives the selected verses, sorted and merged into ranges, once the sheet has closed and the selection has cleared. Labels come from your app and should already be localized. IDs must be unique, and a repeated ID throws `IllegalArgumentException`. An empty list shows no sheet. Highlight is left out for a signed-out reader when sign-in is disabled.
+
+#### Saving Notes
+
+The verse action sheet's Save action opens a notes composer for the selected verses, where the reader adds optional text, a color, and Private or Public visibility. A save with no text saves the passage alone. Saving needs `YouVersionPermissions.WRITE_NOTES`, so the reader's sign-in requests `READ_NOTES` and `WRITE_NOTES` along with its other permissions, and a reader who signed in before your app asked for notes is sent to sign in again. Leave `BibleReaderVerseAction.Save` out of `verseActions` to hide it.
 
 #### Search
 
@@ -368,9 +422,14 @@ class MainActivity : SignInWithYouVersionActivity() {
 
 Use the `SignInWithYouVersionButton` composable in your UI. You can use the `SignInViewModel` to check if the user is already signed in and conditionally display the button.
 
-- `SignInWithYouVersionPermission.PROFILE`: To access the user's name and profile picture.
-- `SignInWithYouVersionPermission.EMAIL`: To access the user's email address.
-- `SignInWithYouVersionPermission.HIGHLIGHTS`: To read and write the user's Bible highlights. See [Highlights](#highlights).
+Permissions are raw string values, and `YouVersionPermissions` names the ones this SDK version knows. Sign-in sends `openid`, `profile`, `email`, `read_notes` and `write_notes` as OAuth scopes and any other value as an optional permission the user may decline, so a new optional permission can be passed as a string before the SDK names it, but a new OAuth scope needs an SDK update:
+
+- `YouVersionPermissions.PROFILE`: To access the user's name and profile picture.
+- `YouVersionPermissions.EMAIL`: To access the user's email address.
+- `YouVersionPermissions.HIGHLIGHTS`: To read and write the user's Bible highlights. See [Highlights](#highlights).
+- `YouVersionPermissions.READ_NOTES` and `WRITE_NOTES`: To read and to change the user's notes. See [Notes API](#notes-api).
+
+The `SignInWithYouVersionPermission` enum is deprecated and no longer gains new values; use the string APIs instead.
 
 ```kotlin
 // ProfileScreen.kt
@@ -378,7 +437,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.youversion.platform.core.users.model.SignInWithYouVersionPermission
+import com.youversion.platform.core.users.model.YouVersionPermissions
 import com.youversion.platform.ui.signin.SignInViewModel
 import com.youversion.platform.ui.views.SignInWithYouVersionButton
 
@@ -398,12 +457,7 @@ fun ProfileScreen() {
         }
     } else {
         SignInWithYouVersionButton(
-            permissions = {
-                setOf(
-                    SignInWithYouVersionPermission.PROFILE,
-                    SignInWithYouVersionPermission.EMAIL
-                )
-            }
+            permissions = setOf(YouVersionPermissions.PROFILE, YouVersionPermissions.EMAIL),
         )
     }
 }
@@ -419,7 +473,7 @@ Highlights belong to the user's YouVersion account, so a highlight created in yo
 
 #### Highlight Permissions
 
-Reading and writing highlights requires the user to be signed in **and** to have granted `SignInWithYouVersionPermission.HIGHLIGHTS`. `BibleReader` asks for it at the moment it is needed, taking one of two routes:
+Reading and writing highlights requires the user to be signed in **and** to have granted `YouVersionPermissions.HIGHLIGHTS`. `BibleReader` asks for it at the moment it is needed, taking one of two routes:
 
 - A **signed-out** user is offered sign-in, with the highlights permission included in the requested permissions. The grant rides along with the sign-in.
 - A **signed-in** user who has not granted it yet is shown a confirmation dialog and then the YouVersion permission page. This is the data exchange flow, and it exists so the user does not have to sign in again just to grant one more permission.
@@ -429,27 +483,27 @@ Both routes return through the same `youversionauth://callback` deep link used b
 To check whether the permission has been granted:
 
 ```kotlin
-val hasHighlightsPermission = YouVersionApi.hasPermission(SignInWithYouVersionPermission.HIGHLIGHTS)
+val hasHighlightsPermission = YouVersionApi.hasPermission(YouVersionPermissions.HIGHLIGHTS)
 ```
 
 #### Requesting the Permission Yourself
 
-Apps that need to start the same permission flow themselves can do it from Compose with `rememberDataExchange`:
+Apps that need to start the same permission flow themselves can do it from Compose with `rememberDataExchangeWithPermissionValues`:
 
 ```kotlin
-import com.youversion.platform.core.users.model.SignInWithYouVersionPermission
-import com.youversion.platform.ui.dataexchange.rememberDataExchange
+import com.youversion.platform.core.users.model.YouVersionPermissions
+import com.youversion.platform.ui.dataexchange.rememberDataExchangeWithPermissionValues
 
 @Composable
 fun AllowHighlightsButton() {
-    val requestDataExchange = rememberDataExchange()
+    val requestDataExchange = rememberDataExchangeWithPermissionValues()
     val coroutineScope = rememberCoroutineScope()
 
     Button(
         onClick = {
             coroutineScope.launch {
-                val result = requestDataExchange(setOf(SignInWithYouVersionPermission.HIGHLIGHTS))
-                if (result?.grants(SignInWithYouVersionPermission.HIGHLIGHTS) == true) {
+                val result = requestDataExchange(setOf(YouVersionPermissions.HIGHLIGHTS))
+                if (result?.grants(YouVersionPermissions.HIGHLIGHTS) == true) {
                     // The grant is already persisted; highlights load on the next read.
                 }
             }
@@ -460,9 +514,9 @@ fun AllowHighlightsButton() {
 }
 ```
 
-Outside Compose, use `DataExchangeHandler(activityResultRegistry).requestDataExchange(...)` directly. Either way the granted permission is persisted for you before the call returns, so a later `YouVersionApi.hasPermission(...)` reflects it without any extra work.
+Outside Compose, use `DataExchangeHandler(activityResultRegistry).requestDataExchangeWithPermissionValues(...)` directly. Either way the granted permission is persisted for you before the call returns, so a later `YouVersionApi.hasPermission(...)` reflects it without any extra work.
 
-> **Note**: Data exchange only works for a user who is **already signed in** — it mints its token from the existing access token. For a signed-out user nothing is presented at all (the result is `DataExchangeStatus.NotStarted`); request `SignInWithYouVersionPermission.HIGHLIGHTS` as part of sign-in instead. `rememberDataExchange` and `DataExchangeHandler` live in `platform-ui`.
+> **Note**: Data exchange only works for a user who is **already signed in** — it mints its token from the existing access token. For a signed-out user nothing is presented at all (the result is `DataExchangeStatus.NotStarted`); request `YouVersionPermissions.HIGHLIGHTS` as part of sign-in instead. `rememberDataExchangeWithPermissionValues` and `DataExchangeHandler` live in `platform-ui`.
 
 #### Highlights API
 
@@ -551,9 +605,35 @@ results.topics.forEach { topic ->
 
 Topic results do not page — there is no page token and no total count. They carry `didYouMean` and `searchInsteadFor` like verse results.
 
+#### Videos
+
+```kotlin
+val firstPage =
+    YouVersionApi.search.videos(
+        query = "prodigal son",
+        organizationIds = listOf("11111111-1111-1111-1111-111111111111"),
+        languageRanges = listOf("es", "en"),
+    )
+firstPage.videos.forEach { video ->
+    println("${video.title} (${video.runtimeSeconds}s)")
+}
+
+val secondPage =
+    firstPage.nextPageToken?.let { token ->
+        YouVersionApi.search.videos(
+            query = "prodigal son",
+            organizationIds = listOf("11111111-1111-1111-1111-111111111111"),
+            languageRanges = listOf("es", "en"),
+            pageToken = token,
+        )
+    }
+```
+
+Each result is a full `Video`, the same type `YouVersionApi.videos.video` returns (see [Videos API](#videos-api)). `organizationIds` are organization UUIDs; leave it empty to search every organization. `languageRanges` defaults to `"en"` and is sent as the `Accept-Language` header, with a descending quality value on every range after the first; only the first ten are sent, and a blank range throws `IllegalArgumentException`. A page token only works with the same `query`, `organizationIds`, and `languageRanges`, but `pageSize` may change between pages. A page with no videos can still carry a `nextPageToken`, so keep paging until it is `null`. Thumbnail URLs in search results carry no `size`, so the platform serves its default rendition.
+
 #### Unified Search
 
-`unified` returns verses, topics, and images from a single request:
+`unified` returns verses, topics, images, and videos from a single request:
 
 ```kotlin
 val results =
@@ -561,13 +641,15 @@ val results =
         query = "peace",
         bibleId = 3034,
         languageRanges = listOf("en"),
-        fields = listOf("verses", "topics", "images"),
+        fields = listOf("verses", "topics", "images", "videos"),
     )
 ```
 
-`fields` names the kinds of result to return — any of `"verses"`, `"topics"`, and `"images"`; leave it empty for every kind. Ask only for the kinds you display. Unified results do not page.
+`fields` names the kinds of result to return — any of `"verses"`, `"topics"`, `"images"`, and `"videos"`; leave it empty for every kind. Ask only for the kinds you display. Unified results do not page.
 
 Each `SearchImage` carries only an `id` and the `passageId` it illustrates — a single verse or a verse range such as `"1CO.13.4-7"`. Pass the `id` to `YouVersionApi.verseImages.verseImage` to get the image's URL, size and attribution (see [Fetching One Image](#fetching-one-image)). `images` is empty wherever the platform does not yet offer image results.
+
+Each `SearchVideo` carries only an `id`. Pass it to `YouVersionApi.videos.video` for the title, thumbnail, and playback streams.
 
 #### User Intent
 
@@ -584,10 +666,10 @@ val heading =
 
 #### Search Error Handling
 
-- Invalid arguments throw `IllegalArgumentException` before any request is made. A `query` must be 1–100 grapheme clusters (characters as the user sees them, so an emoji counts as one) for `verses`, `images`, `topics`, and `unified`, and non-empty for `suggestedQueries`. `bibleId` must be greater than zero, `pageSize` between 1 and 99, and each `languageRanges` entry a well-formed tag or `"*"` to request all languages, with at least one given.
+- Invalid arguments throw `IllegalArgumentException` before any request is made. A `query` must be 1–100 grapheme clusters (characters as the user sees them, so an emoji counts as one) for `verses`, `images`, `topics`, `videos`, and `unified`, and non-empty for `suggestedQueries`. `bibleId` must be greater than zero, each `organizationIds` entry a UUID, `pageSize` between 1 and 99, and each `languageRanges` entry a well-formed tag or `"*"` to request all languages, with at least one given.
 - A request that fails throws `YouVersionNetworkException`: `NOT_PERMITTED` when the app key is invalid or lacks access, `RATE_LIMITED` (429) or `SERVER_ERROR` (5xx), which a later retry may resolve, `REQUEST_REJECTED` for any other 4xx, which a retry usually will not, `REQUEST_FAILED` for any other error response, and `INVALID_RESPONSE` when the response cannot be read.
 - For an error response, the exception also carries `statusCode`, `serverMessage` when the server explains the failure, `retryAfter` when the server asks the app to wait before retrying, and `validationIssues` listing any request parameters the server found invalid.
-- A response with no content (HTTP 204) reports no matches. `trendingQueries` and `suggestedQueries` return an empty list, and `verses`, `images`, `topics`, and `unified` return empty results.
+- A response with no content (HTTP 204) reports no matches. `trendingQueries` and `suggestedQueries` return an empty list, and `verses`, `images`, `topics`, `videos`, and `unified` return empty results.
 
 ### Verse Images API
 
@@ -636,6 +718,116 @@ A `VerseImage` is metadata only; load the picture itself from `imageUrl` with yo
 - Invalid arguments throw `IllegalArgumentException` before any request is made: `passageId`, `pageToken`, and `imageId` must not be blank, and `pageSize` must be between 1 and 99.
 - A request that fails throws `YouVersionNetworkException`: `NOT_PERMITTED` when the app key is invalid or lacks access, `RATE_LIMITED` (429) or `SERVER_ERROR` (5xx), which a later retry may resolve, `REQUEST_REJECTED` for any other 4xx — including a chapter-level `passageId` — which a retry usually will not, `REQUEST_FAILED` for any other error response, and `INVALID_RESPONSE` when the response cannot be read.
 - For an error response, the exception also carries `statusCode`, `serverMessage` when the server explains the failure, `retryAfter` when the server asks the app to wait before retrying, and `validationIssues` listing any request parameters the server found invalid.
+
+### Videos API
+
+An organization's playlists and videos are available through `YouVersionApi.videos`, which is part of `platform-core`. All calls are suspend functions and need only a configured app key — the user does not have to be signed in.
+
+#### Playlists
+
+```kotlin
+val firstPage = YouVersionApi.videos.playlists(organizationId = organizationId, pageSize = 20)
+firstPage.data.forEach { playlist ->
+    println("${playlist.title}: ${playlist.total} videos")
+}
+
+val secondPage =
+    firstPage.nextPageToken?.let { token ->
+        YouVersionApi.videos.playlists(organizationId = organizationId, pageSize = 20, pageToken = token)
+    }
+
+val playlist = YouVersionApi.videos.playlist(organizationId = organizationId, id = 7)
+```
+
+- `fields` names the playlist fields to return — any of `"id"`, `"title"`, `"description"`, `"type"`, `"total"`, and `"videos"`. Fields left out are `null`. Naming one to three fields without a `pageSize` returns every remaining playlist in one page.
+- `pageSize` (1–99) and `pageToken` page through the playlists. Keep the same `fields` and `pageSize` when continuing. An organization with no playlists returns an empty page.
+- `languageRanges` chooses the language of titles and descriptions for `playlists` and `playlist`. It is sent as `Accept-Language`, with a descending quality value on every range after the first; only the first ten are sent, and blank ranges are dropped, so a list with no non-blank range leaves the header off. It defaults to the device's language, then that language without its region, then `"en"` (for example `es-MX, es, en`), because a request without the header can currently return an empty page even when playlists exist.
+- `videoIds` lists the playlist's videos in order; pass each to `video`.
+
+#### Fetching One Video
+
+```kotlin
+val video = YouVersionApi.videos.video(id = videoId, thumbnailSize = VideoThumbnailSize.card)
+val stream = video.playbackSources.firstOrNull { it.format == "hls" }
+```
+
+A `Video` carries its title, description, the USFM `references` it covers, `runtimeSeconds`, a `thumbnail`, the full-length `playbackSources`, the `playbackPreviewSources`, and a `shareUrl`. Video ids are opaque and are reissued with each response, so use the latest one rather than storing it.
+
+`thumbnailSize` picks the thumbnail rendition — `VideoThumbnailSize.thumb`, `card`, or `full` — by setting `size` on `thumbnail.url`. Leave it `null` to remove `size`, so the platform serves its default rendition. `thumbnail.width`, `height`, and `aspectRatio` describe the original image.
+
+#### Videos Error Handling
+
+- Invalid arguments throw `IllegalArgumentException` before any request is made: `organizationId` and `id` must not be empty, `fields` must not be empty or name an unknown field, and `pageSize` must be between 1 and 99.
+- A request that fails throws `YouVersionNetworkException`: `NOT_PERMITTED` when the app key is invalid or lacks access, `RATE_LIMITED` (429) or `SERVER_ERROR` (5xx), which a later retry may resolve, `REQUEST_REJECTED` for any other 4xx, which a retry usually will not, `REQUEST_FAILED` for any other error response, and `INVALID_RESPONSE` when the response — including a video's thumbnail URL — cannot be read.
+
+### Notes API
+
+The signed-in user's notes are available through `YouVersionApi.notes`, which is part of `platform-core`. All calls are suspend functions that need a configured app key and a signed-in user.
+
+#### Notes Permissions
+
+Reading notes needs `YouVersionPermissions.READ_NOTES`, and creating, updating, and deleting them need `WRITE_NOTES`. Both are OAuth scopes, so request them when the user signs in; existing sign-ins do not gain them, and the data exchange flow does not grant them.
+
+```kotlin
+SignInWithYouVersionButton(
+    permissions =
+        setOf(
+            YouVersionPermissions.PROFILE,
+            YouVersionPermissions.READ_NOTES,
+            YouVersionPermissions.WRITE_NOTES,
+        ),
+)
+```
+
+Call `YouVersionApi.hasValidToken()` before a notes call to refresh an access token that is about to expire.
+
+#### Listing Notes
+
+```kotlin
+val notes = mutableListOf<Note>()
+var pageToken: String? = null
+do {
+    val page = YouVersionApi.notes.notes(versionId = 111, pageSize = 50, pageToken = pageToken)
+    notes += page.data
+    pageToken = page.nextPageToken
+} while (pageToken != null)
+
+val john3 = YouVersionApi.notes.notes(references = listOf(BibleReference(111, "JHN", 3, 16)))
+```
+
+- `versionId` returns only notes attached to that version; leave it `null` for every note, including notes with no attachment.
+- `references` returns the notes attached to any of the given verses, ranges, or whole chapter, which must all be in one version, book, and chapter. Set `isAnyVersion = true` to match those verses in every version.
+- Notes come newest first. `pageSize` (1–99) and `pageToken` page through them. Keep following `nextPageToken` until it is `null`, even past an empty page, and keep the same filters on every page.
+- A `Note` carries its `content`, `title`, `color`, `tags`, `languageTag`, `status` (`NoteStatus.PRIVATE` or `PUBLIC`), timestamps, and the `references` it is attached to. Attached verses from one chapter keep their gaps, so verses 1–3 and 7 come back as two references. A note whose attachment cannot be read still loads, with `references` set to `null`.
+
+#### Creating, Updating, and Deleting Notes
+
+```kotlin
+val request = NoteCreateRequest(
+    content = "For God so loved the world",
+    status = NoteStatus.PRIVATE,
+    references = listOf(BibleReference(111, "JHN", 3, 16)),
+)
+val note = YouVersionApi.notes.createNote(request)
+
+val updated = YouVersionApi.notes.updateNote(
+    id = note.id,
+    update = NoteUpdate(title = NoteUpdate.Field.Clear, tags = NoteUpdate.Field.Value(listOf("faith"))),
+)
+
+YouVersionApi.notes.deleteNote(note.id)
+```
+
+An empty `content` saves the attached passage without text.
+
+- Retry a failed create with the same `NoteCreateRequest`: its `requestId` stays the same, so the server creates the note at most once.
+- `NoteUpdate` changes only the fields it names. A `null` field is left unchanged, `Field.Clear` removes the value, and `Field.Value` replaces it. Use `Field.Clear`, not an empty list, to remove a note's attachment.
+
+#### Notes Error Handling
+
+- Invalid arguments throw `IllegalArgumentException` before any request is made: ids must not be empty, `pageSize` must be between 1 and 99, references must be nonempty and in one version, book, and chapter, an attachment cannot be a whole chapter, `content` must not be empty, and an update must change something.
+- A request that fails throws `YouVersionNetworkException`: `MISSING_AUTHENTICATION` when no user is signed in or the server answers 401, which a sign-in or token refresh may resolve (an invalid app key also answers 401); `NOT_PERMITTED` when the server answers 403 because the user has not granted the notes permission the call needs; `RATE_LIMITED` (429) or `SERVER_ERROR` (5xx), which a later retry may resolve; `REQUEST_REJECTED` for any other 4xx, such as deleting a note that no longer exists (`statusCode` 404); and `INVALID_RESPONSE` when the response cannot be read.
+- A request that never gets a response, such as when the device is offline, throws the HTTP client's own exception, such as an `IOException`, rather than `YouVersionNetworkException`.
 
 ### Building SDK Models in Tests
 

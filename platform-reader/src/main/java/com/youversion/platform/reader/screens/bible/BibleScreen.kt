@@ -62,8 +62,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.youversion.platform.core.YouVersionPlatformConfiguration
 import com.youversion.platform.core.bibles.models.BibleVersion
-import com.youversion.platform.core.users.model.SignInWithYouVersionPermission
+import com.youversion.platform.core.users.model.YouVersionPermissions
 import com.youversion.platform.reader.BibleReaderSearchViewModel
+import com.youversion.platform.reader.BibleReaderVerseAction
 import com.youversion.platform.reader.BibleReaderViewModel
 import com.youversion.platform.reader.R
 import com.youversion.platform.reader.components.BibleReaderBanner
@@ -74,16 +75,16 @@ import com.youversion.platform.reader.components.PassageSelectionDefaults
 import com.youversion.platform.reader.sheets.BibleReaderFontSettingsSheet
 import com.youversion.platform.reader.sheets.BibleReaderFootnotesSheet
 import com.youversion.platform.reader.sheets.BibleReaderIntroFootnotesSheet
+import com.youversion.platform.reader.sheets.BibleReaderNoteComposerSheet
 import com.youversion.platform.reader.sheets.BibleReaderSearchSheet
 import com.youversion.platform.reader.sheets.BibleReaderVerseActionSheet
 import com.youversion.platform.reader.sheets.DataExchangeConfirmationDialog
-import com.youversion.platform.reader.sheets.HighlightColor
 import com.youversion.platform.ui.dataexchange.DataExchangeStatus
-import com.youversion.platform.ui.dataexchange.rememberDataExchange
+import com.youversion.platform.ui.dataexchange.rememberDataExchangeWithPermissionValues
 import com.youversion.platform.ui.signin.SignInErrorAlert
 import com.youversion.platform.ui.signin.SignInViewModel
 import com.youversion.platform.ui.signin.SignOutConfirmationAlert
-import com.youversion.platform.ui.signin.rememberSignIn
+import com.youversion.platform.ui.signin.rememberSignInWithPermissionValues
 import com.youversion.platform.ui.theme.ui.BibleReaderTheme
 import com.youversion.platform.ui.views.BibleIntroText
 import com.youversion.platform.ui.views.BibleTextFootnoteMode
@@ -91,19 +92,27 @@ import com.youversion.platform.ui.views.BibleTextLoadingPhase
 import com.youversion.platform.ui.views.BibleTextOptions
 import com.youversion.platform.ui.views.SignInWithYouVersionPromptSheet
 import com.youversion.platform.ui.views.bibleTextBlocks
+import com.youversion.platform.ui.views.rememberBibleNoteIndicators
 import com.youversion.platform.ui.views.rememberBibleTextBlocksState
 import com.youversion.platform.ui.views.rememberBibleTextLayoutState
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 // The chapter header is the one item the list emits ahead of the blocks, so a block's scroll target is its own
 // index plus this.
 private const val CHAPTER_HEADER_ITEM_COUNT = 1
 
+// How long a host's verse action waits for the action sheet to close, so a reader that leaves mid-animation still
+// gets the action rather than losing it.
+private const val VERSE_ACTION_SHEET_CLOSE_TIMEOUT_MILLIS = 1_000L
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BibleScreen(
     viewModel: BibleReaderViewModel,
+    verseActions: List<BibleReaderVerseAction> = BibleReaderVerseAction.defaults,
     bottomBar: @Composable (() -> Unit)? = null,
     onReferencesClick: () -> Unit,
     onVersionsClick: () -> Unit,
@@ -112,14 +121,7 @@ internal fun BibleScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val highlights by viewModel.highlights.collectAsStateWithLifecycle()
 
-    val colorsToRemove =
-        remember(state.selectedVerses, highlights) {
-            HighlightColor.entries.filter { viewModel.isColorPresentOnAnySelectedVerses(it.hexColor) }
-        }
-    val colorsToAdd =
-        remember(state.selectedVerses, highlights) {
-            HighlightColor.entries.filter { !viewModel.isColorPresentOnAllSelectedVerses(it.hexColor) }
-        }
+    val highlightSwatches = remember(state.selectedVerses, highlights) { viewModel.highlightSwatches() }
 
     val signInViewModel = viewModel<SignInViewModel>()
     val signInState by signInViewModel.state.collectAsStateWithLifecycle()
@@ -134,11 +136,13 @@ internal fun BibleScreen(
     var showSignInError by rememberSaveable { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
-    val signIn = rememberSignIn()
+    val signIn = rememberSignInWithPermissionValues()
     val permissions =
         setOf(
-            SignInWithYouVersionPermission.PROFILE,
-            SignInWithYouVersionPermission.HIGHLIGHTS,
+            YouVersionPermissions.PROFILE,
+            YouVersionPermissions.HIGHLIGHTS,
+            YouVersionPermissions.READ_NOTES,
+            YouVersionPermissions.WRITE_NOTES,
         )
 
     fun launchSignIn(onComplete: () -> Unit = {}) {
@@ -158,11 +162,15 @@ internal fun BibleScreen(
     // which reads the permission both routes persist before the reader can resume: a grant applies the pending
     // highlight, a dismissal or cancellation reads no grant and clears it.
     val isDataExchangeInProgress = rememberSaveable { mutableStateOf(false) }
-    val requestDataExchange = rememberDataExchange(onBrowserOpened = { isDataExchangeInProgress.value = true })
+    val requestDataExchange =
+        rememberDataExchangeWithPermissionValues(onBrowserOpened = {
+            isDataExchangeInProgress.value =
+                true
+        })
     LaunchedEffect(state.shouldStartDataExchangeFlow) {
         if (!state.shouldStartDataExchangeFlow) return@LaunchedEffect
-        val result = requestDataExchange(setOf(SignInWithYouVersionPermission.HIGHLIGHTS))
-        val isHighlightsGranted = result?.grants(SignInWithYouVersionPermission.HIGHLIGHTS) == true
+        val result = requestDataExchange(setOf(YouVersionPermissions.HIGHLIGHTS))
+        val isHighlightsGranted = result?.grants(YouVersionPermissions.HIGHLIGHTS) == true
         // A null result means there was no launcher to open the browser with, and NotStarted means the flow could not
         // be started; either way nothing was asked and no resume will follow, so end the flow here rather than leaving
         // the reader waiting on a prompt it never saw.
@@ -186,8 +194,8 @@ internal fun BibleScreen(
                     isDataExchangeInProgress.value = false
                     val isHighlightsGranted =
                         YouVersionPlatformConfiguration.configState.value
-                            ?.grantedPermissions
-                            ?.contains(SignInWithYouVersionPermission.HIGHLIGHTS) == true
+                            ?.grantedPermissionValues
+                            ?.contains(YouVersionPermissions.HIGHLIGHTS) == true
                     viewModel.onAction(
                         BibleReaderViewModel.Action.DataExchangeCompleted(isHighlightsGranted = isHighlightsGranted),
                     )
@@ -203,7 +211,21 @@ internal fun BibleScreen(
     // recreated during either browser flow.
     val config by YouVersionPlatformConfiguration.configState.collectAsStateWithLifecycle()
     val isHighlightsGranted =
-        config?.grantedPermissions?.contains(SignInWithYouVersionPermission.HIGHLIGHTS) == true
+        config?.grantedPermissionValues?.contains(YouVersionPermissions.HIGHLIGHTS) == true
+    val isWriteNotesGranted = config?.grantedPermissionValues?.contains(YouVersionPermissions.WRITE_NOTES) == true
+    val canWriteNotes = signInState.isSignedIn && isWriteNotesGranted
+
+    LaunchedEffect(isWriteNotesGranted) {
+        if (isWriteNotesGranted) {
+            viewModel.openPendingNoteIfPermitted()
+        }
+    }
+
+    LaunchedEffect(state.shouldStartNoteSignIn) {
+        if (state.shouldStartNoteSignIn) {
+            launchSignIn { viewModel.onAction(BibleReaderViewModel.Action.NoteSignInCompleted) }
+        }
+    }
     LaunchedEffect(isHighlightsGranted, state.hasHighlightRequest) {
         if (isHighlightsGranted && state.hasHighlightRequest) {
             viewModel.applyHighlightRequestIfPermitted()
@@ -241,6 +263,8 @@ internal fun BibleScreen(
             rememberBibleTextBlocksState(reference = state.bibleReference, textOptions = bibleTextOptions)
         }
     val chapterLayout = chapterBlocks?.let { rememberBibleTextLayoutState(it) }
+    val noteIndicators =
+        rememberBibleNoteIndicators(reference = state.bibleReference, textOptions = bibleTextOptions)
     val loadingPhase = chapterBlocks?.loadingPhase ?: introLoadingPhase
     val chapterListState = rememberLazyListState()
 
@@ -307,8 +331,19 @@ internal fun BibleScreen(
         )
     val scaffoldState = rememberBottomSheetScaffoldState(bottomSheetState = bottomSheetState)
 
-    LaunchedEffect(Unit) {
-        snapshotFlow { state.showVerseActionSheet }
+    val shownVerseActions =
+        verseActions.filter {
+            when (it.kind) {
+                BibleReaderVerseAction.Kind.HIGHLIGHT -> showsHighlightColors
+                BibleReaderVerseAction.Kind.SAVE -> canWriteNotes || signInState.isSignInEnabled
+                else -> true
+            }
+        }
+    val hasVerseActions = shownVerseActions.isNotEmpty()
+    val showsVerseActionSheet = state.showVerseActionSheet && hasVerseActions
+
+    LaunchedEffect(hasVerseActions) {
+        snapshotFlow { state.showVerseActionSheet && hasVerseActions }
             .collect { shouldShow ->
                 if (shouldShow) {
                     bottomSheetState.expand()
@@ -318,10 +353,10 @@ internal fun BibleScreen(
             }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(hasVerseActions) {
         snapshotFlow { bottomSheetState.currentValue }
             .collect { sheetValue ->
-                if (sheetValue != SheetValue.Expanded && state.showVerseActionSheet) {
+                if (sheetValue != SheetValue.Expanded && state.showVerseActionSheet && hasVerseActions) {
                     viewModel.onAction(BibleReaderViewModel.Action.ClearVerseSelection)
                 }
             }
@@ -333,7 +368,7 @@ internal fun BibleScreen(
     // here with the same color the modal sheets use.
     val verseActionScrimColor = BottomSheetDefaults.ScrimColor
     val verseActionScrimProgress by animateFloatAsState(
-        targetValue = if (state.showVerseActionSheet) 1f else 0f,
+        targetValue = if (showsVerseActionSheet) 1f else 0f,
         label = "verseActionScrim",
     )
 
@@ -366,8 +401,8 @@ internal fun BibleScreen(
                                 ),
                     )
                     BibleReaderVerseActionSheet(
-                        colorsToRemove = colorsToRemove,
-                        colorsToAdd = colorsToAdd,
+                        actions = shownVerseActions,
+                        highlightSwatches = highlightSwatches,
                         showsHighlightColors = showsHighlightColors,
                         onAddHighlight = {
                             requestHighlight(BibleReaderViewModel.Action.AddHighlight(it))
@@ -375,8 +410,26 @@ internal fun BibleScreen(
                         onRemoveHighlight = {
                             requestHighlight(BibleReaderViewModel.Action.RemoveHighlight(it))
                         },
+                        onSave = { viewModel.onAction(BibleReaderViewModel.Action.StartNote) },
                         onCopy = { viewModel.onAction(BibleReaderViewModel.Action.CopySelectedVerses) },
                         onShare = { viewModel.onAction(BibleReaderViewModel.Action.ShareSelectedVerses) },
+                        onCustomAction = {
+                            viewModel.onAction(
+                                BibleReaderViewModel.Action.PerformCustomVerseAction(
+                                    verseAction = it,
+                                    awaitSheetClosed = {
+                                        withTimeoutOrNull(VERSE_ACTION_SHEET_CLOSE_TIMEOUT_MILLIS) {
+                                            snapshotFlow {
+                                                bottomSheetState.currentValue to bottomSheetState.targetValue
+                                            }.first { (current, target) ->
+                                                current != SheetValue.Expanded &&
+                                                    current == target
+                                            }
+                                        }
+                                    },
+                                ),
+                            )
+                        },
                     )
                 }
             },
@@ -493,6 +546,15 @@ internal fun BibleScreen(
                                         layoutState = chapterLayout,
                                         onVerseTap = { reference, _ ->
                                             viewModel.onAction(BibleReaderViewModel.Action.OnVerseTap(reference))
+                                        },
+                                        verseIndicatorStyle = noteIndicators::style,
+                                        onVerseIndicatorTap = { reference ->
+                                            viewModel.onAction(
+                                                BibleReaderViewModel.Action.ShowSavedNotes(
+                                                    reference = reference,
+                                                    notes = noteIndicators.notes(reference),
+                                                ),
+                                            )
                                         },
                                         onFootnoteTap = { reference, footnotes ->
                                             viewModel.onAction(
@@ -614,6 +676,33 @@ internal fun BibleScreen(
                                     launchSignIn { viewModel.onAction(BibleReaderViewModel.Action.SignInCompleted) }
                                 },
                                 onDismissRequest = { viewModel.onAction(BibleReaderViewModel.Action.CancelSignIn) },
+                            )
+                        }
+
+                        state.noteDraft?.let { draft ->
+                            BibleReaderNoteComposerSheet(
+                                draft = draft,
+                                noteReferenceTitle = viewModel::noteReferenceTitle,
+                                onUpdate = { content, isPublic, hexColor ->
+                                    viewModel.onAction(
+                                        BibleReaderViewModel.Action.UpdateNote(content, isPublic, hexColor),
+                                    )
+                                },
+                                onSave = { viewModel.onAction(BibleReaderViewModel.Action.SaveNote) },
+                                onEditSavedNote = { viewModel.onAction(BibleReaderViewModel.Action.EditSavedNote(it)) },
+                                onDeleteSavedNote = {
+                                    viewModel.onAction(BibleReaderViewModel.Action.DeleteSavedNote(it))
+                                },
+                                onDismissRequest = {
+                                    viewModel.onAction(BibleReaderViewModel.Action.RequestDismissNote)
+                                },
+                                onConfirmDiscard = {
+                                    viewModel.onAction(BibleReaderViewModel.Action.ConfirmDiscardNote)
+                                },
+                                onCancelDiscard = { viewModel.onAction(BibleReaderViewModel.Action.CancelDiscardNote) },
+                                onDismissSaveError = {
+                                    viewModel.onAction(BibleReaderViewModel.Action.DismissNoteSaveError)
+                                },
                             )
                         }
 

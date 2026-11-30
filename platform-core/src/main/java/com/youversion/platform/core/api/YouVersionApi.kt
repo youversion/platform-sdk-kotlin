@@ -9,6 +9,8 @@ import com.youversion.platform.core.highlights.api.HighlightsApi
 import com.youversion.platform.core.highlights.api.HighlightsEndpoints
 import com.youversion.platform.core.languages.api.LanguagesApi
 import com.youversion.platform.core.languages.api.LanguagesEndpoints
+import com.youversion.platform.core.notes.api.NotesApi
+import com.youversion.platform.core.notes.api.NotesEndpoints
 import com.youversion.platform.core.organizations.api.OrganizationsApi
 import com.youversion.platform.core.organizations.api.OrganizationsEndpoints
 import com.youversion.platform.core.search.api.SearchApi
@@ -16,8 +18,11 @@ import com.youversion.platform.core.search.api.SearchEndpoints
 import com.youversion.platform.core.users.api.UsersApi
 import com.youversion.platform.core.users.api.UsersEndpoints
 import com.youversion.platform.core.users.model.SignInWithYouVersionPermission
+import com.youversion.platform.core.users.model.YouVersionPermissions
 import com.youversion.platform.core.verseimages.api.VerseImagesApi
 import com.youversion.platform.core.verseimages.api.VerseImagesEndpoints
+import com.youversion.platform.core.videos.api.VideosApi
+import com.youversion.platform.core.videos.api.VideosEndpoints
 import com.youversion.platform.core.votd.api.VotdApi
 import com.youversion.platform.core.votd.api.VotdEndpoints
 import kotlinx.coroutines.CancellationException
@@ -31,10 +36,12 @@ public object YouVersionApi {
     public val dataExchange: DataExchangeApi = DataExchangeEndpoints
     public val highlights: HighlightsApi = HighlightsEndpoints
     public val languages: LanguagesApi = LanguagesEndpoints
+    public val notes: NotesApi = NotesEndpoints
     public val organizations: OrganizationsApi = OrganizationsEndpoints
     public val search: SearchApi = SearchEndpoints
     public val users: UsersApi = UsersEndpoints
     public val verseImages: VerseImagesApi = VerseImagesEndpoints
+    public val videos: VideosApi = VideosEndpoints
     public val votd: VotdApi = VotdEndpoints
 
     public val isSignedIn: Boolean
@@ -47,7 +54,8 @@ public object YouVersionApi {
      * Bind stored state to this rather than to [UsersApi.currentUserId] when it must not carry across a change of
      * user: an account is nameable only when an ID token is present, so two sessions for different users can both
      * report no account. Those fall back to a token digest, taken over the refresh token where one exists so that
-     * refreshing an access token does not read as a new user.
+     * refreshing an access token does not read as a new user. Tokens the SDK's own refresh obtained keep the id of the
+     * session they were refreshed from, so a refresh that rotates the refresh token does not read as a new user either.
      *
      * The three tokens are read from one configuration snapshot rather than one property at a time, so a sign-in
      * landing mid-read cannot produce an id built from two sessions' tokens — which could name the outgoing user
@@ -56,7 +64,7 @@ public object YouVersionApi {
     public val currentSessionId: String?
         get() =
             YouVersionPlatformConfiguration.configState.value?.let {
-                sessionId(
+                it.refreshedSessionId ?: sessionId(
                     accessToken = it.accessToken,
                     refreshToken = it.refreshToken,
                     idToken = it.idToken,
@@ -87,11 +95,23 @@ public object YouVersionApi {
     /**
      * Whether the signed-in user has granted the given permission to this app.
      *
+     * @param permission The raw value of the permission to check, such as [YouVersionPermissions.READ_NOTES].
+     * @return `true` if the user has granted the permission, `false` otherwise.
+     */
+    public fun hasPermission(permission: String): Boolean =
+        YouVersionPlatformConfiguration.grantedPermissionValues.contains(permission)
+
+    /**
+     * Whether the signed-in user has granted the given permission to this app.
+     *
      * @param permission The permission to check.
      * @return `true` if the user has granted the permission, `false` otherwise.
      */
-    public fun hasPermission(permission: SignInWithYouVersionPermission): Boolean =
-        YouVersionPlatformConfiguration.grantedPermissions.contains(permission)
+    @Deprecated(
+        "Use hasPermission with a raw String permission value instead.",
+        ReplaceWith("hasPermission(permission.rawValue)"),
+    )
+    public fun hasPermission(permission: SignInWithYouVersionPermission): Boolean = hasPermission(permission.rawValue)
 
     /**
      * Checks if the current access token is valid. If the token is expired or close to
@@ -107,10 +127,12 @@ public object YouVersionApi {
             return true
         }
 
+        val sessionId = currentSessionId
         return try {
             val result = users.performRefresh()
 
-            YouVersionPlatformConfiguration.saveAuthData(
+            YouVersionPlatformConfiguration.saveRefreshedAuthData(
+                sessionId = sessionId,
                 accessToken = result.accessToken,
                 refreshToken = result.refreshToken,
                 idToken = result.idToken,

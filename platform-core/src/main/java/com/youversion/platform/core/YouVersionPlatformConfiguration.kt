@@ -8,6 +8,7 @@ import com.youversion.platform.core.api.YouVersionApi
 import com.youversion.platform.core.di.PlatformInternalApi
 import com.youversion.platform.core.di.PlatformKoinGraph
 import com.youversion.platform.core.users.model.SignInWithYouVersionPermission
+import com.youversion.platform.core.users.model.YouVersionPermissions
 import com.youversion.platform.core.utilities.exceptions.YouVersionNotConfiguredException
 import com.youversion.platform.core.utilities.koin.PlatformCoreKoinComponent
 import com.youversion.platform.core.utilities.koin.startCore
@@ -98,9 +99,14 @@ public object YouVersionPlatformConfiguration {
         get() = config?.isSignInEnabled ?: true
 
     /**
-     * The permissions the signed-in user has granted to this app. Empty when signed out, or when
-     * the user has granted nothing.
+     * The raw values of the permissions the signed-in user has granted to this app, such as
+     * [YouVersionPermissions.HIGHLIGHTS]. Empty when signed out, or when the user has granted nothing.
      */
+    public val grantedPermissionValues: Set<String>
+        get() = config?.grantedPermissionValues.orEmpty()
+
+    /** The granted permissions this SDK version names, without the values it does not. */
+    @Deprecated("Use grantedPermissionValues instead.", ReplaceWith("grantedPermissionValues"))
     public val grantedPermissions: Set<SignInWithYouVersionPermission>
         get() = config?.grantedPermissions.orEmpty()
 
@@ -223,10 +229,11 @@ public object YouVersionPlatformConfiguration {
                 refreshToken = refreshToken ?: sessionRepository.refreshToken.takeIf { keepsStoredSession },
                 idToken = idToken ?: sessionRepository.idToken.takeIf { keepsStoredSession },
                 expiryDate = expiryDate ?: sessionRepository.expiryDate.takeIf { keepsStoredSession },
+                refreshedSessionId = sessionRepository.refreshedSessionId.takeIf { keepsStoredSession },
                 permittedLanguageTags = permittedLanguageTags,
                 permittedVersionIds = permittedVersionIds,
                 excludedVersionIds = excludedVersionIds,
-                grantedPermissions = sessionRepository.grantedPermissionValues.toGrantedPermissions(),
+                grantedPermissionValues = sessionRepository.grantedPermissionValues,
                 isSignInEnabled = isSignInEnabled,
                 appName = appName,
                 signInPromptMessage = signInPromptMessage,
@@ -311,7 +318,36 @@ public object YouVersionPlatformConfiguration {
             expiryDate = expiryDate,
             grantedPermissionValues =
                 if (isSameSession) PlatformCoreKoinComponent.sessionRepository.grantedPermissionValues else emptySet(),
+            refreshedSessionId = currentConfig.refreshedSessionId.takeIf { isSameSession },
             persist = persist,
+        )
+    }
+
+    /**
+     * Saves the tokens the SDK's own refresh returned for the session signed in as [sessionId], keeping that session's
+     * identity and granted permissions even when the refresh rotated the refresh token. A refresh token is all that
+     * names a session without an ID token, so without this a rotation would read as another user signing in. Saves
+     * them as [saveAuthData] does instead when no session was signed in or another one signed in while the refresh ran.
+     */
+    internal fun saveRefreshedAuthData(
+        sessionId: String?,
+        accessToken: String?,
+        refreshToken: String?,
+        idToken: String?,
+        expiryDate: Date?,
+    ) {
+        if (sessionId == null || YouVersionApi.currentSessionId != sessionId) {
+            saveAuthData(accessToken, refreshToken, idToken, expiryDate)
+            return
+        }
+        writeAuthData(
+            accessToken = accessToken,
+            refreshToken = refreshToken,
+            idToken = idToken,
+            expiryDate = expiryDate,
+            grantedPermissionValues = PlatformCoreKoinComponent.sessionRepository.grantedPermissionValues,
+            refreshedSessionId = sessionId,
+            persist = true,
         )
     }
 
@@ -328,6 +364,7 @@ public object YouVersionPlatformConfiguration {
         idToken: String?,
         expiryDate: Date?,
         grantedPermissionValues: Set<String>,
+        refreshedSessionId: String?,
         persist: Boolean,
     ) {
         val currentConfig = config ?: throw YouVersionNotConfiguredException()
@@ -338,7 +375,8 @@ public object YouVersionPlatformConfiguration {
                 refreshToken = refreshToken,
                 idToken = idToken,
                 expiryDate = expiryDate,
-                grantedPermissions = grantedPermissionValues.toGrantedPermissions(),
+                grantedPermissionValues = grantedPermissionValues,
+                refreshedSessionId = refreshedSessionId,
             )
 
         if (persist) {
@@ -348,6 +386,7 @@ public object YouVersionPlatformConfiguration {
             sessionRepository.idToken = idToken
             sessionRepository.expiryDate = expiryDate
             sessionRepository.grantedPermissionValues = grantedPermissionValues
+            sessionRepository.refreshedSessionId = refreshedSessionId
         }
     }
 
@@ -373,6 +412,7 @@ public object YouVersionPlatformConfiguration {
             idToken = null,
             expiryDate = null,
             grantedPermissionValues = emptySet(),
+            refreshedSessionId = null,
             persist = true,
         )
         PlatformCoreKoinComponent.sessionRepository.permissionGrantSessionId = null
@@ -385,17 +425,31 @@ public object YouVersionPlatformConfiguration {
      * does not revoke them, and are cleared by [clearAuthData] when the user signs out or by
      * [saveAuthData] when the tokens it is given identify a different user.
      *
-     * @param permissions The permissions the user granted.
+     * @param permissions The raw values of the permissions the user granted, such as [YouVersionPermissions.HIGHLIGHTS].
      * @throws YouVersionNotConfiguredException If [configure] has not been called first.
      */
-    public fun saveGrantedPermissions(permissions: Collection<SignInWithYouVersionPermission>) {
+    public fun saveGrantedPermissionValues(permissions: Collection<String>) {
         val currentConfig = config ?: throw YouVersionNotConfiguredException()
         val sessionRepository = PlatformCoreKoinComponent.sessionRepository
 
-        val mergedValues = sessionRepository.grantedPermissionValues + permissions.map { it.rawValue }
+        val mergedValues = sessionRepository.grantedPermissionValues + permissions
         sessionRepository.grantedPermissionValues = mergedValues
 
-        _configState.value = currentConfig.updated(grantedPermissions = mergedValues.toGrantedPermissions())
+        _configState.value = currentConfig.updated(grantedPermissionValues = mergedValues)
+    }
+
+    /**
+     * Records permissions the user has granted, merging them with any already held.
+     *
+     * @param permissions The permissions the user granted.
+     * @throws YouVersionNotConfiguredException If [configure] has not been called first.
+     */
+    @Deprecated(
+        "Use saveGrantedPermissionValues with raw String permission values instead.",
+        ReplaceWith("saveGrantedPermissionValues(permissions.map { it.rawValue })"),
+    )
+    public fun saveGrantedPermissions(permissions: Collection<SignInWithYouVersionPermission>) {
+        saveGrantedPermissionValues(permissions.map { it.rawValue })
     }
 
     /**
@@ -426,21 +480,18 @@ public object YouVersionPlatformConfiguration {
      * Paired with [beginPermissionGrant] and meant only for the SDK's own permission flows, which live in
      * platform-ui and so cannot reach an `internal` declaration here.
      *
-     * @param permissions The permissions the user granted.
+     * @param permissions The raw values of the permissions the user granted.
      * @return Whether they were persisted.
      * @throws YouVersionNotConfiguredException If [configure] has not been called first.
      */
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-    public fun completePermissionGrant(permissions: Collection<SignInWithYouVersionPermission>): Boolean {
+    public fun completePermissionGrant(permissions: Collection<String>): Boolean {
         config ?: throw YouVersionNotConfiguredException()
         val startingSessionId = PlatformCoreKoinComponent.sessionRepository.permissionGrantSessionId
         if (startingSessionId == null || startingSessionId != YouVersionApi.currentSessionId) return false
-        saveGrantedPermissions(permissions)
+        saveGrantedPermissionValues(permissions)
         return true
     }
-
-    private fun Set<String>.toGrantedPermissions(): Set<SignInWithYouVersionPermission> =
-        mapNotNull { SignInWithYouVersionPermission.fromRawValue(it) }.toSet()
 
     /**
      * Resets the configuration state to its initial uninitialized state.
@@ -478,12 +529,19 @@ public class Config
         public val permittedLanguageTags: Set<String>? = null,
         public val permittedVersionIds: Set<Int>? = null,
         public val excludedVersionIds: Set<Int> = emptySet(),
-        public val grantedPermissions: Set<SignInWithYouVersionPermission> = emptySet(),
+        public val grantedPermissionValues: Set<String> = emptySet(),
         public val isSignInEnabled: Boolean = true,
         public val appName: String? = null,
         public val signInPromptMessage: String? = null,
+        /** The session these tokens were refreshed from by the SDK's own refresh, which they keep as their identity. */
+        internal val refreshedSessionId: String? = null,
     ) {
         public val isSignedIn: Boolean = accessToken != null
+
+        /** The granted permissions this SDK version names, without the values it does not. */
+        @Deprecated("Use grantedPermissionValues instead.", ReplaceWith("grantedPermissionValues"))
+        public val grantedPermissions: Set<SignInWithYouVersionPermission>
+            get() = grantedPermissionValues.mapNotNull { SignInWithYouVersionPermission.fromRawValue(it) }.toSet()
 
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
@@ -500,10 +558,11 @@ public class Config
                 permittedLanguageTags == other.permittedLanguageTags &&
                 permittedVersionIds == other.permittedVersionIds &&
                 excludedVersionIds == other.excludedVersionIds &&
-                grantedPermissions == other.grantedPermissions &&
+                grantedPermissionValues == other.grantedPermissionValues &&
                 isSignInEnabled == other.isSignInEnabled &&
                 appName == other.appName &&
-                signInPromptMessage == other.signInPromptMessage
+                signInPromptMessage == other.signInPromptMessage &&
+                refreshedSessionId == other.refreshedSessionId
         }
 
         override fun hashCode(): Int {
@@ -519,10 +578,11 @@ public class Config
             result = 31 * result + permittedLanguageTags.hashCode()
             result = 31 * result + permittedVersionIds.hashCode()
             result = 31 * result + excludedVersionIds.hashCode()
-            result = 31 * result + grantedPermissions.hashCode()
+            result = 31 * result + grantedPermissionValues.hashCode()
             result = 31 * result + isSignInEnabled.hashCode()
             result = 31 * result + appName.hashCode()
             result = 31 * result + signInPromptMessage.hashCode()
+            result = 31 * result + refreshedSessionId.hashCode()
             return result
         }
 
@@ -532,8 +592,8 @@ public class Config
                 "refreshToken=${refreshToken.redacted()}, idToken=${idToken.redacted()}, " +
                 "expiryDate=$expiryDate, permittedLanguageTags=$permittedLanguageTags, " +
                 "permittedVersionIds=$permittedVersionIds, excludedVersionIds=$excludedVersionIds, " +
-                "grantedPermissions=$grantedPermissions, isSignInEnabled=$isSignInEnabled, appName=$appName, " +
-                "signInPromptMessage=$signInPromptMessage)"
+                "grantedPermissionValues=$grantedPermissionValues, isSignInEnabled=$isSignInEnabled, " +
+                "appName=$appName, signInPromptMessage=$signInPromptMessage)"
 
         private fun String?.redacted(): String? = this?.let { "<redacted>" }
     }
@@ -544,9 +604,10 @@ private fun Config.updated(
     refreshToken: String? = this.refreshToken,
     idToken: String? = this.idToken,
     expiryDate: Date? = this.expiryDate,
-    grantedPermissions: Set<SignInWithYouVersionPermission> = this.grantedPermissions,
+    grantedPermissionValues: Set<String> = this.grantedPermissionValues,
     appName: String? = this.appName,
     signInPromptMessage: String? = this.signInPromptMessage,
+    refreshedSessionId: String? = this.refreshedSessionId,
 ): Config =
     Config(
         appKey = appKey,
@@ -561,8 +622,9 @@ private fun Config.updated(
         permittedLanguageTags = permittedLanguageTags,
         permittedVersionIds = permittedVersionIds,
         excludedVersionIds = excludedVersionIds,
-        grantedPermissions = grantedPermissions,
+        grantedPermissionValues = grantedPermissionValues,
         isSignInEnabled = isSignInEnabled,
         appName = appName,
         signInPromptMessage = signInPromptMessage,
+        refreshedSessionId = refreshedSessionId,
     )

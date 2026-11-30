@@ -44,8 +44,10 @@ import com.youversion.platform.core.highlights.domain.BibleHighlightsRepository
 import com.youversion.platform.core.highlights.models.BibleHighlight
 import com.youversion.platform.core.users.api.UsersApi
 import com.youversion.platform.core.utilities.exceptions.BibleVersionApiException
+import com.youversion.platform.reader.BibleReaderVerseAction
 import com.youversion.platform.reader.BibleReaderViewModel
 import com.youversion.platform.reader.sheets.HighlightColor
+import com.youversion.platform.reader.sheets.HighlightSwatch
 import com.youversion.platform.ui.theme.ui.BibleReaderTheme
 import com.youversion.platform.ui.views.rendering.BibleReferenceAttribute
 import com.youversion.platform.ui.views.rendering.BibleTextBlock
@@ -119,6 +121,8 @@ class BibleScreenTest {
         mockk<BibleReaderViewModel>(relaxed = true) {
             every { state } returns stateFlow
             every { highlights } returns highlightsFlow
+            every { highlightSwatches() } returns
+                HighlightColor.entries.map { HighlightSwatch(it.hexColor, it, isSelected = false) }
         }
 
     @Before
@@ -1234,6 +1238,29 @@ class BibleScreenTest {
     }
 
     @Test
+    fun `no sheet opens when highlighting is the only action and the reader cannot sign in`() {
+        showVerseActionSheet()
+        stubConfig(isSignedIn = false, isSignInEnabled = false)
+
+        try {
+            composeTestRule.setContent {
+                BibleScreen(
+                    viewModel = mockViewModel,
+                    verseActions = listOf(BibleReaderVerseAction.Highlight),
+                    onReferencesClick = {},
+                    onVersionsClick = {},
+                    onFontsClick = {},
+                )
+            }
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithTag("verse_action_sheet").assertIsNotDisplayed()
+        } finally {
+            cleanUpSignedInConfig()
+        }
+    }
+
+    @Test
     fun `the data exchange confirmation renders and Continue dispatches ConfirmDataExchange`() {
         stateFlow.value =
             BibleReaderViewModel.State(
@@ -1417,11 +1444,8 @@ class BibleScreenTest {
     fun `highlight picker gains a remove affordance when highlights change without reselecting`() {
         val selectedVerse = BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 1, verse = 1)
         var presentColors = emptySet<String>()
-        every { mockViewModel.isColorPresentOnAnySelectedVerses(any()) } answers {
-            presentColors.contains(firstArg<String>())
-        }
-        every { mockViewModel.isColorPresentOnAllSelectedVerses(any()) } answers {
-            presentColors.contains(firstArg<String>())
+        every { mockViewModel.highlightSwatches() } answers {
+            HighlightColor.entries.map { HighlightSwatch(it.hexColor, it, it.hexColor in presentColors) }
         }
 
         stateFlow.value =
