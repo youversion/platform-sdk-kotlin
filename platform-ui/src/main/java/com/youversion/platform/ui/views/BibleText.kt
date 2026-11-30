@@ -492,7 +492,8 @@ internal fun AnnotatedString.withHighlightTextColors(
  * mixing each one into [readerColorScheme] so that a dark reader theme tones them down instead of
  * letting them overwhelm the text they sit behind.
  *
- * Highlights whose stored color is not valid hex are dropped.
+ * Highlights whose stored color is not valid hex are dropped. When the server returns more than one highlight for the
+ * same reference, such as a highlight and a note's color on one verse, the first one is drawn, as on iOS.
  */
 internal fun highlightColorsForReference(
     cachedHighlights: List<BibleHighlight>,
@@ -506,7 +507,8 @@ internal fun highlightColorsForReference(
             cached.hexColor.toHighlightColorOrNull()?.let { color ->
                 cached.bibleReference to readerColorScheme.mixedHighlightColor(color)
             }
-        }.toMap()
+        }.distinctBy { it.first }
+        .toMap()
 
 /**
  * Returns one merged character range per highlighted verse, paired with its highlight color,
