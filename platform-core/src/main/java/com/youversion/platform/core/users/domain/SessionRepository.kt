@@ -15,6 +15,7 @@ internal class SessionRepository(
         internal const val KEY_INSTALL_ID = "YouVersionPlatformInstallID"
         internal const val KEY_GRANTED_PERMISSIONS = "YouVersionPlatformGrantedPermissions"
         internal const val KEY_PERMISSION_GRANT_SESSION = "YouVersionPlatformPermissionGrantSession"
+        internal const val KEY_REFRESHED_SESSION = "YouVersionPlatformRefreshedSession"
 
         private const val PERMISSION_SEPARATOR = ","
     }
@@ -53,6 +54,14 @@ internal class SessionRepository(
                 ?.toLongOrNull()
                 ?.let { Date(it) }
         set(value) = storage.putString(KEY_EXPIRY_DATE, value?.time?.toString())
+
+    /**
+     * The session the stored tokens were refreshed from, or null when they were not obtained by the SDK's own refresh.
+     * Stored with the tokens so a session keeps its identity across a process restart after a refresh rotated them.
+     */
+    internal var refreshedSessionId: String?
+        get() = storage.getStringOrNull(KEY_REFRESHED_SESSION)
+        set(value) = storage.putString(KEY_REFRESHED_SESSION, value)
 
     /**
      * The session that started the permission-granting flow now in progress, or null when none has been started.

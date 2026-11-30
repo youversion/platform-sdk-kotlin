@@ -54,7 +54,8 @@ public object YouVersionApi {
      * Bind stored state to this rather than to [UsersApi.currentUserId] when it must not carry across a change of
      * user: an account is nameable only when an ID token is present, so two sessions for different users can both
      * report no account. Those fall back to a token digest, taken over the refresh token where one exists so that
-     * refreshing an access token does not read as a new user.
+     * refreshing an access token does not read as a new user. Tokens the SDK's own refresh obtained keep the id of the
+     * session they were refreshed from, so a refresh that rotates the refresh token does not read as a new user either.
      *
      * The three tokens are read from one configuration snapshot rather than one property at a time, so a sign-in
      * landing mid-read cannot produce an id built from two sessions' tokens — which could name the outgoing user
@@ -63,7 +64,7 @@ public object YouVersionApi {
     public val currentSessionId: String?
         get() =
             YouVersionPlatformConfiguration.configState.value?.let {
-                sessionId(
+                it.refreshedSessionId ?: sessionId(
                     accessToken = it.accessToken,
                     refreshToken = it.refreshToken,
                     idToken = it.idToken,
@@ -126,10 +127,12 @@ public object YouVersionApi {
             return true
         }
 
+        val sessionId = currentSessionId
         return try {
             val result = users.performRefresh()
 
-            YouVersionPlatformConfiguration.saveAuthData(
+            YouVersionPlatformConfiguration.saveRefreshedAuthData(
+                sessionId = sessionId,
                 accessToken = result.accessToken,
                 refreshToken = result.refreshToken,
                 idToken = result.idToken,

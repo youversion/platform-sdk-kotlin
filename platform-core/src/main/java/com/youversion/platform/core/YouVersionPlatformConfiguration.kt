@@ -229,6 +229,7 @@ public object YouVersionPlatformConfiguration {
                 refreshToken = refreshToken ?: sessionRepository.refreshToken.takeIf { keepsStoredSession },
                 idToken = idToken ?: sessionRepository.idToken.takeIf { keepsStoredSession },
                 expiryDate = expiryDate ?: sessionRepository.expiryDate.takeIf { keepsStoredSession },
+                refreshedSessionId = sessionRepository.refreshedSessionId.takeIf { keepsStoredSession },
                 permittedLanguageTags = permittedLanguageTags,
                 permittedVersionIds = permittedVersionIds,
                 excludedVersionIds = excludedVersionIds,
@@ -317,7 +318,36 @@ public object YouVersionPlatformConfiguration {
             expiryDate = expiryDate,
             grantedPermissionValues =
                 if (isSameSession) PlatformCoreKoinComponent.sessionRepository.grantedPermissionValues else emptySet(),
+            refreshedSessionId = currentConfig.refreshedSessionId.takeIf { isSameSession },
             persist = persist,
+        )
+    }
+
+    /**
+     * Saves the tokens the SDK's own refresh returned for the session signed in as [sessionId], keeping that session's
+     * identity and granted permissions even when the refresh rotated the refresh token. A refresh token is all that
+     * names a session without an ID token, so without this a rotation would read as another user signing in. Saves
+     * them as [saveAuthData] does instead when no session was signed in or another one signed in while the refresh ran.
+     */
+    internal fun saveRefreshedAuthData(
+        sessionId: String?,
+        accessToken: String?,
+        refreshToken: String?,
+        idToken: String?,
+        expiryDate: Date?,
+    ) {
+        if (sessionId == null || YouVersionApi.currentSessionId != sessionId) {
+            saveAuthData(accessToken, refreshToken, idToken, expiryDate)
+            return
+        }
+        writeAuthData(
+            accessToken = accessToken,
+            refreshToken = refreshToken,
+            idToken = idToken,
+            expiryDate = expiryDate,
+            grantedPermissionValues = PlatformCoreKoinComponent.sessionRepository.grantedPermissionValues,
+            refreshedSessionId = sessionId,
+            persist = true,
         )
     }
 
@@ -334,6 +364,7 @@ public object YouVersionPlatformConfiguration {
         idToken: String?,
         expiryDate: Date?,
         grantedPermissionValues: Set<String>,
+        refreshedSessionId: String?,
         persist: Boolean,
     ) {
         val currentConfig = config ?: throw YouVersionNotConfiguredException()
@@ -345,6 +376,7 @@ public object YouVersionPlatformConfiguration {
                 idToken = idToken,
                 expiryDate = expiryDate,
                 grantedPermissionValues = grantedPermissionValues,
+                refreshedSessionId = refreshedSessionId,
             )
 
         if (persist) {
@@ -354,6 +386,7 @@ public object YouVersionPlatformConfiguration {
             sessionRepository.idToken = idToken
             sessionRepository.expiryDate = expiryDate
             sessionRepository.grantedPermissionValues = grantedPermissionValues
+            sessionRepository.refreshedSessionId = refreshedSessionId
         }
     }
 
@@ -379,6 +412,7 @@ public object YouVersionPlatformConfiguration {
             idToken = null,
             expiryDate = null,
             grantedPermissionValues = emptySet(),
+            refreshedSessionId = null,
             persist = true,
         )
         PlatformCoreKoinComponent.sessionRepository.permissionGrantSessionId = null
@@ -499,6 +533,8 @@ public class Config
         public val isSignInEnabled: Boolean = true,
         public val appName: String? = null,
         public val signInPromptMessage: String? = null,
+        /** The session these tokens were refreshed from by the SDK's own refresh, which they keep as their identity. */
+        internal val refreshedSessionId: String? = null,
     ) {
         public val isSignedIn: Boolean = accessToken != null
 
@@ -525,7 +561,8 @@ public class Config
                 grantedPermissionValues == other.grantedPermissionValues &&
                 isSignInEnabled == other.isSignInEnabled &&
                 appName == other.appName &&
-                signInPromptMessage == other.signInPromptMessage
+                signInPromptMessage == other.signInPromptMessage &&
+                refreshedSessionId == other.refreshedSessionId
         }
 
         override fun hashCode(): Int {
@@ -545,6 +582,7 @@ public class Config
             result = 31 * result + isSignInEnabled.hashCode()
             result = 31 * result + appName.hashCode()
             result = 31 * result + signInPromptMessage.hashCode()
+            result = 31 * result + refreshedSessionId.hashCode()
             return result
         }
 
@@ -569,6 +607,7 @@ private fun Config.updated(
     grantedPermissionValues: Set<String> = this.grantedPermissionValues,
     appName: String? = this.appName,
     signInPromptMessage: String? = this.signInPromptMessage,
+    refreshedSessionId: String? = this.refreshedSessionId,
 ): Config =
     Config(
         appKey = appKey,
@@ -587,4 +626,5 @@ private fun Config.updated(
         isSignInEnabled = isSignInEnabled,
         appName = appName,
         signInPromptMessage = signInPromptMessage,
+        refreshedSessionId = refreshedSessionId,
     )

@@ -1,6 +1,7 @@
 package com.youversion.platform.core.api
 
 import com.youversion.platform.core.YouVersionPlatformConfiguration
+import com.youversion.platform.core.users.model.YouVersionPermissions
 import com.youversion.platform.helpers.YouVersionPlatformTest
 import com.youversion.platform.helpers.respondJson
 import com.youversion.platform.helpers.startYouVersionPlatformTest
@@ -126,6 +127,57 @@ class YouVersionApiTests : YouVersionPlatformTest {
             assertTrue(YouVersionApi.hasValidToken())
             assertEquals("new_access_token", YouVersionPlatformConfiguration.accessToken)
             assertTrue(wasRefreshCalled)
+        }
+
+    /** Signs in without an ID token, grants notes, then lets the SDK refresh into a rotated refresh token. */
+    private suspend fun refreshRotatingTheRefreshToken(): String? {
+        configureTestEnvironment(
+            mockEngine = MockEngine { respondJson(REFRESH_SUCCESS_JSON) },
+            expiryDate = Date(System.currentTimeMillis() - 60_000L),
+        )
+        YouVersionPlatformConfiguration.saveGrantedPermissionValues(listOf(YouVersionPermissions.READ_NOTES))
+        val sessionId = YouVersionApi.currentSessionId
+        assertTrue(YouVersionApi.hasValidToken())
+        assertEquals("new_refresh_token", YouVersionPlatformConfiguration.refreshToken)
+        return sessionId
+    }
+
+    @Test
+    fun `test a refresh that rotates the refresh token keeps the session and its grants`() =
+        runTest {
+            val sessionId = refreshRotatingTheRefreshToken()
+
+            assertEquals(sessionId, YouVersionApi.currentSessionId)
+            assertEquals(
+                setOf(YouVersionPermissions.READ_NOTES),
+                YouVersionPlatformConfiguration.grantedPermissionValues,
+            )
+        }
+
+    @Test
+    fun `test a session refreshed before a restart keeps its id once the SDK is configured again`() =
+        runTest {
+            val sessionId = refreshRotatingTheRefreshToken()
+
+            YouVersionPlatformConfiguration.configure(appKey = "app")
+
+            assertEquals(sessionId, YouVersionApi.currentSessionId)
+        }
+
+    @Test
+    fun `test another account signing in after a refresh still starts a new session`() =
+        runTest {
+            val sessionId = refreshRotatingTheRefreshToken()
+
+            YouVersionPlatformConfiguration.saveAuthData(
+                accessToken = "other_access",
+                refreshToken = "other_refresh",
+                idToken = null,
+                expiryDate = Date(System.currentTimeMillis() + 60_000L),
+            )
+
+            assertNotEquals(sessionId, YouVersionApi.currentSessionId)
+            assertEquals(emptySet(), YouVersionPlatformConfiguration.grantedPermissionValues)
         }
 
     @Test
