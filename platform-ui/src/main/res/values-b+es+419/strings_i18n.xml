@@ -2,6 +2,7 @@
 <!-- Synced from platform-localization dist/android — do not edit manually -->
 <resources>
     <string name="yv_active_language_versions_header">%1$s Versiones (%2$s)</string>
+    <string name="yv_add_highlight_aria_label">Agregar resaltado %1$s</string>
     <string name="yv_agree_and_download">Aceptar y descargar</string>
     <string name="yv_all">Todos</string>
     <string name="yv_all_languages_heading">Todos los idiomas</string>
@@ -40,6 +41,12 @@
     <string name="yv_footnote_aria_label">Nota al pie</string>
     <string name="yv_full_chapter">Capítulo completo</string>
     <string name="yv_generic_request_error_body">Esta solicitud no se puede completar en este momento.</string>
+    <string name="yv_highlight_blue">azul</string>
+    <string name="yv_highlight_green">verde</string>
+    <string name="yv_highlight_orange">naranja</string>
+    <string name="yv_highlight_pink">rosa</string>
+    <string name="yv_highlight_purple">púrpura</string>
+    <string name="yv_highlight_yellow">amarillo</string>
     <string name="yv_increase_font_size_aria_label">Aumentar tamaño de letra</string>
     <string name="yv_inter_font_name">Inter</string>
     <string name="yv_language">Idioma</string>
@@ -53,6 +60,22 @@
     <string name="yv_no_language_search_results">Lo sentimos, no hay resultados para esta búsqueda.</string>
     <string name="yv_no_regional_languages_available">No hay idiomas regionales disponibles</string>
     <string name="yv_no_versions_found">No se encontraron versiones</string>
+    <string name="yv_notes_added_note_on">Agregaste una nota el %1$s</string>
+    <string name="yv_notes_delete">Eliminar</string>
+    <string name="yv_notes_delete_message">Esta nota se eliminará de forma permanente. El texto de tu nota sin guardar se conservará.</string>
+    <string name="yv_notes_delete_title">¿Eliminar la nota guardada?</string>
+    <string name="yv_notes_discard">Descartar</string>
+    <string name="yv_notes_discard_message">Tu nota no se ha guardado. ¿Quieres descartar los cambios?</string>
+    <string name="yv_notes_discard_title">¿Descartar la nota?</string>
+    <string name="yv_notes_placeholder">Agregar nota…</string>
+    <string name="yv_notes_previously_saved">Notas guardadas</string>
+    <string name="yv_notes_private">Privada</string>
+    <string name="yv_notes_public">Pública</string>
+    <string name="yv_notes_replace">Reemplazar</string>
+    <string name="yv_notes_replace_message">Tus cambios sin guardar se descartarán cuando abras esta nota guardada.</string>
+    <string name="yv_notes_replace_title">¿Reemplazar los cambios sin guardar?</string>
+    <string name="yv_notes_save">Guardar</string>
+    <string name="yv_notes_verse_indicator_accessibility_label">Notas %1$s</string>
     <string name="yv_offline_connection_lost_message">Estamos teniendo problemas con tu conexión.</string>
     <string name="yv_offline_download_agreement">Nuestro acuerdo con el editor de esta versión de la Biblia nos exige compartir cierta información con ellos para poder ofrecer esta versión para uso sin conexión. Al continuar, aceptas compartir tu información y permitir que el editor te envíe correos electrónicos.</string>
     <string name="yv_offline_download_tagline">Léela en cualquier momento y lugar, incluso sin conexión</string>
@@ -64,6 +87,7 @@
     <string name="yv_previous_chapter_aria_label">Capítulo anterior</string>
     <string name="yv_recently_used_versions_heading">Versiones Recientes</string>
     <string name="yv_regional">Regional</string>
+    <string name="yv_remove_highlight_aria_label">Eliminar resaltado %1$s</string>
     <string name="yv_retry">Reintentar</string>
     <string name="yv_search">Buscar</string>
     <string name="yv_search_bible_versions">Buscar versiones</string>
