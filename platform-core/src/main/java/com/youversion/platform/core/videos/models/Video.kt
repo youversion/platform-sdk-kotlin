@@ -12,6 +12,7 @@ import kotlinx.serialization.Serializable
  *
  * @property id The id issued with this response. Use the latest one returned for later requests; it is not a
  *     stable identity.
+ * @property organizationId The id of the organization that publishes the video, or `null` when it is not known.
  * @property title The display title.
  * @property description The display description.
  * @property passageIds The Bible passages the video is about, each a book, chapter, verse or verse range in USFM such
@@ -29,6 +30,7 @@ public class Video
     @PlatformInternalApi
     constructor(
         @SerialName("id") public val id: String,
+        @SerialName("organization_id") public val organizationId: String? = null,
         @SerialName("title") public val title: String? = null,
         @SerialName("description") public val description: String? = null,
         @SerialName("passage_ids") public val passageIds: List<String>? = null,
@@ -44,6 +46,7 @@ public class Video
             if (this === other) return true
             if (other !is Video) return false
             return id == other.id &&
+                organizationId == other.organizationId &&
                 title == other.title &&
                 description == other.description &&
                 passageIds == other.passageIds &&
@@ -58,6 +61,7 @@ public class Video
 
         override fun hashCode(): Int {
             var result = id.hashCode()
+            result = 31 * result + organizationId.hashCode()
             result = 31 * result + title.hashCode()
             result = 31 * result + description.hashCode()
             result = 31 * result + passageIds.hashCode()
@@ -72,9 +76,9 @@ public class Video
         }
 
         override fun toString(): String =
-            "Video(id=$id, title=$title, description=$description, passageIds=$passageIds, " +
-                "languageTag=$languageTag, runtimeSeconds=$runtimeSeconds, orientation=$orientation, " +
-                "thumbnail=$thumbnail, playbackSources=$playbackSources, " +
+            "Video(id=$id, organizationId=$organizationId, title=$title, description=$description, " +
+                "passageIds=$passageIds, languageTag=$languageTag, runtimeSeconds=$runtimeSeconds, " +
+                "orientation=$orientation, thumbnail=$thumbnail, playbackSources=$playbackSources, " +
                 "playbackPreviewSources=$playbackPreviewSources, shareUrl=$shareUrl)"
 
         /**
@@ -99,6 +103,7 @@ public class Video
                     }.buildString()
             return Video(
                 id,
+                organizationId,
                 title,
                 description,
                 passageIds,

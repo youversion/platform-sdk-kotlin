@@ -8,6 +8,7 @@ import kotlin.test.assertNull
 class VideoModelsTests {
     private fun video(
         id: String = "v",
+        organizationId: String? = "org",
         title: String? = "Jesus",
         description: String? = "A film",
         passageIds: List<String>? = listOf("JHN.3", "JHN.3.16"),
@@ -20,6 +21,7 @@ class VideoModelsTests {
         shareUrl: String? = "https://share.example/v",
     ) = Video(
         id = id,
+        organizationId = organizationId,
         title = title,
         description = description,
         passageIds = passageIds,
@@ -51,6 +53,7 @@ class VideoModelsTests {
     fun `test a difference in any video field makes videos unequal`() {
         listOf(
             video(id = "other"),
+            video(organizationId = null),
             video(title = null),
             video(description = null),
             video(passageIds = null),
@@ -70,8 +73,8 @@ class VideoModelsTests {
     @Test
     fun `test video toString names every field`() {
         assertEquals(
-            "Video(id=v, title=Jesus, description=A film, passageIds=[JHN.3, JHN.3.16], languageTag=en, " +
-                "runtimeSeconds=120, orientation=landscape, " +
+            "Video(id=v, organizationId=org, title=Jesus, description=A film, passageIds=[JHN.3, JHN.3.16], " +
+                "languageTag=en, runtimeSeconds=120, orientation=landscape, " +
                 "thumbnail=VideoThumbnail(url=https://img.example/t.jpg, width=1280, height=720), " +
                 "playbackSources=[VideoPlaybackSource(url=https://v.example/a.m3u8, format=hls)], " +
                 "playbackPreviewSources=[], shareUrl=https://share.example/v)",

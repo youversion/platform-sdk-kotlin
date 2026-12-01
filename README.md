@@ -744,14 +744,26 @@ val playlist = YouVersionApi.videos.playlist(organizationId = organizationId, id
 - `languageRanges` chooses the language of titles and descriptions for `playlists` and `playlist`. It is sent as `Accept-Language`, with a descending quality value on every range after the first; only the first ten are sent, and blank ranges are dropped, so a list with no non-blank range leaves the header off. It defaults to the device's language, then that language without its region, then `"en"` (for example `es-MX, es, en`), because a request without the header can currently return an empty page even when playlists exist.
 - `videoIds` lists the playlist's videos in order; pass each to `video`.
 
+#### Listing Every Video
+
+```kotlin
+val page = YouVersionApi.videos.videos(pageSize = 20, languageRanges = listOf("es"))
+page.data.forEach { video -> println(video.title) }
+val next = page.nextPageToken?.let { YouVersionApi.videos.videos(pageSize = 20, pageToken = it, languageRanges = listOf("es")) }
+```
+
+`videos` lists every video the app can access, across all publishers. Only videos in `languageRanges` are returned, and `totalSize` counts them across all pages. Keep `languageRanges` the same when continuing; follow `nextPageToken` until it is `null`, even past an empty page.
+
 #### Fetching One Video
 
 ```kotlin
-val video = YouVersionApi.videos.video(id = videoId, thumbnailSize = VideoThumbnailSize.card)
+val video = YouVersionApi.videos.video(id = videoId, thumbnailSize = VideoThumbnailSize.card, languageRanges = listOf("es"))
 val stream = video.playbackSources.firstOrNull { it.format == "hls" }
 ```
 
-A `Video` carries its title, description, the `passageIds` it is about (USFM books, chapters, verses or ranges), `runtimeSeconds`, a `thumbnail`, the full-length `playbackSources`, the `playbackPreviewSources`, and a `shareUrl`. Video ids are opaque and are reissued with each response, so use the latest one rather than storing it.
+A `Video` carries the `organizationId` that publishes it, its title, description, the `passageIds` it is about (USFM books, chapters, verses or ranges), `runtimeSeconds`, a `thumbnail`, the full-length `playbackSources`, the `playbackPreviewSources`, and a `shareUrl`. Video ids are opaque and are reissued with each response, so use the latest one rather than storing it.
+
+`video` finds a video only when one of its `languageRanges` is the video's language, so pass the ranges you listed it with. They default to the device's language, then that language without its region, then `"en"`.
 
 `thumbnailSize` picks the thumbnail rendition — `VideoThumbnailSize.thumb`, `card`, or `full` — by setting `size` on `thumbnail.url`. Leave it `null` to remove `size`, so the platform serves its default rendition. `thumbnail.width`, `height`, and `aspectRatio` describe the original image.
 
