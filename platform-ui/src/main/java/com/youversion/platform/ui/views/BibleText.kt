@@ -349,6 +349,9 @@ public fun BibleText(
  *
  * A marker is blue on a verse without a highlight and a translucent gray over one.
  *
+ * The markers are verse indicators, so this overload takes neither `verseIndicatorStyle` nor `onVerseIndicatorTap`.
+ * To mark verses another way, use the [BibleText] overload that takes `verseIndicatorStyle` instead.
+ *
  * [onNoteIndicatorTap] has no default, so a call without it, including one whose trailing lambda is
  * [onBlocksChange], keeps resolving to the overload without it.
  *

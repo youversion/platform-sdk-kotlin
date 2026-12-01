@@ -213,7 +213,7 @@ A marked number gets a rounded fill drawn over any highlight. Its tap area is at
 
 #### Marking Verses with Notes
 
-Pass `onNoteIndicatorTap` to `BibleText` to mark every verse the signed-in user has a note on, in the displayed Bible version: blue on a plain verse, translucent gray over a highlight. It receives the tapped verse and every note attached to it, newest first:
+Pass `onNoteIndicatorTap` to `BibleText` to mark every verse the signed-in user has a note on, in the displayed Bible version: blue on a plain verse, translucent gray over a highlight. It receives the tapped verse and every note attached to it, newest first. The markers are verse indicators, so this can't be combined with `verseIndicatorStyle` or `onVerseIndicatorTap`:
 
 ```kotlin
 BibleText(
