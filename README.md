@@ -751,7 +751,7 @@ val video = YouVersionApi.videos.video(id = videoId, thumbnailSize = VideoThumbn
 val stream = video.playbackSources.firstOrNull { it.format == "hls" }
 ```
 
-A `Video` carries its title, description, the USFM `references` it covers, `runtimeSeconds`, a `thumbnail`, the full-length `playbackSources`, the `playbackPreviewSources`, and a `shareUrl`. Video ids are opaque and are reissued with each response, so use the latest one rather than storing it.
+A `Video` carries its title, description, the `passageIds` it is about (USFM books, chapters, verses or ranges), `runtimeSeconds`, a `thumbnail`, the full-length `playbackSources`, the `playbackPreviewSources`, and a `shareUrl`. Video ids are opaque and are reissued with each response, so use the latest one rather than storing it.
 
 `thumbnailSize` picks the thumbnail rendition — `VideoThumbnailSize.thumb`, `card`, or `full` — by setting `size` on `thumbnail.url`. Leave it `null` to remove `size`, so the platform serves its default rendition. `thumbnail.width`, `height`, and `aspectRatio` describe the original image.
 

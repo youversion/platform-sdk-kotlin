@@ -10,8 +10,7 @@ class VideoModelsTests {
         id: String = "v",
         title: String? = "Jesus",
         description: String? = "A film",
-        references: List<String>? = listOf("JHN.3.16"),
-        passageId: String? = "JHN.3",
+        passageIds: List<String>? = listOf("JHN.3", "JHN.3.16"),
         languageTag: String? = "en",
         runtimeSeconds: Int? = 120,
         orientation: String? = "landscape",
@@ -23,8 +22,7 @@ class VideoModelsTests {
         id = id,
         title = title,
         description = description,
-        references = references,
-        passageId = passageId,
+        passageIds = passageIds,
         languageTag = languageTag,
         runtimeSeconds = runtimeSeconds,
         orientation = orientation,
@@ -55,8 +53,7 @@ class VideoModelsTests {
             video(id = "other"),
             video(title = null),
             video(description = null),
-            video(references = null),
-            video(passageId = null),
+            video(passageIds = null),
             video(languageTag = "es"),
             video(runtimeSeconds = 121),
             video(orientation = "portrait"),
@@ -73,7 +70,7 @@ class VideoModelsTests {
     @Test
     fun `test video toString names every field`() {
         assertEquals(
-            "Video(id=v, title=Jesus, description=A film, references=[JHN.3.16], passageId=JHN.3, languageTag=en, " +
+            "Video(id=v, title=Jesus, description=A film, passageIds=[JHN.3, JHN.3.16], languageTag=en, " +
                 "runtimeSeconds=120, orientation=landscape, " +
                 "thumbnail=VideoThumbnail(url=https://img.example/t.jpg, width=1280, height=720), " +
                 "playbackSources=[VideoPlaybackSource(url=https://v.example/a.m3u8, format=hls)], " +

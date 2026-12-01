@@ -1198,10 +1198,9 @@ public final class com/youversion/platform/core/videos/models/Video {
 	public final fun getId ()Ljava/lang/String;
 	public final fun getLanguageTag ()Ljava/lang/String;
 	public final fun getOrientation ()Ljava/lang/String;
-	public final fun getPassageId ()Ljava/lang/String;
+	public final fun getPassageIds ()Ljava/util/List;
 	public final fun getPlaybackPreviewSources ()Ljava/util/List;
 	public final fun getPlaybackSources ()Ljava/util/List;
-	public final fun getReferences ()Ljava/util/List;
 	public final fun getRuntimeSeconds ()Ljava/lang/Integer;
 	public final fun getShareUrl ()Ljava/lang/String;
 	public final fun getThumbnail ()Lcom/youversion/platform/core/videos/models/VideoThumbnail;

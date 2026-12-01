@@ -14,8 +14,8 @@ import kotlinx.serialization.Serializable
  *     stable identity.
  * @property title The display title.
  * @property description The display description.
- * @property references The USFM references the video covers, including ranges and combined references.
- * @property passageId The chapter, verse or range the video covers, when it covers a single passage.
+ * @property passageIds The Bible passages the video is about, each a book, chapter, verse or verse range in USFM such
+ *     as `GEN.1`, `JHN.3.16` or `1CO.13.4-5`, or `null` when it has none.
  * @property languageTag The BCP 47 language tag of the video.
  * @property runtimeSeconds The running time in seconds.
  * @property orientation The video's orientation, as the platform names it.
@@ -31,8 +31,7 @@ public class Video
         @SerialName("id") public val id: String,
         @SerialName("title") public val title: String? = null,
         @SerialName("description") public val description: String? = null,
-        @SerialName("references") public val references: List<String>? = null,
-        @SerialName("passage_id") public val passageId: String? = null,
+        @SerialName("passage_ids") public val passageIds: List<String>? = null,
         @SerialName("language_tag") public val languageTag: String? = null,
         @SerialName("runtime") public val runtimeSeconds: Int? = null,
         @SerialName("orientation") public val orientation: String? = null,
@@ -47,8 +46,7 @@ public class Video
             return id == other.id &&
                 title == other.title &&
                 description == other.description &&
-                references == other.references &&
-                passageId == other.passageId &&
+                passageIds == other.passageIds &&
                 languageTag == other.languageTag &&
                 runtimeSeconds == other.runtimeSeconds &&
                 orientation == other.orientation &&
@@ -62,8 +60,7 @@ public class Video
             var result = id.hashCode()
             result = 31 * result + title.hashCode()
             result = 31 * result + description.hashCode()
-            result = 31 * result + references.hashCode()
-            result = 31 * result + passageId.hashCode()
+            result = 31 * result + passageIds.hashCode()
             result = 31 * result + languageTag.hashCode()
             result = 31 * result + (runtimeSeconds ?: 0)
             result = 31 * result + orientation.hashCode()
@@ -75,7 +72,7 @@ public class Video
         }
 
         override fun toString(): String =
-            "Video(id=$id, title=$title, description=$description, references=$references, passageId=$passageId, " +
+            "Video(id=$id, title=$title, description=$description, passageIds=$passageIds, " +
                 "languageTag=$languageTag, runtimeSeconds=$runtimeSeconds, orientation=$orientation, " +
                 "thumbnail=$thumbnail, playbackSources=$playbackSources, " +
                 "playbackPreviewSources=$playbackPreviewSources, shareUrl=$shareUrl)"
@@ -104,8 +101,7 @@ public class Video
                 id,
                 title,
                 description,
-                references,
-                passageId,
+                passageIds,
                 languageTag,
                 runtimeSeconds,
                 orientation,
