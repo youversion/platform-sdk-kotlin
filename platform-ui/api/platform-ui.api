@@ -207,6 +207,7 @@ public final class com/youversion/platform/ui/views/BibleTextFootnoteMode : java
 public final class com/youversion/platform/ui/views/BibleTextKt {
 	public static final fun BibleText (Lcom/youversion/platform/core/bibles/domain/BibleReference;Lcom/youversion/platform/ui/views/BibleTextOptions;Ljava/util/Set;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
 	public static final fun BibleText (Lcom/youversion/platform/core/bibles/domain/BibleReference;Lcom/youversion/platform/ui/views/BibleTextOptions;Ljava/util/Set;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;III)V
+	public static final fun BibleText (Lcom/youversion/platform/core/bibles/domain/BibleReference;Lcom/youversion/platform/ui/views/BibleTextOptions;Ljava/util/Set;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class com/youversion/platform/ui/views/BibleTextLoadingPhase : java/lang/Enum {
@@ -218,10 +219,6 @@ public final class com/youversion/platform/ui/views/BibleTextLoadingPhase : java
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/youversion/platform/ui/views/BibleTextLoadingPhase;
 	public static fun values ()[Lcom/youversion/platform/ui/views/BibleTextLoadingPhase;
-}
-
-public final class com/youversion/platform/ui/views/BibleTextNoteIndicatorsKt {
-	public static final fun BibleTextWithNoteIndicators (Lcom/youversion/platform/core/bibles/domain/BibleReference;Lcom/youversion/platform/ui/views/BibleTextOptions;Ljava/util/Set;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class com/youversion/platform/ui/views/BibleTextOptions {
@@ -273,13 +270,8 @@ public final class com/youversion/platform/ui/views/ComposableSingletons$BibleTe
 	public static final field INSTANCE Lcom/youversion/platform/ui/views/ComposableSingletons$BibleTextKt;
 	public fun <init> ()V
 	public final fun getLambda$-2053065873$platform_ui_release ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$1538264291$platform_ui_release ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$661006613$platform_ui_release ()Lkotlin/jvm/functions/Function3;
-}
-
-public final class com/youversion/platform/ui/views/ComposableSingletons$BibleTextNoteIndicatorsKt {
-	public static final field INSTANCE Lcom/youversion/platform/ui/views/ComposableSingletons$BibleTextNoteIndicatorsKt;
-	public fun <init> ()V
-	public final fun getLambda$1452712329$platform_ui_release ()Lkotlin/jvm/functions/Function3;
 }
 
 public final class com/youversion/platform/ui/views/ComposableSingletons$SignInWithYouVersionPromptSheetKt {
