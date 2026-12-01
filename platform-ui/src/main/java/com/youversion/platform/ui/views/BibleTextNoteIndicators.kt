@@ -8,10 +8,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import co.touchlab.kermit.Logger
 import com.youversion.platform.core.YouVersionPlatformConfiguration
@@ -27,61 +25,11 @@ import com.youversion.platform.core.notes.api.NotesApi
 import com.youversion.platform.core.notes.models.Note
 import com.youversion.platform.core.users.model.YouVersionPermissions
 import com.youversion.platform.ui.R
-import com.youversion.platform.ui.views.rendering.BibleTextBlock
 import kotlinx.coroutines.CancellationException
 
 private const val NOTES_PAGE_SIZE = 99
 private val NoteIndicatorColor = Color(red = 0.35f, green = 0.62f, blue = 0.86f, alpha = 0.55f)
 private val HighlightedNoteIndicatorColor = Color(0xFF8E8E93).copy(alpha = 0.25f)
-
-/**
- * Renders the chapter, or the passage within it, named by [reference] as [BibleText] does, and marks the number of
- * every verse the signed-in user has a note on in [reference]'s Bible version.
- *
- * Notes load only while a user is signed in and has granted
- * [READ_NOTES][com.youversion.platform.core.users.model.YouVersionPermissions.READ_NOTES], so request it when signing
- * in. Every page of the chapter's notes is loaded and the markers appear once they all have. A refresh keeps the markers
- * shown until it succeeds; a failed one leaves them as they were. Signing out, another account signing in, or the
- * server refusing access removes them. A note created, changed or deleted through
- * [YouVersionApi.notes][com.youversion.platform.core.api.YouVersionApi.notes] reloads the markers and the chapter's
- * highlights, since a note's color can set them.
- *
- * A marker is blue on a verse without a highlight and a translucent gray over one. Every other parameter behaves as in
- * [BibleText].
- *
- * @param onNoteIndicatorTap Callback invoked when a marker is tapped, with its verse and every note attached to that
- * verse, newest first. The tap does not reach [onVerseTap].
- */
-@Composable
-public fun BibleTextWithNoteIndicators(
-    reference: BibleReference,
-    textOptions: BibleTextOptions = BibleTextOptions(),
-    selectedVerses: Set<BibleReference> = emptySet(),
-    onVerseSelectedChange: (Set<BibleReference>) -> Unit = {},
-    onVerseTap: ((reference: BibleReference, position: Offset) -> Unit)? = null,
-    onFootnoteTap: ((reference: BibleReference, footNotes: List<AnnotatedString>) -> Unit)? = null,
-    placeholder: @Composable (BibleTextLoadingPhase) -> Unit = { StandardPlaceholder(it) },
-    onStateChange: (BibleTextLoadingPhase) -> Unit = {},
-    onBlocksChange: (List<BibleTextBlock>) -> Unit = {},
-    onNoteIndicatorTap: (reference: BibleReference, notes: List<Note>) -> Unit,
-) {
-    val noteIndicators = rememberBibleNoteIndicators(reference = reference, textOptions = textOptions)
-    BibleText(
-        reference = reference,
-        textOptions = textOptions,
-        selectedVerses = selectedVerses,
-        onVerseSelectedChange = onVerseSelectedChange,
-        onVerseTap = onVerseTap,
-        onFootnoteTap = onFootnoteTap,
-        placeholder = placeholder,
-        onStateChange = onStateChange,
-        onBlocksChange = onBlocksChange,
-        verseIndicatorStyle = noteIndicators::style,
-        onVerseIndicatorTap = { verse ->
-            noteIndicators.notes(verse).takeIf { it.isNotEmpty() }?.let { onNoteIndicatorTap(verse, it) }
-        },
-    )
-}
 
 /**
  * The signed-in user's notes in one chapter and the verse indicators that mark them. Build one with
@@ -112,7 +60,7 @@ public class BibleNoteIndicators internal constructor(
 }
 
 /**
- * Loads the signed-in user's notes in the chapter holding [reference], as [BibleTextWithNoteIndicators] describes,
+ * Loads the signed-in user's notes in the chapter holding [reference], as the [BibleText] overload with `onNoteIndicatorTap` describes,
  * and keeps them for as long as it is composed. A note change reported by [NoteChanges] also reloads the chapter's
  * highlights.
  */
