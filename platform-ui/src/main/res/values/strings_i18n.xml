@@ -61,6 +61,7 @@
     <string name="yv_no_regional_languages_available">No regional languages available</string>
     <string name="yv_no_versions_found">No versions found</string>
     <string name="yv_notes_added_note_on">You added a note on %1$s</string>
+    <string name="yv_notes_added_note_on_passage">You added a note on %1$s</string>
     <string name="yv_notes_delete">Delete</string>
     <string name="yv_notes_delete_message">This note will be permanently deleted. Your unsaved note text will be kept.</string>
     <string name="yv_notes_delete_title">Delete saved note?</string>
