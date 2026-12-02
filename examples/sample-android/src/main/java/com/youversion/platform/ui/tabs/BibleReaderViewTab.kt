@@ -3,7 +3,7 @@ package com.youversion.platform.ui.tabs
 import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.CropSquare
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -47,15 +47,15 @@ fun BibleReaderViewTab(
     val colorScheme = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     val context = LocalContext.current
-    val bookmarkAction =
+    val customAction =
         remember(context) {
             BibleReaderVerseAction(
-                id = "bookmark",
-                label = "Bookmark",
-                icon = Icons.Outlined.BookmarkBorder,
+                id = "custom_action",
+                label = "CustomAction",
+                icon = Icons.Outlined.CropSquare,
             ) { references ->
                 Toast
-                    .makeText(context, "Bookmarked ${references.joinToString { it.asUSFM }}", Toast.LENGTH_SHORT)
+                    .makeText(context, "CustomAction: ${references.joinToString { it.asUSFM }}", Toast.LENGTH_SHORT)
                     .show()
             }
         }
@@ -63,7 +63,7 @@ fun BibleReaderViewTab(
     BibleReader(
         bibleReference = bibleReference,
         fontDefinitionProvider = fontDefinitionProvider,
-        verseActions = BibleReaderVerseAction.defaults + bookmarkAction,
+        verseActions = BibleReaderVerseAction.defaults + customAction,
         bottomBar = {
             MaterialTheme(colorScheme = colorScheme, typography = typography) {
                 Box(
