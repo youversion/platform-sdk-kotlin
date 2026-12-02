@@ -206,8 +206,7 @@ class VideosApiTests : YouVersionPlatformTest {
                         "id": "vid+1/=",
                         "title": "Jesus",
                         "description": "A film",
-                        "references": ["JHN.3.16", "JHN.3.16-17"],
-                        "passage_id": "JHN.3",
+                        "passage_ids": ["JHN.3", "JHN.3.16-17", "MAT"],
                         "language_tag": "en",
                         "runtime": 120,
                         "orientation": "landscape",
@@ -232,8 +231,7 @@ class VideosApiTests : YouVersionPlatformTest {
                     id = "vid+1/=",
                     title = "Jesus",
                     description = "A film",
-                    references = listOf("JHN.3.16", "JHN.3.16-17"),
-                    passageId = "JHN.3",
+                    passageIds = listOf("JHN.3", "JHN.3.16-17", "MAT"),
                     languageTag = "en",
                     runtimeSeconds = 120,
                     orientation = "landscape",
@@ -297,7 +295,7 @@ class VideosApiTests : YouVersionPlatformTest {
                 respondJson(
                     """
                     {
-                        "id": "v", "title": null, "description": null, "references": null, "passage_id": null,
+                        "id": "v", "title": null, "description": null, "passage_ids": null,
                         "language_tag": null, "runtime": null, "orientation": null, "thumbnail": null,
                         "share_url": null, "playback_sources": [], "playback_preview_sources": []
                     }
