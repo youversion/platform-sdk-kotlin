@@ -199,11 +199,12 @@ class VideosApiTests : YouVersionPlatformTest {
         runTest {
             MockEngine { request ->
                 assertEquals("/v1/videos/vid+1%2F=", request.url.encodedPathAndQuery)
-                assertNull(request.headers[HttpHeaders.AcceptLanguage])
+                assertEquals("es-MX, es;q=0.9, en;q=0.8", request.headers[HttpHeaders.AcceptLanguage])
                 respondJson(
                     """
                     {
                         "id": "vid+1/=",
+                        "organization_id": "org-1",
                         "title": "Jesus",
                         "description": "A film",
                         "passage_ids": ["JHN.3", "JHN.3.16-17", "MAT"],
@@ -224,11 +225,17 @@ class VideosApiTests : YouVersionPlatformTest {
             }.also { startYouVersionPlatformTest(it) }
 
             YouVersionPlatformConfiguration.configure(appKey = "app")
-            val video = YouVersionApi.videos.video(id = "vid+1/=", thumbnailSize = VideoThumbnailSize.thumb)
+            val video =
+                YouVersionApi.videos.video(
+                    id = "vid+1/=",
+                    thumbnailSize = VideoThumbnailSize.thumb,
+                    languageRanges = listOf("es-MX", "es", "en"),
+                )
 
             assertEquals(
                 Video(
                     id = "vid+1/=",
+                    organizationId = "org-1",
                     title = "Jesus",
                     description = "A film",
                     passageIds = listOf("JHN.3", "JHN.3.16-17", "MAT"),
@@ -253,7 +260,9 @@ class VideosApiTests : YouVersionPlatformTest {
     @Test
     fun `test video without a size drops the thumbnail size`() =
         runTest {
-            MockEngine {
+            Locale.setDefault(Locale.forLanguageTag("es-MX"))
+            MockEngine { request ->
+                assertEquals("es-MX, es;q=0.9, en;q=0.8", request.headers[HttpHeaders.AcceptLanguage])
                 respondJson(
                     """
                     {
@@ -276,7 +285,8 @@ class VideosApiTests : YouVersionPlatformTest {
     @Test
     fun `test video leaves absent optional fields null`() =
         runTest {
-            MockEngine {
+            MockEngine { request ->
+                assertNull(request.headers[HttpHeaders.AcceptLanguage])
                 respondJson("""{ "id": "v", "playback_sources": [], "playback_preview_sources": [] }""")
             }.also { startYouVersionPlatformTest(it) }
 
@@ -284,7 +294,7 @@ class VideosApiTests : YouVersionPlatformTest {
 
             assertEquals(
                 Video(id = "v", playbackSources = emptyList(), playbackPreviewSources = emptyList()),
-                YouVersionApi.videos.video(id = "v"),
+                YouVersionApi.videos.video(id = "v", languageRanges = emptyList()),
             )
         }
 
@@ -382,6 +392,93 @@ class VideosApiTests : YouVersionPlatformTest {
                 YouVersionApi.videos.video(id = "v", thumbnailSize = VideoThumbnailSize.card)
             }.apply { assertEquals(YouVersionNetworkException.Reason.INVALID_RESPONSE, reason) }
         }
+
+    @Test
+    fun `test videos sends paging and language, decodes the page and drops unreadable thumbnails`() =
+        runTest {
+            MockEngine { request ->
+                assertEquals("/v1/videos?page_size=2&page_token=next%2B%2F%3D", request.url.encodedPathAndQuery)
+                assertEquals("es-MX, es;q=0.9", request.headers[HttpHeaders.AcceptLanguage])
+                respondJson(
+                    """
+                    {
+                        "data": [
+                            {
+                                "id": "a",
+                                "organization_id": "org-1",
+                                "passage_ids": ["MAT.5"],
+                                "thumbnail": { "url": "https://img.example.com/a.jpg?size=card&sig=x" },
+                                "playback_sources": [],
+                                "playback_preview_sources": []
+                            },
+                            {
+                                "id": "b",
+                                "thumbnail": { "url": "https://img.example.com:notaport/b.jpg" },
+                                "playback_sources": [],
+                                "playback_preview_sources": []
+                            }
+                        ],
+                        "next_page_token": "after",
+                        "total_size": 196
+                    }
+                    """.trimIndent(),
+                )
+            }.also { startYouVersionPlatformTest(it) }
+
+            YouVersionPlatformConfiguration.configure(appKey = "app")
+            val page =
+                YouVersionApi.videos.videos(
+                    pageSize = 2,
+                    pageToken = "next+/=",
+                    languageRanges = listOf("es-MX", "es"),
+                )
+
+            assertEquals(
+                PaginatedResponse(
+                    data =
+                        listOf(
+                            Video(
+                                id = "a",
+                                organizationId = "org-1",
+                                passageIds = listOf("MAT.5"),
+                                thumbnail = VideoThumbnail("https://img.example.com/a.jpg?sig=x"),
+                                playbackSources = emptyList(),
+                                playbackPreviewSources = emptyList(),
+                            ),
+                        ),
+                    nextPageToken = "after",
+                    totalSize = 196,
+                ),
+                page,
+            )
+        }
+
+    @Test
+    fun `test videos without content is an empty last page`() =
+        runTest {
+            MockEngine { request ->
+                assertEquals("/v1/videos", request.url.encodedPathAndQuery)
+                respond("", HttpStatusCode.NoContent)
+            }.also { startYouVersionPlatformTest(it) }
+
+            YouVersionPlatformConfiguration.configure(appKey = "app")
+
+            assertEquals(PaginatedResponse(emptyList()), YouVersionApi.videos.videos())
+        }
+
+    @Test
+    fun `test videos rejects an invalid page size before sending`() =
+        runTest {
+            MockEngine { error("no request expected") }.also { startYouVersionPlatformTest(it) }
+            YouVersionPlatformConfiguration.configure(appKey = "app")
+            listOf(0, 100).forEach { size ->
+                assertFailsWith<IllegalArgumentException> { YouVersionApi.videos.videos(pageSize = size) }
+            }
+        }
+
+    @Test
+    fun `test videos throws not permitted when unauthorized`() =
+        testUnauthorizedNotPermitted { YouVersionApi.videos.videos() }
 
     @Test
     fun `test playlists throws server error`() =

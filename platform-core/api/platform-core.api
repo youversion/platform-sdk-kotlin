@@ -1181,14 +1181,17 @@ public abstract interface class com/youversion/platform/core/videos/api/VideosAp
 	public static synthetic fun playlist$default (Lcom/youversion/platform/core/videos/api/VideosApi;Ljava/lang/String;ILjava/util/List;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun playlists (Ljava/lang/String;Ljava/util/List;Ljava/lang/Integer;Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun playlists$default (Lcom/youversion/platform/core/videos/api/VideosApi;Ljava/lang/String;Ljava/util/List;Ljava/lang/Integer;Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
-	public abstract fun video (Ljava/lang/String;Lcom/youversion/platform/core/videos/models/VideoThumbnailSize;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun video$default (Lcom/youversion/platform/core/videos/api/VideosApi;Ljava/lang/String;Lcom/youversion/platform/core/videos/models/VideoThumbnailSize;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun video (Ljava/lang/String;Lcom/youversion/platform/core/videos/models/VideoThumbnailSize;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun video$default (Lcom/youversion/platform/core/videos/api/VideosApi;Ljava/lang/String;Lcom/youversion/platform/core/videos/models/VideoThumbnailSize;Ljava/util/List;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun videos (Ljava/lang/Integer;Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun videos$default (Lcom/youversion/platform/core/videos/api/VideosApi;Ljava/lang/Integer;Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
 public final class com/youversion/platform/core/videos/api/VideosApi$DefaultImpls {
 	public static synthetic fun playlist$default (Lcom/youversion/platform/core/videos/api/VideosApi;Ljava/lang/String;ILjava/util/List;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun playlists$default (Lcom/youversion/platform/core/videos/api/VideosApi;Ljava/lang/String;Ljava/util/List;Ljava/lang/Integer;Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
-	public static synthetic fun video$default (Lcom/youversion/platform/core/videos/api/VideosApi;Ljava/lang/String;Lcom/youversion/platform/core/videos/models/VideoThumbnailSize;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun video$default (Lcom/youversion/platform/core/videos/api/VideosApi;Ljava/lang/String;Lcom/youversion/platform/core/videos/models/VideoThumbnailSize;Ljava/util/List;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun videos$default (Lcom/youversion/platform/core/videos/api/VideosApi;Ljava/lang/Integer;Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
 public final class com/youversion/platform/core/videos/models/Video {
@@ -1197,6 +1200,7 @@ public final class com/youversion/platform/core/videos/models/Video {
 	public final fun getDescription ()Ljava/lang/String;
 	public final fun getId ()Ljava/lang/String;
 	public final fun getLanguageTag ()Ljava/lang/String;
+	public final fun getOrganizationId ()Ljava/lang/String;
 	public final fun getOrientation ()Ljava/lang/String;
 	public final fun getPassageIds ()Ljava/util/List;
 	public final fun getPlaybackPreviewSources ()Ljava/util/List;
