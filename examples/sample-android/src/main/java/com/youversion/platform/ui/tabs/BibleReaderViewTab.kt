@@ -3,7 +3,7 @@ package com.youversion.platform.ui.tabs
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CropSquare
 import androidx.compose.material3.MaterialTheme
@@ -22,7 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.reader.BibleReader
@@ -34,6 +34,7 @@ import com.youversion.platform.ui.components.SampleDestination
 import com.youversion.platform.ui.theme.CormorantGaramond
 import com.youversion.platform.ui.theme.Tinos
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /**
  * The height of the reader's chapter button (a 48dp pill with 4dp padding), which sits just above the bottom bar.
@@ -69,7 +70,7 @@ fun BibleReaderViewTab(
         }
     val colorScheme = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
-    val density = LocalDensity.current
+    val navigationBars = WindowInsets.navigationBars
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var readerBottom by remember { mutableFloatStateOf(0f) }
@@ -81,6 +82,7 @@ fun BibleReaderViewTab(
                 label = "CustomAction",
                 icon = Icons.Outlined.CropSquare,
             ) { references ->
+                snackbarHostState.currentSnackbarData?.dismiss()
                 scope.launch {
                     snackbarHostState.showSnackbar("CustomAction: ${references.joinToString { it.asUSFM }}")
                 }
@@ -121,14 +123,11 @@ fun BibleReaderViewTab(
             modifier =
                 Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(
-                        bottom =
-                            with(density) {
-                                (readerBottom - bottomBarTop)
-                                    .coerceAtLeast(WindowInsets.navigationBars.getBottom(density).toFloat())
-                                    .toDp()
-                            } + chapterButtonHeight,
-                    ),
+                    .offset {
+                        val barHeight =
+                            (readerBottom - bottomBarTop).coerceAtLeast(navigationBars.getBottom(this).toFloat())
+                        IntOffset(x = 0, y = -(barHeight.roundToInt() + chapterButtonHeight.roundToPx()))
+                    },
         )
     }
 }
