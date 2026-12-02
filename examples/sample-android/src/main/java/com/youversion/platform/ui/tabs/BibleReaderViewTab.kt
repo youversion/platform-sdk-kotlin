@@ -36,6 +36,14 @@ import com.youversion.platform.ui.theme.Tinos
 import kotlinx.coroutines.launch
 
 /**
+ * The height of the reader's chapter button (a 48dp pill with 4dp padding), which sits just above the bottom bar.
+ *
+ * shortcut: the reader does not expose the button's size, so this is measured from the running app; read it from the
+ * SDK if it ever exposes one.
+ */
+private val chapterButtonHeight = 56.dp
+
+/**
  * The Bible tab, showing the SDK's Bible reader with the sample's fonts.
  *
  * The reader hosts the bottom bar inside its own bar and theme. The bar keeps the sample's theme, and paints its
@@ -124,11 +132,3 @@ fun BibleReaderViewTab(
         )
     }
 }
-
-/**
- * The height of the reader's chapter button (a 48dp pill with 4dp padding), which sits just above the bottom bar.
- *
- * shortcut: the reader does not expose the button's size, so this is measured from the running app; read it from the
- * SDK if it ever exposes one.
- */
-private val chapterButtonHeight = 56.dp
