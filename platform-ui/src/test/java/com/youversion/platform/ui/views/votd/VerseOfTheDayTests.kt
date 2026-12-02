@@ -39,6 +39,8 @@ class VerseOfTheDayTests {
             id = 1,
             abbreviation = "KJV",
             localizedAbbreviation = "KJV",
+            copyright = "Public Domain",
+            promotionalContent = "The King James Version",
             books =
                 listOf(
                     BibleBook(
@@ -156,6 +158,14 @@ class VerseOfTheDayTests {
         composeTestRule.onNodeWithText("Genesis 3:16 KJV").assertIsDisplayed()
     }
 
+    @Test
+    fun `VerseOfTheDay displays the version copyright over its promotional content`() {
+        composeTestRule.setContent { VerseOfTheDay(bibleVersionId = 1) }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Public Domain").assertIsDisplayed()
+        composeTestRule.onNodeWithText("The King James Version").assertDoesNotExist()
+    }
+
     // ----- CompactVerseOfTheDay (public)
 
     @Test
@@ -198,5 +208,13 @@ class VerseOfTheDayTests {
         composeTestRule.setContent { CompactVerseOfTheDay(bibleVersionId = 1) }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Genesis 3:16 KJV").assertIsDisplayed()
+    }
+
+    @Test
+    fun `CompactVerseOfTheDay displays the version copyright over its promotional content`() {
+        composeTestRule.setContent { CompactVerseOfTheDay(bibleVersionId = 1) }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Public Domain").assertIsDisplayed()
+        composeTestRule.onNodeWithText("The King James Version").assertDoesNotExist()
     }
 }
