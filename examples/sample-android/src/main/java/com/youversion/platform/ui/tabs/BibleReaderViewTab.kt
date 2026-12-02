@@ -1,17 +1,28 @@
 package com.youversion.platform.ui.tabs
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CropSquare
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.reader.BibleReader
 import com.youversion.platform.reader.BibleReaderVerseAction
@@ -21,12 +32,15 @@ import com.youversion.platform.ui.components.SampleBottomBar
 import com.youversion.platform.ui.components.SampleDestination
 import com.youversion.platform.ui.theme.CormorantGaramond
 import com.youversion.platform.ui.theme.Tinos
+import kotlinx.coroutines.launch
 
 /**
  * The Bible tab, showing the SDK's Bible reader with the sample's fonts.
  *
  * The reader hosts the bottom bar inside its own bar and theme. The bar keeps the sample's theme, and paints its
  * background past its own edges so the reader bar's background and small inset match the sample's surface colour.
+ * The custom verse action's snackbar sits just above that bar, and above the system navigation bar once the reader
+ * hides its bar on scroll.
  *
  * @param bibleReference The passage to open, or null to restore the last-read passage.
  * @param onDestinationClick Called when the user picks a tab in the bottom bar.
@@ -46,42 +60,66 @@ fun BibleReaderViewTab(
         }
     val colorScheme = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
-    val context = LocalContext.current
+    val density = LocalDensity.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var readerBottom by remember { mutableFloatStateOf(0f) }
+    var bottomBarTop by remember { mutableFloatStateOf(0f) }
     val customAction =
-        remember(context) {
+        remember(scope) {
             BibleReaderVerseAction(
                 id = "custom_action",
                 label = "CustomAction",
                 icon = Icons.Outlined.CropSquare,
             ) { references ->
-                Toast
-                    .makeText(context, "CustomAction: ${references.joinToString { it.asUSFM }}", Toast.LENGTH_SHORT)
-                    .show()
+                scope.launch {
+                    snackbarHostState.showSnackbar("CustomAction: ${references.joinToString { it.asUSFM }}")
+                }
             }
         }
 
-    BibleReader(
-        bibleReference = bibleReference,
-        fontDefinitionProvider = fontDefinitionProvider,
-        verseActions = BibleReaderVerseAction.defaults + customAction,
-        bottomBar = {
-            MaterialTheme(colorScheme = colorScheme, typography = typography) {
-                Box(
-                    modifier =
-                        Modifier.drawBehind {
-                            drawRect(
-                                color = colorScheme.surface,
-                                topLeft = Offset(-size.width, -size.height),
-                                size = Size(size.width * 3, size.height * 3),
-                            )
-                        },
-                ) {
-                    SampleBottomBar(
-                        currentDestination = SampleDestination.Reader,
-                        onDestinationClick = onDestinationClick,
-                    )
+    Box(modifier = Modifier.onGloballyPositioned { readerBottom = it.boundsInWindow().bottom }) {
+        BibleReader(
+            bibleReference = bibleReference,
+            fontDefinitionProvider = fontDefinitionProvider,
+            verseActions = BibleReaderVerseAction.defaults + customAction,
+            bottomBar = {
+                MaterialTheme(colorScheme = colorScheme, typography = typography) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .onGloballyPositioned {
+                                    val bounds = it.boundsInWindow()
+                                    bottomBarTop = if (bounds.isEmpty) readerBottom else bounds.top
+                                }.drawBehind {
+                                    drawRect(
+                                        color = colorScheme.surface,
+                                        topLeft = Offset(-size.width, -size.height),
+                                        size = Size(size.width * 3, size.height * 3),
+                                    )
+                                },
+                    ) {
+                        SampleBottomBar(
+                            currentDestination = SampleDestination.Reader,
+                            onDestinationClick = onDestinationClick,
+                        )
+                    }
                 }
-            }
-        },
-    )
+            },
+        )
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(
+                        bottom =
+                            with(density) {
+                                (readerBottom - bottomBarTop)
+                                    .coerceAtLeast(WindowInsets.navigationBars.getBottom(density).toFloat())
+                                    .toDp()
+                            },
+                    ),
+        )
+    }
 }
