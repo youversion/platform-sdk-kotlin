@@ -260,7 +260,9 @@ class VideosApiTests : YouVersionPlatformTest {
     @Test
     fun `test video without a size drops the thumbnail size`() =
         runTest {
-            MockEngine {
+            Locale.setDefault(Locale.forLanguageTag("es-MX"))
+            MockEngine { request ->
+                assertEquals("es-MX, es;q=0.9, en;q=0.8", request.headers[HttpHeaders.AcceptLanguage])
                 respondJson(
                     """
                     {
@@ -283,7 +285,8 @@ class VideosApiTests : YouVersionPlatformTest {
     @Test
     fun `test video leaves absent optional fields null`() =
         runTest {
-            MockEngine {
+            MockEngine { request ->
+                assertNull(request.headers[HttpHeaders.AcceptLanguage])
                 respondJson("""{ "id": "v", "playback_sources": [], "playback_preview_sources": [] }""")
             }.also { startYouVersionPlatformTest(it) }
 
@@ -291,7 +294,7 @@ class VideosApiTests : YouVersionPlatformTest {
 
             assertEquals(
                 Video(id = "v", playbackSources = emptyList(), playbackPreviewSources = emptyList()),
-                YouVersionApi.videos.video(id = "v"),
+                YouVersionApi.videos.video(id = "v", languageRanges = emptyList()),
             )
         }
 
