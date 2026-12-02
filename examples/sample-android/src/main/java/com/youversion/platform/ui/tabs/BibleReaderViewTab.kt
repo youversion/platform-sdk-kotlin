@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.reader.BibleReader
 import com.youversion.platform.reader.BibleReaderVerseAction
@@ -39,8 +40,8 @@ import kotlinx.coroutines.launch
  *
  * The reader hosts the bottom bar inside its own bar and theme. The bar keeps the sample's theme, and paints its
  * background past its own edges so the reader bar's background and small inset match the sample's surface colour.
- * The custom verse action's snackbar sits just above that bar, and above the system navigation bar once the reader
- * hides its bar on scroll.
+ * The custom verse action's snackbar sits just above the reader's chapter button, which rests on that bar, or on the
+ * system navigation bar once the reader hides its bar on scroll.
  *
  * @param bibleReference The passage to open, or null to restore the last-read passage.
  * @param onDestinationClick Called when the user picks a tab in the bottom bar.
@@ -118,8 +119,16 @@ fun BibleReaderViewTab(
                                 (readerBottom - bottomBarTop)
                                     .coerceAtLeast(WindowInsets.navigationBars.getBottom(density).toFloat())
                                     .toDp()
-                            },
+                            } + chapterButtonHeight,
                     ),
         )
     }
 }
+
+/**
+ * The height of the reader's chapter button (a 48dp pill with 4dp padding), which sits just above the bottom bar.
+ *
+ * shortcut: the reader does not expose the button's size, so this is measured from the running app; read it from the
+ * SDK if it ever exposes one.
+ */
+private val chapterButtonHeight = 56.dp
