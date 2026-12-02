@@ -147,6 +147,22 @@ class VersionInfoBottomSheetTest {
     }
 
     @Test
+    fun `displays copyright when promotionalContent is blank`() {
+        renderSheet(
+            bibleVersion =
+                BibleVersion(
+                    id = 1,
+                    localizedAbbreviation = "KJV",
+                    localizedTitle = "King James Version",
+                    promotionalContent = " ",
+                    copyright = "Copyright 2024 Publisher",
+                ),
+        )
+
+        composeTestRule.onNodeWithText("Copyright 2024 Publisher").assertIsDisplayed()
+    }
+
+    @Test
     fun `does not display copyright text when both promotionalContent and copyright are null`() {
         renderSheet(
             bibleVersion =

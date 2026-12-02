@@ -270,16 +270,18 @@ private fun VersionCopyright(
     color: Color,
     modifier: Modifier = Modifier,
 ) {
-    (bibleVersion.copyright ?: bibleVersion.promotionalContent)?.let { copyright ->
-        Text(
-            text = copyright,
-            fontSize = 10.sp,
-            lineHeight = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = color,
-            modifier = modifier,
-        )
-    }
+    listOf(bibleVersion.copyright, bibleVersion.promotionalContent)
+        .firstOrNull { !it.isNullOrBlank() }
+        ?.let { copyright ->
+            Text(
+                text = copyright,
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = color,
+                modifier = modifier,
+            )
+        }
 }
 
 @Preview

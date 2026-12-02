@@ -238,7 +238,7 @@ private fun VersionWebsite(
 
 @Composable
 private fun VersionCopyright(bibleVersion: BibleVersion) {
-    val copyright = bibleVersion.promotionalContent ?: bibleVersion.copyright
+    val copyright = listOf(bibleVersion.promotionalContent, bibleVersion.copyright).firstOrNull { !it.isNullOrBlank() }
     copyright?.let {
         Column {
             Text(
