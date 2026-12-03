@@ -281,13 +281,17 @@ class VerseOfTheDayTests {
             bibleVersion(copyright = "Copyright © Biblica حقوق الطبع", promotionalContent = null, textDirection = "rtl")
         composeTestRule.setContent { VerseOfTheDay(bibleVersionId = 1) }
         composeTestRule.waitForIdle()
+        val copyrightNode = composeTestRule.onNodeWithText("Copyright © Biblica حقوق الطبع").fetchSemanticsNode()
         val layoutResults = mutableListOf<TextLayoutResult>()
-        composeTestRule
-            .onNodeWithText("Copyright © Biblica حقوق الطبع")
-            .fetchSemanticsNode()
-            .config[SemanticsActions.GetTextLayoutResult]
-            .action
-            ?.invoke(layoutResults)
+        copyrightNode.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layoutResults)
+        val cardRight =
+            composeTestRule
+                .onNodeWithContentDescription(
+                    "YouVersion Logo",
+                ).fetchSemanticsNode()
+                .boundsInRoot.right
+
         assertEquals(ResolvedTextDirection.Rtl, layoutResults.first().getParagraphDirection(0))
+        assertEquals(cardRight, copyrightNode.boundsInRoot.right, absoluteTolerance = 1f)
     }
 }
