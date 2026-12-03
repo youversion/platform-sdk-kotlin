@@ -226,7 +226,7 @@ private fun RowScope.Copyright(
     version: BibleVersion?,
     onClick: () -> Unit = {},
 ) {
-    val copyright = listOf(version?.copyright, version?.promotionalContent).firstOrNull { !it.isNullOrBlank() } ?: ""
+    val copyright = version?.attribution() ?: ""
     Text(
         text = copyright,
         textAlign = TextAlign.Start,
@@ -267,7 +267,7 @@ private fun CopyrightSheetContent(version: BibleVersion?) {
         )
 
         Text(
-            text = listOf(version?.promotionalContent, version?.copyright).firstOrNull { !it.isNullOrBlank() } ?: "",
+            text = version?.attribution(shouldPreferPromotionalContent = true) ?: "",
         )
         Spacer(modifier = Modifier.height(40.dp))
     }

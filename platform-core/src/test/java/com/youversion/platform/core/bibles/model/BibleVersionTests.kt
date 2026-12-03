@@ -667,4 +667,19 @@ class BibleVersionTests : YouVersionPlatformTest {
         val reference = BibleReference(versionId = 206, bookUSFM = "JUD", chapter = 1, verseStart = 1, verseEnd = 999)
         assertEquals("Jude WEBUS", bibleVersion.displayTitle(reference))
     }
+
+    @Test
+    fun `attribution picks the first non-blank value in each order`() {
+        val version = BibleVersion(id = 1, copyright = "© Publisher", promotionalContent = "About this version")
+        assertEquals("© Publisher", version.attribution())
+        assertEquals("About this version", version.attribution(shouldPreferPromotionalContent = true))
+
+        val blankCopyright = BibleVersion(id = 1, copyright = " ", promotionalContent = "About this version")
+        assertEquals("About this version", blankCopyright.attribution())
+
+        val blankPromotional = BibleVersion(id = 1, copyright = "© Publisher", promotionalContent = "")
+        assertEquals("© Publisher", blankPromotional.attribution(shouldPreferPromotionalContent = true))
+
+        assertNull(BibleVersion(id = 1, copyright = "", promotionalContent = null).attribution())
+    }
 }

@@ -53,6 +53,18 @@ public class BibleVersion
 
         public fun bookName(bookUsfm: String): String? = book(bookUsfm)?.title
 
+        /**
+         * The attribution to show for this version: the first non-blank of [copyright] and [promotionalContent],
+         * or null when both are blank. [copyright] comes first unless [shouldPreferPromotionalContent] is set,
+         * as screens that show the full attribution text do.
+         */
+        @PlatformInternalApi
+        public fun attribution(shouldPreferPromotionalContent: Boolean = false): String? {
+            val candidates = listOf(copyright, promotionalContent)
+            return (if (shouldPreferPromotionalContent) candidates.reversed() else candidates)
+                .firstOrNull { !it.isNullOrBlank() }
+        }
+
         public fun reference(usfm: String): BibleReference? {
             val trimmedUSFM = usfm.trim().uppercase()
             if (trimmedUSFM.length < 3) {
