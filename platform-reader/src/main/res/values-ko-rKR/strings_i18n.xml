@@ -9,7 +9,6 @@
     <string name="yv_highlight_color_purple">보라</string>
     <string name="yv_highlight_color_yellow">노랑</string>
     <string name="yv_intro_chapter_label">소개</string>
-    <string name="yv_line_spacing_label">줄 간격</string>
     <string name="yv_reader_menu_font_settings">글꼴 &amp; 설정</string>
     <string name="yv_theme_selected">선택됨</string>
     <string name="yv_verse_action_add_highlight">%1$s 하이라이트 추가</string>

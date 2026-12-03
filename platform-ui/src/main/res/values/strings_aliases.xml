@@ -96,6 +96,8 @@
     <string name="search_versions">@string/yv_search_versions</string>
     <string name="select_language">@string/yv_select_language</string>
     <string name="share">@string/yv_share</string>
+    <string name="show_less">@string/yv_show_less</string>
+    <string name="show_more">@string/yv_show_more</string>
     <string name="sign_in">@string/yv_sign_in</string>
     <string name="sign_in_button_full">@string/yv_sign_in_button_full</string>
     <string name="sign_in_error_message">@string/yv_sign_in_error_message</string>

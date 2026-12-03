@@ -9,7 +9,6 @@
     <string name="yv_highlight_color_purple">mor</string>
     <string name="yv_highlight_color_yellow">sarı</string>
     <string name="yv_intro_chapter_label">Giriş</string>
-    <string name="yv_line_spacing_label">Satır Aralığı</string>
     <string name="yv_reader_menu_font_settings">Yazı Tipi ve Ayarlar</string>
     <string name="yv_theme_selected">Seçildi</string>
     <string name="yv_verse_action_add_highlight">%1$s vurgusu ekle</string>

@@ -9,7 +9,6 @@
     <string name="yv_highlight_color_purple">фіолетовий</string>
     <string name="yv_highlight_color_yellow">жовтий</string>
     <string name="yv_intro_chapter_label">Вступ</string>
-    <string name="yv_line_spacing_label">Міжрядковий інтервал</string>
     <string name="yv_reader_menu_font_settings">Шрифт і налаштування</string>
     <string name="yv_theme_selected">Вибрано</string>
     <string name="yv_verse_action_add_highlight">Додати позначення %1$s</string>

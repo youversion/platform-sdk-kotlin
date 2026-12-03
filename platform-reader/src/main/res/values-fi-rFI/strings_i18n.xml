@@ -9,7 +9,6 @@
     <string name="yv_highlight_color_purple">violetti</string>
     <string name="yv_highlight_color_yellow">keltainen</string>
     <string name="yv_intro_chapter_label">Johdanto</string>
-    <string name="yv_line_spacing_label">Riviväli</string>
     <string name="yv_reader_menu_font_settings">Fontti &amp; Asetukset</string>
     <string name="yv_theme_selected">Valittu</string>
     <string name="yv_verse_action_add_highlight">Lisää %1$s korostus</string>

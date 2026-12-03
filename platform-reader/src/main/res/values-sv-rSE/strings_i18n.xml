@@ -9,7 +9,6 @@
     <string name="yv_highlight_color_purple">lila</string>
     <string name="yv_highlight_color_yellow">gul</string>
     <string name="yv_intro_chapter_label">Inledning</string>
-    <string name="yv_line_spacing_label">Radavstånd</string>
     <string name="yv_reader_menu_font_settings">Teckensnitt &amp; inställningar</string>
     <string name="yv_theme_selected">Vald</string>
     <string name="yv_verse_action_add_highlight">Lägg till %1$s markering</string>
