@@ -1,5 +1,6 @@
 package com.youversion.platform.ui.views.votd
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -9,6 +10,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.ResolvedTextDirection
 import com.youversion.platform.core.api.YouVersionApi
 import com.youversion.platform.core.bibles.domain.BibleChapterRepository
 import com.youversion.platform.core.bibles.domain.BibleVersionRepository
@@ -30,6 +33,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -44,12 +50,14 @@ class VerseOfTheDayTests {
     private fun bibleVersion(
         copyright: String?,
         promotionalContent: String?,
+        textDirection: String? = null,
     ) = BibleVersion(
         id = 1,
         abbreviation = "KJV",
         localizedAbbreviation = "KJV",
         copyright = copyright,
         promotionalContent = promotionalContent,
+        textDirection = textDirection,
         books =
             listOf(
                 BibleBook(
@@ -263,5 +271,23 @@ class VerseOfTheDayTests {
         composeTestRule.setContent { CompactVerseOfTheDay(bibleVersionId = 1) }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("The King James Version").assertExists()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(sdk = [34])
+    fun `VerseOfTheDay lays out a right-to-left version's copyright right to left`() {
+        testBibleVersion =
+            bibleVersion(copyright = "Copyright © Biblica حقوق الطبع", promotionalContent = null, textDirection = "rtl")
+        composeTestRule.setContent { VerseOfTheDay(bibleVersionId = 1) }
+        composeTestRule.waitForIdle()
+        val layoutResults = mutableListOf<TextLayoutResult>()
+        composeTestRule
+            .onNodeWithText("Copyright © Biblica حقوق الطبع")
+            .fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action
+            ?.invoke(layoutResults)
+        assertEquals(ResolvedTextDirection.Rtl, layoutResults.first().getParagraphDirection(0))
     }
 }
