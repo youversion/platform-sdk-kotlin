@@ -462,6 +462,49 @@ class BibleScreenTest {
     }
 
     @Test
+    fun `displays promotional content when copyright is blank`() {
+        val versionWithPromo =
+            BibleVersion(
+                id = 1,
+                abbreviation = "KJV",
+                books = listOf(genesisBook),
+                copyright = " ",
+                promotionalContent = "Promotional Info",
+            )
+        stateFlow.value =
+            BibleReaderViewModel.State(
+                bibleReference = defaultReference,
+                bibleVersion = versionWithPromo,
+            )
+        coEvery { mockVersionRepository.version(any()) } returns versionWithPromo
+        coEvery {
+            BibleVersionRendering.textBlocks(
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+            )
+        } returns listOf(mockk<BibleTextBlock>(relaxed = true))
+
+        composeTestRule.setContent {
+            BibleScreen(
+                viewModel = mockViewModel,
+                onReferencesClick = {},
+                onVersionsClick = {},
+                onFontsClick = {},
+            )
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Promotional Info").assertIsDisplayed()
+    }
+
+    @Test
     fun `does not display copyright when loading fails`() {
         stateFlow.value =
             BibleReaderViewModel.State(

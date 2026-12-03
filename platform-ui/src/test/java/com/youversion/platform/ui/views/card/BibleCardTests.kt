@@ -155,6 +155,46 @@ class BibleCardTests {
     }
 
     @Test
+    fun `shows promotional content when the version's copyright is blank`() {
+        coEvery {
+            BibleVersionRendering.textBlocks(
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+            )
+        } returns emptyList()
+        val version =
+            BibleVersion(
+                id = 1,
+                abbreviation = "KJV",
+                localizedAbbreviation = "KJV",
+                copyright = " ",
+                promotionalContent = "Promo content for testing",
+                books = listOf(genesisBook),
+            )
+        coEvery { mockVersionRepository.version(any()) } returns version
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                BibleCard(
+                    reference = testReference,
+                    version = version,
+                    fontSize = 20.sp,
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Promo content for testing").assertIsDisplayed()
+    }
+
+    @Test
     fun `displays header and copyright after async version load when version is null`() {
         coEvery {
             BibleVersionRendering.textBlocks(

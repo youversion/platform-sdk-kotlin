@@ -180,6 +180,11 @@ private fun VerseOfTheDayContent(
             maxLines = 1,
             modifier = Modifier.padding(bottom = 16.dp),
         )
+        VersionCopyright(
+            bibleVersion = bibleVersion,
+            color = foregroundColor,
+            modifier = Modifier.padding(bottom = 16.dp),
+        )
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -251,6 +256,28 @@ private fun CompactVerseOfTheDayContent(
                 BibleTextOptions(
                     fontSize = 16.sp,
                 ),
+        )
+        VersionCopyright(
+            bibleVersion = bibleVersion,
+            color = foregroundColor,
+        )
+    }
+}
+
+@Composable
+private fun VersionCopyright(
+    bibleVersion: BibleVersion,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    bibleVersion.attribution()?.let { copyright ->
+        Text(
+            text = copyright,
+            fontSize = 10.sp,
+            lineHeight = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = color,
+            modifier = modifier,
         )
     }
 }
