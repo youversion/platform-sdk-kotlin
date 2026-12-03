@@ -9,7 +9,6 @@
     <string name="yv_highlight_color_purple">violet</string>
     <string name="yv_highlight_color_yellow">jaune</string>
     <string name="yv_intro_chapter_label">Introduction</string>
-    <string name="yv_line_spacing_label">Interligne</string>
     <string name="yv_reader_menu_font_settings">Police &amp; Paramètres</string>
     <string name="yv_theme_selected">Sélectionné</string>
     <string name="yv_verse_action_add_highlight">Ajouter un surlignage %1$s</string>

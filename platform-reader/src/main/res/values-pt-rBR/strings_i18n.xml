@@ -9,7 +9,6 @@
     <string name="yv_highlight_color_purple">roxo</string>
     <string name="yv_highlight_color_yellow">amarelo</string>
     <string name="yv_intro_chapter_label">Introdução</string>
-    <string name="yv_line_spacing_label">Espaçamento entre linhas</string>
     <string name="yv_reader_menu_font_settings">Fonte e Configurações</string>
     <string name="yv_theme_selected">Selecionado</string>
     <string name="yv_verse_action_add_highlight">Adicionar destaque de %1$s</string>

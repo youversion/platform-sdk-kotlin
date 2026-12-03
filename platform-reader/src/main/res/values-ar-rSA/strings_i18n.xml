@@ -9,7 +9,6 @@
     <string name="yv_highlight_color_purple">بنفسجي</string>
     <string name="yv_highlight_color_yellow">أصفر</string>
     <string name="yv_intro_chapter_label">مقدمة</string>
-    <string name="yv_line_spacing_label">تباعد الأسطر</string>
     <string name="yv_reader_menu_font_settings">الخط &amp; الإعدادات</string>
     <string name="yv_theme_selected">المحدد</string>
     <string name="yv_verse_action_add_highlight">إضافة تمييز %1$s</string>
