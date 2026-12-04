@@ -41,6 +41,7 @@ import com.youversion.platform.ui.icons.YvBibleAppLightIcon
 import com.youversion.platform.ui.views.BibleText
 import com.youversion.platform.ui.views.BibleTextOptions
 import com.youversion.platform.ui.views.PreviewBackground
+import com.youversion.platform.ui.views.ProvideVersionDirection
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.KoinIsolatedContext
 import org.koin.compose.module.rememberKoinModules
@@ -271,14 +272,16 @@ private fun VersionCopyright(
     modifier: Modifier = Modifier,
 ) {
     bibleVersion.attribution()?.let { copyright ->
-        Text(
-            text = copyright,
-            fontSize = 10.sp,
-            lineHeight = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = color,
-            modifier = modifier,
-        )
+        ProvideVersionDirection(isRightToLeft = bibleVersion.isRightToLeft) {
+            Text(
+                text = copyright,
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = color,
+                modifier = modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
