@@ -8,7 +8,7 @@
 
 **Design:** <!-- One of: "No visual change". "Matches <Figma node link>, deviations: <list, each with Brenden's OK>". "Not in Figma: <what was built>, pending Tim Watson". Sample-only changes: "Sample app, exempt". -->
 
-**Tests:** <!-- The tests that fail when this change is reverted. Write "No behavior change" for docs, build, or refactor-only PRs. -->
+**Tests:** <!-- List the tests or checks you ran. For behavior changes, name the tests that fail when this change is reverted. Write "No behavior change" only when the change leaves behavior unchanged. -->
 
 ## Review checklist
 
