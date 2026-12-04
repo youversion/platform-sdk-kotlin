@@ -23,6 +23,19 @@ Consumer docs: README.md and https://developers.youversion.com/sdks/kotlin.
 - `examples/consumer-baseline`: standalone build on the oldest supported consumer toolchain. It resolves the SDK from Maven Local, and CI builds it on pull requests that change the build and before every release.
 - Flow: `platform-core` ← `platform-ui` ← `platform-reader` ← `sample-android`.
 
+## Architecture
+
+- `platform-core` has no Compose or Android UI. `platform-ui` never depends on `platform-reader`.
+- `platform-reader`'s public API names only `platform-core` and Compose types. A composable that takes a `platform-ui` type and must be public belongs in `platform-ui`.
+- `examples/sample-android` compiles against the public API only and never opts in to `PlatformInternalApi`.
+- Account and session guards go in the Reader layer, because only the caller knows who wrote a draft.
+- Screens use MVI, shaped like `BibleReaderSearchViewModel`: one `StateFlow<State>`, user input only through `onAction(action: Action)` with a sealed `Action`, and one-off effects, when needed, through a `Channel<Event>`, all nested in the ViewModel. A value derived from state is a computed property on `State`, not a ViewModel function. When you touch a ViewModel that breaks this, move what you touch into the pattern.
+
+## Swift parity
+
+- Before building a feature, read its Swift implementation in https://github.com/youversion/platform-sdk-swift.
+- When Swift and Android differ, the first that applies wins: fix correctness and security bugs here and file a Swift ticket; then accessibility minimums (48dp targets, TalkBack roles and labels, 4.5:1 contrast); then Android conventions; then Swift.
+
 ## Initialization
 
 - Apps call `YouVersionPlatformConfiguration.configure()` with an `appKey` from `Application.onCreate()`, which starts Koin (`startYouVersionPlatform()`).
@@ -65,3 +78,15 @@ Consumer docs: README.md and https://developers.youversion.com/sdks/kotlin.
 - A Boolean starts with "is", "has", "should", "shows", or "showing". A non-Boolean name ends with its type, as in `shadowColor`.
 - Do not write an unnecessary `this.`. A class is `open` only when it is meant to be subclassed. Prefer a data class or a value class over an open class, but a new public type is a plain class with hand-written `equals`, `hashCode`, and `toString`.
 - Types are PascalCase. Properties and functions are camelCase. Avoid abbreviations.
+- A KDoc states what the code does. When you change behavior, reread the KDoc on everything you changed.
+
+## Tests
+
+- Every behavior change and bug fix has a test that fails when the change is reverted. Prove it: revert, run the test, see it fail, restore.
+- Test each side of every branch and fallback: `?:`, `else`, `catch`, empty, and null and blank as separate cases.
+
+## Pull requests
+
+- Fill in every line of `.github/pull_request_template.md`. Each claim in the PR body must match the diff.
+- The PR title becomes the squash commit subject. It is a conventional commit whose type is at least the highest `feat`, `fix`, or `!` in the branch's commits. Never title SDK code changes `chore`, `docs`, or `ci`.
+- Design: Tim Watson approves a new UI surface, or a variant Figma does not show, before merge. Brenden approves smaller deviations from Figma. The sample app is exempt.
