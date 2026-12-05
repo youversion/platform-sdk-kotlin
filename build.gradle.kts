@@ -10,6 +10,7 @@ plugins {
     alias(libs.plugins.spotless) apply false
     alias(libs.plugins.binary.compatibility.validator)
     id("youversion.hardcoded-ui-strings")
+    id("youversion.module-boundaries")
 }
 
 // Records the public API of the published modules in `<module>/api/<module>.api`, so that a change
