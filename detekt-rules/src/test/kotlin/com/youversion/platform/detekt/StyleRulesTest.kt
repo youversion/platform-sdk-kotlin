@@ -93,6 +93,29 @@ class StyleRulesTest {
     }
 
     @Test
+    fun drawableResource_reportsDrawableReferencesThroughRAndItsAliases() {
+        val findings =
+            DrawableResource(Config.empty).lint(
+                """
+                fun Icon() {
+                    painterResource(R.drawable.ic_search)
+                    painterResource(UiR.drawable.ic_close)
+                    painterResource(com.example.R.drawable.ic_share)
+                    stringResource(R.string.search)
+                    Icon(Icons.Default.Search, null)
+                    val layer = shape.drawable
+                    val mipmap = R.mipmap.ic_launcher
+                }
+                """.trimIndent(),
+            )
+
+        assertEquals(
+            listOf("R.drawable", "UiR.drawable", "com.example.R.drawable"),
+            findings.texts(),
+        )
+    }
+
+    @Test
     fun timeNameUnitSuffix_requiresAUnitUnlessTheTypeIsDuration() {
         val findings =
             TimeNameUnitSuffix(Config.empty).lint(
