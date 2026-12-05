@@ -1,0 +1,328 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>BooleanPropertyNaming:BibleCardViewModel.kt:BibleCardViewModel.State$val showCopyright: Boolean = false</ID>
+    <ID>BooleanPropertyNaming:BibleText.kt:BibleTextOptions$public val renderHeadlines: Boolean = true</ID>
+    <ID>BooleanPropertyNaming:BibleText.kt:BibleTextOptions$public val renderVerseNumbers: Boolean = true</ID>
+    <ID>BooleanPropertyNaming:BibleTextBlocks.kt:var hadHighlightsAccess by remember { mutableStateOf(hasHighlightsAccess) }</ID>
+    <ID>BooleanPropertyNaming:BibleVersionRendering.kt:BibleVersionRendering$val savedRendering = stateUp.rendering</ID>
+    <ID>BooleanPropertyNaming:BibleVersionRendering.kt:StateDown$var smallcaps: Boolean = false</ID>
+    <ID>BooleanPropertyNaming:BibleVersionRendering.kt:StateDown$var woc: Boolean = false</ID>
+    <ID>BooleanPropertyNaming:BibleVersionRendering.kt:StateIn$val renderHeadlines: Boolean</ID>
+    <ID>BooleanPropertyNaming:BibleVersionRendering.kt:StateIn$val renderVerseNumbers: Boolean</ID>
+    <ID>BooleanPropertyNaming:BibleVersionRendering.kt:StateUp$var rendering: Boolean</ID>
+    <ID>BooleanPropertyNaming:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$/** * Whether the language selector should be shown. While the permitted-versions list is still * loading we show the selector; once loaded we hide it when only a single language is * available so users are not presented with a no-op picker. */ val showLanguageSelector: Boolean get() = initializing || languagesCount &gt; 1</ID>
+    <ID>BooleanPropertyNaming:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val initializing: Boolean = true</ID>
+    <ID>BooleanPropertyNaming:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val languagesInitializing: Boolean = false</ID>
+    <ID>BooleanPropertyNaming:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val showBibleVersionLoading: Boolean = false</ID>
+    <ID>BooleanPropertyNaming:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val showEmptyState: Boolean get() = !initializing &amp;&amp; !hasLoadFailed &amp;&amp; permittedMinimalVersions.isEmpty()</ID>
+    <ID>BooleanPropertyNaming:SignInViewModel.kt:SignInViewModel.Action.SignOut$public val requireConfirmation: Boolean = false</ID>
+    <ID>BooleanPropertyNaming:SignInWithYouVersionButton.kt:var showSignInError by rememberSaveable { mutableStateOf(false) }</ID>
+    <ID>BooleanPropertyNaming:VerseOfTheDayViewModel.kt:VerseOfTheDayViewModel.State$val showIcon: Boolean = true</ID>
+    <ID>CommentInFunctionBody:BibleIntroText.kt:// Drop the previous passage's blocks so the reported title flag never outlives the content it describes,</ID>
+    <ID>CommentInFunctionBody:BibleIntroText.kt:// including when the next load never produces blocks. A text option change re-renders the same passage, so it</ID>
+    <ID>CommentInFunctionBody:BibleIntroText.kt:// leaves the flag alone rather than flashing a host heading in mid-reload.</ID>
+    <ID>CommentInFunctionBody:BibleText.kt:// Adjacent blocks share whichever margin is bigger instead of stacking both, mirroring</ID>
+    <ID>CommentInFunctionBody:BibleText.kt:// Swift fakes this with repeated non-breaking spaces (3 per unit, capped at 24)</ID>
+    <ID>CommentInFunctionBody:BibleText.kt:// because AttributedString has no first-line indent; Compose has the real thing,</ID>
+    <ID>CommentInFunctionBody:BibleText.kt:// how CSS collapses margins; the topmost block gets no top margin at all.</ID>
+    <ID>CommentInFunctionBody:BibleText.kt:// sized to match at a nbsp's typical width of 0.25em.</ID>
+    <ID>CommentInFunctionBody:BibleTextBlocks.kt:// A block is a whole paragraph, which usually holds more verses than the one in focus, so the block</ID>
+    <ID>CommentInFunctionBody:BibleTextBlocks.kt:// A verse this chapter renders no block for cannot be focused, so the focus is dropped here rather than</ID>
+    <ID>CommentInFunctionBody:BibleTextBlocks.kt:// Both start undimmed so the dim is animated on even when the block is composed with the focus</ID>
+    <ID>CommentInFunctionBody:BibleTextBlocks.kt:// Nothing else re-triggers a load when access is gained while the reader is already viewing a chapter, whether</ID>
+    <ID>CommentInFunctionBody:BibleTextBlocks.kt:// Reading highlights needs both an account and that account's consent. Without either there is nothing on the</ID>
+    <ID>CommentInFunctionBody:BibleTextBlocks.kt:// The reference is held until the fade has finished, so the verses it dimmed come back up rather</ID>
+    <ID>CommentInFunctionBody:BibleTextBlocks.kt:// already set, which is how the chapter arrives once a search result is chosen.</ID>
+    <ID>CommentInFunctionBody:BibleTextBlocks.kt:// covering it is left at full strength and dims those others from the inside.</ID>
+    <ID>CommentInFunctionBody:BibleTextBlocks.kt:// dimming every block on its behalf.</ID>
+    <ID>CommentInFunctionBody:BibleTextBlocks.kt:// server to fetch and the request would only come back unauthorized or refused, so it is not made at all.</ID>
+    <ID>CommentInFunctionBody:BibleTextBlocks.kt:// than snapping to full strength the moment the focus lifts.</ID>
+    <ID>CommentInFunctionBody:BibleTextBlocks.kt:// that was by signing in or by granting the highlights permission. Force a refresh only on the false -&gt; true</ID>
+    <ID>CommentInFunctionBody:BibleTextBlocks.kt:// transition so their highlights appear immediately, without bypassing the per-chapter throttle on every re-entry.</ID>
+    <ID>CommentInFunctionBody:BibleVersionRendering.kt:BibleVersionRendering$// A cell's children should only be simple text or spans.</ID>
+    <ID>CommentInFunctionBody:BibleVersionRendering.kt:BibleVersionRendering$// A default margin for tables</ID>
+    <ID>CommentInFunctionBody:BibleVersionRendering.kt:BibleVersionRendering$// Capture any footnotes found so far</ID>
+    <ID>CommentInFunctionBody:BibleVersionRendering.kt:BibleVersionRendering$// Chapter label, handled by UI, so ignore.</ID>
+    <ID>CommentInFunctionBody:BibleVersionRendering.kt:BibleVersionRendering$// Clear footnotes after they've been assigned to a block.</ID>
+    <ID>CommentInFunctionBody:BibleVersionRendering.kt:BibleVersionRendering$// Cross-reference, currently ignored</ID>
+    <ID>CommentInFunctionBody:BibleVersionRendering.kt:BibleVersionRendering$// Delegate to handleBlockChild, which populates stateUp.textBuilder.</ID>
+    <ID>CommentInFunctionBody:BibleVersionRendering.kt:BibleVersionRendering$// Finalize the cell's text and add it to our list for this row.</ID>
+    <ID>CommentInFunctionBody:BibleVersionRendering.kt:BibleVersionRendering$// Handle footnote node</ID>
+    <ID>CommentInFunctionBody:BibleVersionRendering.kt:BibleVersionRendering$// IMPORTANT: Clear the text builder to prepare for the next cell.</ID>
+    <ID>CommentInFunctionBody:BibleVersionRendering.kt:BibleVersionRendering$// If not rendering footnotes just add a space and return</ID>
+    <ID>CommentInFunctionBody:BibleVersionRendering.kt:BibleVersionRendering$// If we successfully collected rows, create a BibleTextBlock to hold them.</ID>
+    <ID>CommentInFunctionBody:BibleVersionRendering.kt:BibleVersionRendering$// It's a nested block</ID>
+    <ID>CommentInFunctionBody:BibleVersionRendering.kt:BibleVersionRendering$// Iterate through children of the &lt;table&gt;, expecting them to be &lt;tr&gt; (row) nodes.</ID>
+    <ID>CommentInFunctionBody:BibleVersionRendering.kt:BibleVersionRendering$// Iterate through children of the &lt;tr&gt;, expecting them to be &lt;td&gt; (cell) nodes.</ID>
+    <ID>CommentInFunctionBody:BibleVersionRendering.kt:BibleVersionRendering$// Process the cell. This will populate stateUp.textBuilder.</ID>
+    <ID>CommentInFunctionBody:BibleVersionRendering.kt:BibleVersionRendering$// Reset font to default for table cells</ID>
+    <ID>CommentInFunctionBody:BibleVersionRendering.kt:BibleVersionRendering$// Table blocks have no primary text</ID>
+    <ID>CommentInFunctionBody:BibleVersionRendering.kt:BibleVersionRendering$// This block has no primary `text`, but instead contains the `rows` data.</ID>
+    <ID>CommentInFunctionBody:BibleVersionRendering.kt:BibleVersionRendering$// non-breaking space</ID>
+    <ID>CommentInFunctionBody:BibleVersionRenderingStyles.kt:// An additional footnote paragraph starts on a new line within the footnote's text.</ID>
+    <ID>CommentInFunctionBody:BibleVersionRenderingStyles.kt:// Centered text has nowhere to indent from, so any indent a sibling class asked for is dropped.</ID>
+    <ID>CommentInFunctionBody:BibleVersionRenderingStyles.kt:// Superscript, really; same thing in practice.</ID>
+    <ID>CommentInFunctionBody:BibleVersionsViewModel.kt:BibleVersionsViewModel$// TODO: navigate to the VersionsScreen so user can select a version.</ID>
+    <ID>CommentInFunctionBody:BibleVersionsViewModel.kt:BibleVersionsViewModel$// With filters configured, intersect downloads with the already-filtered listing so a downloaded</ID>
+    <ID>CommentInFunctionBody:BibleVersionsViewModel.kt:BibleVersionsViewModel$// Without filters configured, every downloaded version is permitted, so keep the offline-friendly</ID>
+    <ID>CommentInFunctionBody:BibleVersionsViewModel.kt:BibleVersionsViewModel$// fast path and avoid a network round trip.</ID>
+    <ID>CommentInFunctionBody:BibleVersionsViewModel.kt:BibleVersionsViewModel$// version excluded by either filter is not returned as the fallback.</ID>
+    <ID>CommentInFunctionBody:BoldMarkdown.kt:// Segments at odd indices sat between a pair of "**" delimiters, so they are the emphasized runs.</ID>
+    <ID>CommentInFunctionBody:SignInWithYouVersionActivity.kt:SignInWithYouVersionActivity$// Anything else is a sign-in callback.</ID>
+    <ID>CommentInFunctionBody:SignInWithYouVersionActivity.kt:SignInWithYouVersionActivity$// Sign-in and data exchange arrive on the same youversionauth://callback deep link. A data exchange callback</ID>
+    <ID>CommentInFunctionBody:SignInWithYouVersionActivity.kt:SignInWithYouVersionActivity$// carries data_exchange_status; persist any granted permission and let observers of the configuration react.</ID>
+    <ID>CommentInFunctionBody:VersionInfoBottomSheet.kt:// )</ID>
+    <ID>CommentInFunctionBody:VersionInfoBottomSheet.kt:// OfflineAgreement()</ID>
+    <ID>CommentInFunctionBody:VersionInfoBottomSheet.kt:// PrimaryActions(</ID>
+    <ID>CommentInFunctionBody:VersionInfoBottomSheet.kt:// TODO: Uncomment this when ready for Offline Downloads</ID>
+    <ID>CommentInFunctionBody:VersionInfoBottomSheet.kt:// onDismissClick = {},</ID>
+    <ID>CommentInFunctionBody:VersionInfoBottomSheet.kt:// onDownloadClick = {},</ID>
+    <ID>MviViewModelSurface:BibleCardViewModel.kt:BibleCardViewModel$fun switchToVersion</ID>
+    <ID>MviViewModelSurface:BibleVersionsViewModel.kt:BibleVersionsViewModel$internal fun loadLanguages</ID>
+    <ID>MviViewModelSurface:BibleVersionsViewModel.kt:BibleVersionsViewModel$public fun loadVersionsForLanguage</ID>
+    <ID>MviViewModelSurface:BibleVersionsViewModel.kt:BibleVersionsViewModel$public fun onLanguageSearchQueryChange</ID>
+    <ID>MviViewModelSurface:BibleVersionsViewModel.kt:BibleVersionsViewModel$public fun onVersionSearchQueryChange</ID>
+    <ID>MviViewModelSurface:BibleVersionsViewModel.kt:BibleVersionsViewModel$public var onVersionChange: (BibleVersion) -&gt; Unit</ID>
+    <ID>MviViewModelSurface:SignInViewModel.kt:SignInViewModel$/** * Whether any highlight change has yet to reach the server, which decides which sign-out confirmation is shown. * * Evaluated on each sign-out request rather than held as a value: the answer changes as the user highlights, and the * Koin graph it reads from is not guaranteed to be configured when this view model is constructed. */ @VisibleForTesting internal var hasUnsyncedHighlights: () -&gt; Boolean = { PlatformKoinGraph.koinApplication.koin .get&lt;BibleHighlightsRepository&gt;() .hasPendingOperations() }</ID>
+    <ID>PropertiesBeforeFunctions:BibleReaderColorScheme.kt:internal val LocalBibleReaderColorScheme = staticCompositionLocalOf { lightBibleReaderColorScheme() }</ID>
+    <ID>PropertiesBeforeFunctions:BibleText.kt:BibleTextOptions$/** Extra leading in the same units as [fontSize], used to pad a block's bottom margin. */ internal val extraLeading: Float get() = fontSize.value * (lineSpacingFraction ?: DEFAULT_LINE_SPACING_FRACTION)</ID>
+    <ID>PropertiesBeforeFunctions:BibleText.kt:BibleTextOptions$/** Line height including [lineSpacingFraction], or the default when it is unset. */ internal val resolvedLineHeight: TextUnit get() = fontSize * (BASE_LINE_HEIGHT + (lineSpacingFraction ?: DEFAULT_LINE_SPACING_FRACTION))</ID>
+    <ID>PropertiesBeforeFunctions:BibleTextBlocks.kt:// The reader on Swift fades the focus over half a second of easeInOut, which Compose has no named easing for. private val DIM_ANIMATION_SPEC = tween&lt;Float&gt;(durationMillis = 500, easing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f))</ID>
+    <ID>PropertiesBeforeFunctions:BibleTextBlocks.kt:private const val DIMMED_BLOCK_ALPHA = 0.4f</ID>
+    <ID>PropertiesBeforeFunctions:BibleTextVerseIndicators.kt:/** The tap targets of the chapter being drawn, shared by its blocks so overlapping targets resolve across them. */ internal val LocalVerseIndicatorTargets = staticCompositionLocalOf&lt;VerseIndicatorTargets?&gt; { null }</ID>
+    <ID>SwallowedCancellation:BibleVersionRendering.kt:BibleVersionRendering$catch (_: Exception) { null }</ID>
+    <ID>SwallowedCancellation:BibleVersionRendering.kt:BibleVersionRendering$catch (_: Exception) { return@withContext null }</ID>
+    <ID>SwallowedCancellation:SignInViewModel.kt:SignInViewModel$catch (_: Exception) { _events.send(Event.AuthenticationError) }</ID>
+    <ID>SwallowedCancellation:SignInWithYouVersionButton.kt:catch (_: Exception) { showSignInError = true }</ID>
+    <ID>SwallowedCancellation:VerseOfTheDayViewModel.kt:VerseOfTheDayViewModel$catch (e: Exception) { _events.send(Event.OnErrorLoadingVerseOfTheDay) Log.e("VerseOfTheDay", "Error loading VOTD", e) }</ID>
+    <ID>UndocumentedPublicClass:BibleAnnotatedString.kt:BibleReferenceAttribute</ID>
+    <ID>UndocumentedPublicClass:BibleAnnotatedString.kt:BibleTextCategoryAttribute</ID>
+    <ID>UndocumentedPublicClass:BibleReaderColorScheme.kt:BibleReaderColorScheme</ID>
+    <ID>UndocumentedPublicClass:BibleReaderTheme.kt:BibleReaderTheme</ID>
+    <ID>UndocumentedPublicClass:BibleReaderTypography.kt:BibleReaderTypography</ID>
+    <ID>UndocumentedPublicClass:BibleText.kt:BibleTextFootnoteMode</ID>
+    <ID>UndocumentedPublicClass:BibleText.kt:BibleTextLoadingPhase</ID>
+    <ID>UndocumentedPublicClass:BibleText.kt:BibleTextOptions</ID>
+    <ID>UndocumentedPublicClass:BibleText.kt:BibleTextOptions$Companion</ID>
+    <ID>UndocumentedPublicClass:BibleTextBlock.kt:BibleTextBlock</ID>
+    <ID>UndocumentedPublicClass:BibleTextBlock.kt:BibleTextCategory</ID>
+    <ID>UndocumentedPublicClass:BibleVersionsViewModel.kt:BibleVersionsViewModel$Action</ID>
+    <ID>UndocumentedPublicClass:BibleVersionsViewModel.kt:BibleVersionsViewModel$Event</ID>
+    <ID>UndocumentedPublicClass:BibleVersionsViewModel.kt:BibleVersionsViewModel$State</ID>
+    <ID>UndocumentedPublicClass:BibleVersionsViewModel.kt:BibleVersionsViewModel.Action$VersionDismissed : Action</ID>
+    <ID>UndocumentedPublicClass:BibleVersionsViewModel.kt:BibleVersionsViewModel.Action$VersionInfoTapped : Action</ID>
+    <ID>UndocumentedPublicClass:BibleVersionsViewModel.kt:BibleVersionsViewModel.Action$VersionSelected : Action</ID>
+    <ID>UndocumentedPublicClass:LanguageRowItem.kt:LanguageRowItem</ID>
+    <ID>UndocumentedPublicClass:ReaderColorScheme.kt:ReaderColorScheme</ID>
+    <ID>UndocumentedPublicClass:ReaderThemes.kt:ReaderTheme</ID>
+    <ID>UndocumentedPublicClass:ReaderThemes.kt:ReaderTheme$Companion</ID>
+    <ID>UndocumentedPublicClass:SignInViewModel.kt:SignInViewModel : AndroidViewModel</ID>
+    <ID>UndocumentedPublicClass:SignInViewModel.kt:SignInViewModel$Action</ID>
+    <ID>UndocumentedPublicClass:SignInViewModel.kt:SignInViewModel$Companion</ID>
+    <ID>UndocumentedPublicClass:SignInViewModel.kt:SignInViewModel$Event</ID>
+    <ID>UndocumentedPublicClass:SignInViewModel.kt:SignInViewModel$SignInViewState</ID>
+    <ID>UndocumentedPublicClass:SignInViewModel.kt:SignInViewModel.Action$CancelSignOut : Action</ID>
+    <ID>UndocumentedPublicClass:SignInViewModel.kt:SignInViewModel.Action$ProcessAuthCallback : Action</ID>
+    <ID>UndocumentedPublicClass:SignInViewModel.kt:SignInViewModel.Action$SignOut : Action</ID>
+    <ID>UndocumentedPublicClass:SignInViewModel.kt:SignInViewModel.Action$UpdateSignInState : Action</ID>
+    <ID>UndocumentedPublicClass:SignInViewModel.kt:SignInViewModel.Event$AuthenticationError : Event</ID>
+    <ID>UndocumentedPublicClass:SignInWithYouVersionActivity.kt:SignInWithYouVersionActivity : ComponentActivity</ID>
+    <ID>UndocumentedPublicClass:SignInWithYouVersionButton.kt:SignInWithYouVersionButtonDefaults</ID>
+    <ID>UndocumentedPublicClass:SignInWithYouVersionButton.kt:SignInWithYouVersionButtonMode</ID>
+    <ID>UndocumentedPublicFunction:BibleCard.kt:@Composable public fun BibleCard</ID>
+    <ID>UndocumentedPublicFunction:BibleCard.kt:@OptIn(ExperimentalMaterial3Api::class, KoinExperimentalAPI::class) @Composable public fun BibleCard</ID>
+    <ID>UndocumentedPublicFunction:BibleReaderTopAppBar.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable @PlatformInternalApi public fun BibleReaderTopAppBar</ID>
+    <ID>UndocumentedPublicFunction:BibleReaderTopAppBar.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable @PlatformInternalApi public fun BibleReaderTopAppBar: Unit</ID>
+    <ID>UndocumentedPublicFunction:BibleText.kt:@PlatformInternalApi public fun Int.convertToEnumeration: String</ID>
+    <ID>UndocumentedPublicFunction:BibleVersionsViewModel.kt:BibleVersionsViewModel$public fun loadVersionsForLanguage</ID>
+    <ID>UndocumentedPublicFunction:BibleVersionsViewModel.kt:BibleVersionsViewModel$public fun onAction</ID>
+    <ID>UndocumentedPublicFunction:LanguagesScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable @PlatformInternalApi public fun LanguagesScreen</ID>
+    <ID>UndocumentedPublicFunction:ReaderMaterialTheme.kt:@Composable @PlatformInternalApi public fun BibleReaderMaterialTheme</ID>
+    <ID>UndocumentedPublicFunction:ReaderThemes.kt:ReaderTheme.Companion$public fun themeById: ReaderTheme</ID>
+    <ID>UndocumentedPublicFunction:SignInViewModel.kt:SignInViewModel$public fun onAction</ID>
+    <ID>UndocumentedPublicFunction:SignInViewModel.kt:SignInViewModel.Companion$public fun factory: ViewModelProvider.Factory</ID>
+    <ID>UndocumentedPublicFunction:VerseOfTheDay.kt:@Composable public fun CompactVerseOfTheDay</ID>
+    <ID>UndocumentedPublicFunction:VerseOfTheDay.kt:@Composable public fun VerseOfTheDay</ID>
+    <ID>UndocumentedPublicFunction:VersionsScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable @PlatformInternalApi public fun VersionsScreen</ID>
+    <ID>UndocumentedPublicProperty:BibleAnnotatedString.kt:BibleReferenceAttribute$public const val NAME: String = "BibleReference"</ID>
+    <ID>UndocumentedPublicProperty:BibleAnnotatedString.kt:BibleTextCategoryAttribute$public const val NAME: String = "BibleTextCategory"</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val borderContrast: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val borderMuted: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val borderPrimary: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val borderSecondary: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val brandAccent: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val brandLogoText: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val brandWarmNeutral: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val buttonContrast: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val buttonPrimary: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val buttonSecondary: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val canvasPrimary: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val canvasSecondary: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val surfaceEverDark: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val surfaceEverLight: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val surfacePrimary: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val surfaceSecondary: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val surfaceTertiary: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val textEverDark: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val textEverLight: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val textInverted: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val textMuted: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val textPrimary: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val utilityActiveSelected: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val utilityAlert: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val utilityCaution: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val utilityInfo: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderColorScheme.kt:BibleReaderColorScheme$public val utilitySuccess: Color</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTheme.kt:BibleReaderTheme$// Observable state for the selected color scheme. Might deprecate. public val selectedColorScheme: MutableState&lt;ReaderColorScheme?&gt; = mutableStateOf&lt;ReaderColorScheme?&gt;(null)</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTheme.kt:BibleReaderTheme$public val colorScheme: BibleReaderColorScheme @Composable @ReadOnlyComposable get() = LocalBibleReaderColorScheme.current</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTheme.kt:BibleReaderTheme$public val typography: BibleReaderTypography @Composable @ReadOnlyComposable get() = LocalBibleReaderTypography.current</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val buttonLabelL: TextStyle = BibleTypographyTokens.ButtonLabelL</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val buttonLabelM: TextStyle = BibleTypographyTokens.ButtonLabelM</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val buttonLabelS: TextStyle = BibleTypographyTokens.ButtonLabelS</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val buttonLabelXS: TextStyle = BibleTypographyTokens.ButtonLabelXS</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val buttonLabelXXS: TextStyle = BibleTypographyTokens.ButtonLabelXXS</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val captionL: TextStyle = BibleTypographyTokens.CaptionL</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val captionS: TextStyle = BibleTypographyTokens.CaptionS</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val captionXS: TextStyle = BibleTypographyTokens.CaptionXS</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val eyebrowM: TextStyle = BibleTypographyTokens.EyebrowM</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val eyebrowS: TextStyle = BibleTypographyTokens.EyebrowS</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val headerL: TextStyle = BibleTypographyTokens.HeaderL</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val headerM: TextStyle = BibleTypographyTokens.HeaderM</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val headerS: TextStyle = BibleTypographyTokens.HeaderS</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val headerXL: TextStyle = BibleTypographyTokens.HeaderXL</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val headerXXL: TextStyle = BibleTypographyTokens.HeaderXXL</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val labelL: TextStyle = BibleTypographyTokens.LabelL</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val labelM: TextStyle = BibleTypographyTokens.LabelM</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val labelS: TextStyle = BibleTypographyTokens.LabelS</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val labelXL: TextStyle = BibleTypographyTokens.LabelXL</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val paragraphL: TextStyle = BibleTypographyTokens.ParagraphL</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val paragraphM: TextStyle = BibleTypographyTokens.ParagraphM</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val paragraphS: TextStyle = BibleTypographyTokens.ParagraphS</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val paragraphXL: TextStyle = BibleTypographyTokens.ParagraphXL</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val scriptureL: TextStyle = BibleTypographyTokens.ScriptureL</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val scriptureLStrong: TextStyle = BibleTypographyTokens.ScriptureLStrong</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val scriptureM: TextStyle = BibleTypographyTokens.ScriptureM</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val scriptureMStrong: TextStyle = BibleTypographyTokens.ScriptureMStrong</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val scriptureS: TextStyle = BibleTypographyTokens.ScriptureS</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val scriptureSStrong: TextStyle = BibleTypographyTokens.ScriptureSStrong</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val scriptureXL: TextStyle = BibleTypographyTokens.ScriptureXL</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val scriptureXLStrong: TextStyle = BibleTypographyTokens.ScriptureXLStrong</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val scriptureXXL: TextStyle = BibleTypographyTokens.ScriptureXXL</ID>
+    <ID>UndocumentedPublicProperty:BibleReaderTypography.kt:BibleReaderTypography$public val scriptureXXLStrong: TextStyle = BibleTypographyTokens.ScriptureXXLStrong</ID>
+    <ID>UndocumentedPublicProperty:BibleText.kt:BibleTextFootnoteMode$IMAGE</ID>
+    <ID>UndocumentedPublicProperty:BibleText.kt:BibleTextFootnoteMode$INLINE</ID>
+    <ID>UndocumentedPublicProperty:BibleText.kt:BibleTextFootnoteMode$LETTERS</ID>
+    <ID>UndocumentedPublicProperty:BibleText.kt:BibleTextFootnoteMode$MARKER</ID>
+    <ID>UndocumentedPublicProperty:BibleText.kt:BibleTextFootnoteMode$NONE</ID>
+    <ID>UndocumentedPublicProperty:BibleText.kt:BibleTextLoadingPhase$FAILED</ID>
+    <ID>UndocumentedPublicProperty:BibleText.kt:BibleTextLoadingPhase$INACTIVE</ID>
+    <ID>UndocumentedPublicProperty:BibleText.kt:BibleTextLoadingPhase$LOADING</ID>
+    <ID>UndocumentedPublicProperty:BibleText.kt:BibleTextLoadingPhase$NOT_PERMITTED</ID>
+    <ID>UndocumentedPublicProperty:BibleText.kt:BibleTextLoadingPhase$SUCCESS</ID>
+    <ID>UndocumentedPublicProperty:BibleText.kt:BibleTextOptions$public val fontFamily: FontFamily = UntitledSerif</ID>
+    <ID>UndocumentedPublicProperty:BibleText.kt:BibleTextOptions$public val fontSize: TextUnit = 16.sp</ID>
+    <ID>UndocumentedPublicProperty:BibleText.kt:BibleTextOptions$public val footnoteMarker: AnnotatedString? = DefaultFootnoteMarker</ID>
+    <ID>UndocumentedPublicProperty:BibleText.kt:BibleTextOptions$public val footnoteMode: BibleTextFootnoteMode = BibleTextFootnoteMode.NONE</ID>
+    <ID>UndocumentedPublicProperty:BibleText.kt:BibleTextOptions$public val paragraphSpacing: TextUnit? = null</ID>
+    <ID>UndocumentedPublicProperty:BibleText.kt:BibleTextOptions$public val renderHeadlines: Boolean = true</ID>
+    <ID>UndocumentedPublicProperty:BibleText.kt:BibleTextOptions$public val renderVerseNumbers: Boolean = true</ID>
+    <ID>UndocumentedPublicProperty:BibleText.kt:BibleTextOptions$public val selectionColor: Color? = null</ID>
+    <ID>UndocumentedPublicProperty:BibleTextBlock.kt:BibleTextBlock$public val alignment: TextAlign</ID>
+    <ID>UndocumentedPublicProperty:BibleTextBlock.kt:BibleTextBlock$public val chapter: Int</ID>
+    <ID>UndocumentedPublicProperty:BibleTextBlock.kt:BibleTextBlock$public val footnotes: List&lt;AnnotatedString&gt;</ID>
+    <ID>UndocumentedPublicProperty:BibleTextBlock.kt:BibleTextBlock$public val id: UUID</ID>
+    <ID>UndocumentedPublicProperty:BibleTextBlock.kt:BibleTextBlock$public val marginBottom: Dp</ID>
+    <ID>UndocumentedPublicProperty:BibleTextBlock.kt:BibleTextBlock$public val marginTop: Dp</ID>
+    <ID>UndocumentedPublicProperty:BibleTextBlock.kt:BibleTextBlock$public val rows: List&lt;List&lt;AnnotatedString&gt;&gt;</ID>
+    <ID>UndocumentedPublicProperty:BibleTextBlock.kt:BibleTextBlock$public val text: AnnotatedString</ID>
+    <ID>UndocumentedPublicProperty:BibleTextBlock.kt:BibleTextCategory$FOOTNOTE_IMAGE</ID>
+    <ID>UndocumentedPublicProperty:BibleTextBlock.kt:BibleTextCategory$FOOTNOTE_MARKER</ID>
+    <ID>UndocumentedPublicProperty:BibleTextBlock.kt:BibleTextCategory$FOOTNOTE_TEXT</ID>
+    <ID>UndocumentedPublicProperty:BibleTextBlock.kt:BibleTextCategory$HEADER</ID>
+    <ID>UndocumentedPublicProperty:BibleTextBlock.kt:BibleTextCategory$SCRIPTURE</ID>
+    <ID>UndocumentedPublicProperty:BibleTextBlock.kt:BibleTextCategory$VERSE_LABEL</ID>
+    <ID>UndocumentedPublicProperty:BibleTextFonts.kt:BibleTextFonts$public val baseSize: TextUnit = 17.sp</ID>
+    <ID>UndocumentedPublicProperty:BibleTextFonts.kt:BibleTextFonts$public val fontFamily: FontFamily</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel$public val state: StateFlow&lt;State&gt; by lazy { _state.asStateFlow() }</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel.Action.VersionInfoTapped$val bibleVersion: BibleVersion</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel.Action.VersionSelected$val bibleVersion: BibleVersion</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val activeLanguageName: String = "English"</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val activeLanguageTag: String = "en"</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val activeLanguageVersions: List&lt;BibleVersion&gt; = emptyList()</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val activeLanguageVersionsCount: Int get() = permittedMinimalVersions .count { it.languageTag == activeLanguageTag }</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val allLanguages: List&lt;LanguageRowItem&gt; = emptyList()</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val currentVersion: BibleVersion? = null</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val filteredAllLanguages: List&lt;LanguageRowItem&gt; get() = filterLanguages(allLanguages, languageSearchQuery)</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val filteredVersions: List&lt;BibleVersion&gt; get() = if (versionSearchQuery.isBlank()) { activeLanguageVersions } else { activeLanguageVersions.filter { version -&gt; version.title?.contains(versionSearchQuery, ignoreCase = true) == true || version.abbreviation?.contains(versionSearchQuery, ignoreCase = true) == true || version.localizedAbbreviation?.contains(versionSearchQuery, ignoreCase = true) == true || version.localizedTitle?.contains(versionSearchQuery, ignoreCase = true) == true } }</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val hasLoadFailed: Boolean = false</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val initializing: Boolean = true</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val languageSearchQuery: String = ""</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val languagesCount: Int get() = permittedMinimalVersions .distinctBy { it.languageTag } .count()</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val languagesInitializing: Boolean = false</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val permittedMinimalVersions: List&lt;BibleVersion&gt; = emptyList()</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val selectedBibleVersion: BibleVersion? = null</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val selectedOrganization: Organization? = null</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val showBibleVersionLoading: Boolean = false</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val showEmptyState: Boolean get() = !initializing &amp;&amp; !hasLoadFailed &amp;&amp; permittedMinimalVersions.isEmpty()</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val suggestedLanguages: List&lt;LanguageRowItem&gt; = emptyList()</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val versionSearchQuery: String = ""</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionsViewModel.kt:BibleVersionsViewModel.State$val versionsCount: Int get() = permittedMinimalVersions.count()</ID>
+    <ID>UndocumentedPublicProperty:DataExchangeResult.kt:DataExchangeStatus.Unknown$public val rawValue: String</ID>
+    <ID>UndocumentedPublicProperty:FontFamily.kt:@PlatformInternalApi public val UntitledSerif: FontFamily = FontFamily( Font(R.font.untitled_serif_app_regular, FontWeight.Normal), Font(R.font.untitled_serif_app_regular_italic, FontWeight.Normal, FontStyle.Italic), Font(R.font.untitled_serif_app_medium, FontWeight.Medium), Font(R.font.untitled_serif_app_medium_italic, FontWeight.Medium, FontStyle.Italic), Font(R.font.untitled_serif_app_bold, FontWeight.Bold), Font(R.font.untitled_serif_app_bold_italic, FontWeight.Bold, FontStyle.Italic), )</ID>
+    <ID>UndocumentedPublicProperty:LanguageRowItem.kt:LanguageRowItem$val displayName: String</ID>
+    <ID>UndocumentedPublicProperty:LanguageRowItem.kt:LanguageRowItem$val languageTag: String</ID>
+    <ID>UndocumentedPublicProperty:LanguageRowItem.kt:LanguageRowItem$val localeDisplayName: String?</ID>
+    <ID>UndocumentedPublicProperty:PlatformUIKoinModule.kt:@PlatformInternalApi public val PlatformUIKoinModule: Module = module { // View Models factory { params -&gt; BibleCardViewModel( reference = params[0], bibleVersion = params[1], bibleVersionRepository = get(), ) } factory { params -&gt; VerseOfTheDayViewModel( bibleVersionId = params[0], bibleVersionRepository = get(), ) } factory { params -&gt; BibleVersionsViewModel( initialVersionId = params.getOrNull&lt;Int&gt;(), onVersionChange = params.getOrNull&lt;(BibleVersion) -&gt; Unit&gt;() ?: {}, languageRepository = get(), bibleVersionRepository = get(), ) } }</ID>
+    <ID>UndocumentedPublicProperty:ReaderColorScheme.kt:ReaderColorScheme$val background: Color</ID>
+    <ID>UndocumentedPublicProperty:ReaderColorScheme.kt:ReaderColorScheme$val borderPrimaryColor: Color</ID>
+    <ID>UndocumentedPublicProperty:ReaderColorScheme.kt:ReaderColorScheme$val borderSecondaryColor: Color</ID>
+    <ID>UndocumentedPublicProperty:ReaderColorScheme.kt:ReaderColorScheme$val buttonContrastColor: Color</ID>
+    <ID>UndocumentedPublicProperty:ReaderColorScheme.kt:ReaderColorScheme$val buttonPrimaryColor: Color</ID>
+    <ID>UndocumentedPublicProperty:ReaderColorScheme.kt:ReaderColorScheme$val buttonSecondaryColor: Color</ID>
+    <ID>UndocumentedPublicProperty:ReaderColorScheme.kt:ReaderColorScheme$val dropShadowColor: Color</ID>
+    <ID>UndocumentedPublicProperty:ReaderColorScheme.kt:ReaderColorScheme$val foreground: Color</ID>
+    <ID>UndocumentedPublicProperty:ReaderColorScheme.kt:ReaderColorScheme$val highlightMixRatio: Float = 1f</ID>
+    <ID>UndocumentedPublicProperty:ReaderColorScheme.kt:ReaderColorScheme$val isDark: Boolean</ID>
+    <ID>UndocumentedPublicProperty:ReaderColorScheme.kt:ReaderColorScheme$val readerBlackColor: Color</ID>
+    <ID>UndocumentedPublicProperty:ReaderColorScheme.kt:ReaderColorScheme$val readerCanvasPrimaryColor: Color get() = background</ID>
+    <ID>UndocumentedPublicProperty:ReaderColorScheme.kt:ReaderColorScheme$val readerTextMutedColor: Color get() = if (isDark) DarkTextMutedColor else LightTextMutedColor</ID>
+    <ID>UndocumentedPublicProperty:ReaderColorScheme.kt:ReaderColorScheme$val readerTextPrimaryColor: Color get() = foreground</ID>
+    <ID>UndocumentedPublicProperty:ReaderColorScheme.kt:ReaderColorScheme$val readerWhiteColor: Color</ID>
+    <ID>UndocumentedPublicProperty:ReaderColorScheme.kt:ReaderColorScheme$val surfacePrimaryColor: Color</ID>
+    <ID>UndocumentedPublicProperty:ReaderColorScheme.kt:ReaderColorScheme$val surfaceTertiaryColor: Color</ID>
+    <ID>UndocumentedPublicProperty:ReaderColorScheme.kt:ReaderColorScheme$val textInvertedColor: Color</ID>
+    <ID>UndocumentedPublicProperty:ReaderColorScheme.kt:ReaderColorScheme$val wordsOfChristColor: Color</ID>
+    <ID>UndocumentedPublicProperty:ReaderMaterialTheme.kt:@PlatformInternalApi public val MaterialTheme.readerColorScheme: ReaderColorScheme @Composable @ReadOnlyComposable get() = LocalReaderColorScheme.current</ID>
+    <ID>UndocumentedPublicProperty:ReaderThemes.kt:// Dark themes @PlatformInternalApi public val Charcoal: ReaderColorScheme = darkReaderColorScheme( background = Color(0xFF2B3031), foreground = Color.White, )</ID>
+    <ID>UndocumentedPublicProperty:ReaderThemes.kt:// Light themes @PlatformInternalApi public val PureWhite: ReaderColorScheme = lightReaderColorScheme( background = Color(0xFFFFFFFF), foreground = Color(0xFF121212), )</ID>
+    <ID>UndocumentedPublicProperty:ReaderThemes.kt:@PlatformInternalApi public val Cream: ReaderColorScheme = lightReaderColorScheme( background = Color(0xFFFEF5EB), foreground = Color(0xFF121212), )</ID>
+    <ID>UndocumentedPublicProperty:ReaderThemes.kt:@PlatformInternalApi public val MidnightBlue: ReaderColorScheme = darkReaderColorScheme( background = Color(0xFF1C2A3B), foreground = Color.White, )</ID>
+    <ID>UndocumentedPublicProperty:ReaderThemes.kt:@PlatformInternalApi public val PaperGray: ReaderColorScheme = lightReaderColorScheme( background = Color(0xFFEDEFEF), foreground = Color(0xFF121212), )</ID>
+    <ID>UndocumentedPublicProperty:ReaderThemes.kt:@PlatformInternalApi public val Sepia: ReaderColorScheme = lightReaderColorScheme( background = Color(0xFFF6EFEE), foreground = Color(0xFF121212), )</ID>
+    <ID>UndocumentedPublicProperty:ReaderThemes.kt:@PlatformInternalApi public val TrueBlack: ReaderColorScheme = darkReaderColorScheme( background = Color(0xFF121212), foreground = Color.White, highlightMixRatio = 0.25f, )</ID>
+    <ID>UndocumentedPublicProperty:ReaderThemes.kt:ReaderTheme$val colorScheme: ReaderColorScheme</ID>
+    <ID>UndocumentedPublicProperty:ReaderThemes.kt:ReaderTheme$val id: Int</ID>
+    <ID>UndocumentedPublicProperty:ReaderThemes.kt:ReaderTheme.Companion$public val allThemes: List&lt;ReaderTheme&gt; = listOf( ReaderTheme(1, PureWhite), ReaderTheme(2, Sepia), ReaderTheme(3, PaperGray), ReaderTheme(4, Cream), ReaderTheme(5, Charcoal), ReaderTheme(6, MidnightBlue), ReaderTheme(7, TrueBlack), )</ID>
+    <ID>UndocumentedPublicProperty:SignInViewModel.kt:SignInViewModel$public val events: Flow&lt;Event&gt; = _events.receiveAsFlow()</ID>
+    <ID>UndocumentedPublicProperty:SignInViewModel.kt:SignInViewModel$public val state: StateFlow&lt;SignInViewState&gt; by lazy { _state.asStateFlow() }</ID>
+    <ID>UndocumentedPublicProperty:SignInViewModel.kt:SignInViewModel.Action.ProcessAuthCallback$public val intent: Intent</ID>
+    <ID>UndocumentedPublicProperty:SignInViewModel.kt:SignInViewModel.Action.SignOut$public val requireConfirmation: Boolean = false</ID>
+    <ID>UndocumentedPublicProperty:SignInViewModel.kt:SignInViewModel.SignInViewState$public val isProcessing: Boolean = false</ID>
+    <ID>UndocumentedPublicProperty:SignInViewModel.kt:SignInViewModel.SignInViewState$public val isSignInEnabled: Boolean = true</ID>
+    <ID>UndocumentedPublicProperty:SignInViewModel.kt:SignInViewModel.SignInViewState$public val isSignedIn: Boolean = false</ID>
+    <ID>UndocumentedPublicProperty:SignInViewModel.kt:SignInViewModel.SignInViewState$public val signOutConfirmation: SignOutConfirmation? = null</ID>
+    <ID>UndocumentedPublicProperty:SignInViewModel.kt:SignInViewModel.SignInViewState$public val userEmail: String? = null</ID>
+    <ID>UndocumentedPublicProperty:SignInViewModel.kt:SignInViewModel.SignInViewState$public val userName: String? = null</ID>
+    <ID>UndocumentedPublicProperty:SignInViewModel.kt:SignInViewModel.SignOutConfirmation$STANDARD : SignOutConfirmation</ID>
+    <ID>UndocumentedPublicProperty:SignInViewModel.kt:SignInViewModel.SignOutConfirmation$UNSYNCED_HIGHLIGHTS : SignOutConfirmation</ID>
+    <ID>UndocumentedPublicProperty:SignInWithYouVersionButton.kt:SignInWithYouVersionButtonDefaults$public val capsuleShape: Shape @Composable get() = RoundedCornerShape(percent = 100)</ID>
+    <ID>UndocumentedPublicProperty:SignInWithYouVersionButton.kt:SignInWithYouVersionButtonDefaults$public val mode: SignInWithYouVersionButtonMode get() = SignInWithYouVersionButtonMode.FULL</ID>
+    <ID>UndocumentedPublicProperty:SignInWithYouVersionButton.kt:SignInWithYouVersionButtonDefaults$public val padding: PaddingValues get() = PaddingValues(horizontal = 20.dp, vertical = 12.dp)</ID>
+    <ID>UndocumentedPublicProperty:SignInWithYouVersionButton.kt:SignInWithYouVersionButtonDefaults$public val rectangleShape: Shape @Composable get() = RoundedCornerShape(4.dp)</ID>
+    <ID>UndocumentedPublicProperty:SignInWithYouVersionButton.kt:SignInWithYouVersionButtonMode$COMPACT</ID>
+    <ID>UndocumentedPublicProperty:SignInWithYouVersionButton.kt:SignInWithYouVersionButtonMode$FULL</ID>
+    <ID>UndocumentedPublicProperty:SignInWithYouVersionButton.kt:SignInWithYouVersionButtonMode$ICON_ONLY</ID>
+  </CurrentIssues>
+</SmellBaseline>
