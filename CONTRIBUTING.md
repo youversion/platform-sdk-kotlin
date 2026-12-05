@@ -341,6 +341,8 @@ With the plugin installed, you can format files using the standard IDE format sh
 
 [detekt](https://detekt.dev) runs on every SDK module and the sample app as part of `check`, and blocks merge in CI. Only the rules in `config/detekt/detekt.yml` are on, and detekt resolves types, so it compiles the debug variant first.
 
+detekt is on 2.0.0-alpha.7 because the last stable release, 1.23.8, targets Kotlin 2.0 and AGP 8. detekt only runs at build time and is never published with the SDK. When 2.0.0 stable ships, move `detekt` in `gradle/libs.versions.toml` to it and fix any rule API changes in `detekt-rules`.
+
 ```bash
 ./gradlew detekt
 ./gradlew :detekt-rules:test
