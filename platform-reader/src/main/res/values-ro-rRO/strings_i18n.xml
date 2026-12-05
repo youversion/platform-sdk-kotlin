@@ -9,7 +9,6 @@
     <string name="yv_highlight_color_purple">mov</string>
     <string name="yv_highlight_color_yellow">galben</string>
     <string name="yv_intro_chapter_label">Introducere</string>
-    <string name="yv_line_spacing_label">Spațiere între rânduri</string>
     <string name="yv_reader_menu_font_settings">Font &amp; Setări</string>
     <string name="yv_theme_selected">Selectat</string>
     <string name="yv_verse_action_add_highlight">Adaugă evidențiere %1$s</string>
