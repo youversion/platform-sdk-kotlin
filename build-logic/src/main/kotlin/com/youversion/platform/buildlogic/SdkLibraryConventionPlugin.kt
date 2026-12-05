@@ -16,9 +16,9 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
  * SDK modules opt in to each other's `@PlatformInternalApi` declarations. Sample apps deliberately do not,
  * so that they compile against the same surface a consumer sees.
  *
- * `check` depends on the root project's `verifyNoHardcodedUiStrings`, which scans `platform-ui` and
- * `platform-reader` from the root so the scan runs once per build, and on `verifyModuleBoundaries`. Only SDK modules wire it in;
- * `platform-bom` and the sample app have no UI strings of their own to guard.
+ * `check` depends on two root-project tasks, so each runs once per build: `verifyNoHardcodedUiStrings`, which
+ * scans `platform-ui` and `platform-reader`, and `verifyModuleBoundaries`, which checks the module rules,
+ * including the sample app's. `platform-bom` and the sample app do not wire them into their own `check`.
  *
  * Lint reads the root `config/lint/lint.xml`, which skips `MissingTranslation` on the generated
  * `strings_aliases.xml`.
