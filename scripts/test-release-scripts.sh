@@ -5,7 +5,7 @@
 # The release pipeline itself only runs on a manual dispatch, so without these
 # a broken helper would not be discovered until someone tried to ship.
 #
-# Seven classes of test here, in the order they run:
+# Eight classes of test here, in the order they run:
 #
 #   1. The commit-analyzer bump table (scripts/assert-bump-table.mjs). This is
 #      the YPE-5781 regression guard: the analyzer degrades to the angular
@@ -36,6 +36,10 @@
 #      the publish wrapper and gh stubbed. Covers the one outcome here that
 #      consumers see and that cannot be walked back: a GitHub release cut for a
 #      version that never reached Central.
+#   8. scripts/check-diff-coverage.mjs against a disposable history and
+#      hand-written Kover reports. The Test workflow's diff coverage gate is
+#      only as right as the lines this script picks, and a wrong pick passes
+#      silently.
 #
 # Classes 6 and 7 stub rather than grep on purpose. A source-text assertion
 # cannot tell whether the failure paths still wire together, and the release
@@ -691,6 +695,89 @@ assert_exit 1 "…and cuts no GitHub release" grep -qF "release create" "$RS_GH_
 
 assert_exit 0 "an existing GitHub release is left alone" rs_run 0 0
 assert_exit 1 "…so release create is never called twice" grep -qF "release create" "$RS_GH_LOG"
+
+echo
+echo "check-diff-coverage.mjs:"
+# One disposable history with a branch per case, and hand-written Kover
+# reports that every branch shares, the way CI reads them after koverXmlReport.
+DC=$(mktemp -d)
+trap 'rm -rf "$CL_TMP" "$PV_TMP" "$SV_TMP" "$WR_TMP" "$RS_TMP" "$DC"' EXIT
+pv_init "$DC"
+DC_A=platform-core/src/main/java/com/yv/core/A.kt
+mkdir -p "$DC/$(dirname "$DC_A")"
+{ echo "package com.yv.core"; for n in $(seq 2 26); do echo "val v$n = $n"; done; } > "$DC/$DC_A"
+git -C "$DC" add -A && git -C "$DC" commit -q --no-verify -m "chore: initial"
+dc_branch() {
+  git -C "$DC" checkout -q -b "$1" main
+  if [ "$2" = "edit" ]; then
+    sed -i.bak "$3s/\$/ \/\/ changed/" "$DC/$DC_A" && rm "$DC/$DC_A.bak"
+  else
+    mkdir -p "$DC/$(dirname "$2")" && printf '%s\n' "$3" > "$DC/$2"
+  fi
+  git -C "$DC" add -A && git -C "$DC" commit -q --no-verify -m "fix: $1"
+}
+# dc_report <module> <package dir> <file> <line:ci>... — a ci of 0 is a line no test ran.
+dc_report() {
+  local dir="$DC/$1/build/reports/kover"
+  mkdir -p "$dir"
+  {
+    echo "<report name=\"$1\"><package name=\"$2\"><sourcefile name=\"$3\">"
+    shift 3
+    for entry in "$@"; do echo "<line nr=\"${entry%%:*}\" mi=\"1\" ci=\"${entry##*:}\" mb=\"0\" cb=\"0\"/>"; done
+    echo "</sourcefile></package></report>"
+  } > "$dir/report.xml"
+}
+dc_check() { node scripts/check-diff-coverage.mjs --repo "$DC" --base main --head "$1"; }
+dc_summary() { head -1 <<< "$(dc_check "$1" 2>/dev/null)"; }
+dc_names() { grep -qxF "  $2" <<< "$(dc_check "$1" 2>/dev/null)"; }
+
+# Lines 3–22 hold 3 uncovered lines. Line 23 has no report entry, like a comment;
+# line 25 is uncovered but unchanged.
+dc_branch at-min edit "3,23"
+dc_branch under edit "4,23"
+# A file whose package is not its directory is keyed by the package in the report.
+dc_branch package-not-dir platform-ui/src/main/java/elsewhere/B.kt "package com.yv.ui
+val b = 1
+val c = 2"
+# A production package named test or sample is SDK code and stays checked.
+dc_branch test-package platform-reader/src/main/java/com/yv/reader/test/T.kt "package com.yv.reader.test
+val t = 1"
+dc_branch sample-package platform-reader/src/main/java/com/yv/reader/sample/S.kt "package com.yv.reader.sample
+val s = 1"
+dc_branch exempt examples/sample-android/src/main/java/com/yv/sample/S.kt "package com.yv.sample
+val s = 1"
+dc_branch sdk-test platform-core/src/test/java/com/yv/core/ATest.kt "package com.yv.core
+val t = 1"
+dc_branch no-report platform-new/src/main/java/com/yv/N.kt "package com.yv
+val n = 1"
+# main moves on after the branches fork, so a two-dot diff would count line 25.
+git -C "$DC" checkout -q main
+sed -i.bak "25s/\$/ \/\/ on main/" "$DC/$DC_A" && rm "$DC/$DC_A.bak"
+git -C "$DC" commit -q -am "fix: move main" --no-verify
+
+dc_report platform-core com/yv/core A.kt $(for n in $(seq 3 22); do case $n in 7|11|15) echo $n:0 ;; *) echo $n:1 ;; esac; done) 25:0
+dc_report platform-ui com/yv/ui B.kt 2:0 3:0
+mkdir -p "$DC/platform-reader/build/reports/kover"
+cat > "$DC/platform-reader/build/reports/kover/report.xml" <<'XML'
+<report name="platform-reader">
+<package name="com/yv/reader/test"><sourcefile name="T.kt"><line nr="2" mi="1" ci="0" mb="0" cb="0"/></sourcefile></package>
+<package name="com/yv/reader/sample"><sourcefile name="S.kt"><line nr="2" mi="1" ci="0" mb="0" cb="0"/></sourcefile></package>
+</report>
+XML
+
+assert_exit 2 "missing --base → usage exit 2" node scripts/check-diff-coverage.mjs --repo "$DC"
+assert_exit 0 "17 of 20 changed lines covered (85%) → passes" dc_check at-min
+assert_stdout_equals "Diff coverage: 17/20 changed lines covered (85.0%), minimum 85%." \
+  "…counting neither the comment line nor main's later change to line 25" dc_summary at-min
+assert_exit 1 "16 of 19 changed lines covered (84.2%) → fails" dc_check under
+assert_exit 0 "…and names the uncovered line" dc_names under "$DC_A:7"
+assert_exit 1 "uncovered file whose package is not its directory → fails" dc_check package-not-dir
+assert_exit 1 "uncovered production package named test → fails" dc_check test-package
+assert_exit 1 "uncovered production package named sample → fails" dc_check sample-package
+assert_exit 0 "sample app change without a report → exempt" dc_check exempt
+assert_exit 0 "SDK test source change → not counted" dc_check sdk-test
+assert_exit 2 "changed SDK module without a report → exit 2, never a silent pass" dc_check no-report
+assert_stderr_contains "koverXmlReport" "…and says how to make one" dc_check no-report
 
 echo
 if [ "$FAIL" -gt 0 ]; then
