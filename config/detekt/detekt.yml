@@ -27,9 +27,19 @@ style:
         reason: 'Locale.language returns legacy codes such as iw and in on Android. Use toLanguageTag().'
       - value: 'coil3.compose.SubcomposeAsyncImage'
         reason: 'Coil says SubcomposeAsyncImage is too slow in lazy lists. Use AsyncImage and draw loading and error from the painter state.'
+      - value: 'androidx.core.content.ContextCompat.getDrawable'
+        reason: 'Icons are ImageVectors, not drawable resources.'
+      - value: 'androidx.appcompat.content.res.AppCompatResources.getDrawable'
+        reason: 'Icons are ImageVectors, not drawable resources.'
+      - value: 'android.content.Context.getDrawable'
+        reason: 'Icons are ImageVectors, not drawable resources.'
+      - value: 'android.content.res.Resources.getDrawable'
+        reason: 'Icons are ImageVectors, not drawable resources.'
 
 youversion:
   CommentInFunctionBody:
+    active: true
+  DrawableResource:
     active: true
   MviViewModelSurface:
     active: true

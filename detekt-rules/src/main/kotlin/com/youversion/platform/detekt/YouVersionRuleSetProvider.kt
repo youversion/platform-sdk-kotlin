@@ -13,6 +13,7 @@ class YouVersionRuleSetProvider : RuleSetProvider {
             ruleSetId,
             listOf(
                 ::CommentInFunctionBody,
+                ::DrawableResource,
                 ::MviViewModelSurface,
                 ::PropertiesBeforeFunctions,
                 ::RememberUpdatedStateReference,

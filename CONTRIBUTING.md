@@ -345,6 +345,9 @@ detekt is on 2.0.0-alpha.7 because the last stable release, 1.23.8, targets Kotl
 The `youversion` rules live in `detekt-rules`:
 
 - `MviViewModelSurface` (platform-ui and platform-reader only): a ViewModel exposes nothing public or internal besides `state`, `events` and `onAction`. Nested types and the companion object, which holds factories, are allowed. Anything else needs `@Suppress("MviViewModelSurface")` with a reason.
+- `DrawableResource`: icons are `ImageVector`s, so Kotlin never references `R.drawable`. `ForbiddenMethodCall` also blocks `getDrawable`.
 - `PropertiesBeforeFunctions`, `CommentInFunctionBody`, `TimeNameUnitSuffix`, `SuspendApiKDocTags`, `SwallowedCancellation` and `RememberUpdatedStateReference` enforce the Kotlin rules in AGENTS.md and past review findings. Each class's KDoc says what it reports.
+
+The detekt Gradle plugin keeps loaded rules in the Gradle daemon, so after changing `detekt-rules`, run `./gradlew --stop` before `./gradlew detekt`. `:detekt-rules:test` and CI always use the current rules.
 
 Each module's `detekt-baseline.xml` records the findings that existed when detekt was added, so only new code fails. A PR that touches a baselined finding fixes it and removes its entry instead of re-recording it: the baseline only shrinks, and a PR that grows it says why. Renaming a baselined declaration or changing its signature makes it a new finding. To remove fixed entries, run `./gradlew detektBaseline` and check that the diff only deletes lines.
