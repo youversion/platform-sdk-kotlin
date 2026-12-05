@@ -11,7 +11,8 @@ internal data class ModuleBoundaryViolation(
 
 /**
  * Checks the module rules in AGENTS.md's Architecture section by reading the files that state them:
- * each module's build script, `platform-reader`'s public API dump, and the sample app's main sources.
+ * each module's build script, `platform-reader`'s public API dump, and the sample app's sources outside its
+ * `test*` and `androidTest*` source sets.
  *
  * It reads declared dependencies, not the resolved graph, so it catches the edit that breaks a rule
  * rather than every way a dependency could arrive transitively.
@@ -26,7 +27,9 @@ internal class ModuleBoundariesChecker(
                 paths = { listOf(it.resolve("platform-core/build.gradle.kts")) },
                 pattern =
                     Regex(
-                        """[.:-]compose\b|\bcompose\s*=\s*true\b|projects\.platform(Ui|Reader)\b""" +
+                        """[.:-]compose(\b|(?-i:(?=[A-Z])))|(?-i:[a-z]Compose(\b|(?=[A-Z])))""" +
+                            """|\bcompose\s*=\s*true\b""" +
+                            """|projects\.platform(Ui|Reader)\b""" +
                             """|project\([^)]*":platform-(ui|reader)"""",
                         RegexOption.IGNORE_CASE,
                     ),
@@ -61,8 +64,9 @@ internal class ModuleBoundariesChecker(
                 paths = { root ->
                     listOf(root.resolve("examples/sample-android/build.gradle.kts")) +
                         root
-                            .resolve("examples/sample-android/src/main")
+                            .resolve("examples/sample-android/src")
                             .walkTopDown()
+                            .onEnter { !it.name.startsWith("test") && !it.name.startsWith("androidTest") }
                             .filter { it.isFile && it.extension == "kt" }
                 },
                 pattern = Regex("""PlatformInternalApi"""),
@@ -70,12 +74,15 @@ internal class ModuleBoundariesChecker(
         )
 
     private val stringOrCommentPattern =
-        Regex("\"\"\"[\\s\\S]*?\"\"\"|\"(\\\\.|[^\"\\\\\\n])*\"|//[^\\n]*|/\\*[\\s\\S]*?\\*/")
+        Regex(
+            "\\bdescription(\\s*=|\\.set\\()\\s*(\"\"\"[\\s\\S]*?\"\"\"|\"(\\\\.|[^\"\\\\\\n])*\")" +
+                "|\"\"\"[\\s\\S]*?\"\"\"|\"(\\\\.|[^\"\\\\\\n])*\"|//[^\\n]*|/\\*[\\s\\S]*?\\*/",
+        )
 
     /**
      * Returns every line where a declaration that breaks a module rule starts, sorted by file and line.
-     * A declaration may span several lines. Comments and triple-quoted strings, such as a pom description,
-     * are skipped; other string literals are not, so `project(":platform-ui")` still counts.
+     * A declaration may span several lines. Comments and string values assigned to `description`, such as a
+     * pom description, are skipped; other string literals are not, so `project(":platform-ui")` still counts.
      * A required declaration that is missing is reported at line 1 of its file, and a checked file that
      * is missing is reported at line 1 of its expected path.
      */
@@ -93,8 +100,8 @@ internal class ModuleBoundariesChecker(
                     val lines = text.lines()
                     val code =
                         stringOrCommentPattern.replace(text) { match ->
-                            val isSingleLineString = match.value.startsWith("\"") && !match.value.startsWith("\"\"\"")
-                            if (isSingleLineString) match.value else match.value.replace(Regex("[^\n]"), " ")
+                            val isString = match.value.startsWith("\"")
+                            if (isString) match.value else match.value.replace(Regex("[^\n]"), " ")
                         }
                     val startIndexes =
                         check.pattern

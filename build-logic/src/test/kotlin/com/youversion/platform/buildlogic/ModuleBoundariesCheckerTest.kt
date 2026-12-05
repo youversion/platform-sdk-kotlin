@@ -27,7 +27,10 @@ class ModuleBoundariesCheckerTest {
         root.write(
             "platform-core/build.gradle.kts",
             "dependencies {\n    implementation(libs.androidx.compose.ui)\n" +
-                "    implementation(\"androidx.activity:activity-compose:1.13.0\")\n}\n" +
+                "    implementation(\"androidx.activity:activity-compose:1.13.0\")\n" +
+                "    implementation(libs.androidx.activityCompose)\n" +
+                "    implementation(libs.activityComposeUi)\n" +
+                "    implementation(libs.composeMaterial3)\n}\n" +
                 "android { buildFeatures { compose = true } }\n",
         )
 
@@ -37,7 +40,10 @@ class ModuleBoundariesCheckerTest {
             listOf(
                 "platform-core/build.gradle.kts:2",
                 "platform-core/build.gradle.kts:3",
+                "platform-core/build.gradle.kts:4",
                 "platform-core/build.gradle.kts:5",
+                "platform-core/build.gradle.kts:6",
+                "platform-core/build.gradle.kts:8",
             ),
             violations.map { "${it.relativePath}:${it.lineNumber}" },
         )
@@ -110,14 +116,24 @@ class ModuleBoundariesCheckerTest {
     }
 
     @Test
-    fun sampleMainSourceOptingInToInternalApi_isFlagged() {
+    fun sampleMainAndDebugSourcesOptingInToInternalApi_areFlagged() {
         val root = cleanProject()
         root.write(
             "examples/sample-android/src/main/java/com/example/Screen.kt",
             "@OptIn(PlatformInternalApi::class)\nfun Screen() {}\n",
         )
+        root.write(
+            "examples/sample-android/src/debug/java/com/example/DebugScreen.kt",
+            "@OptIn(PlatformInternalApi::class)\nfun DebugScreen() {}\n",
+        )
 
-        assertEquals(1, ModuleBoundariesChecker(root).violations().size)
+        assertEquals(
+            listOf(
+                "examples/sample-android/src/debug/java/com/example/DebugScreen.kt",
+                "examples/sample-android/src/main/java/com/example/Screen.kt",
+            ),
+            ModuleBoundariesChecker(root).violations().map { it.relativePath },
+        )
     }
 
     @Test
@@ -137,6 +153,10 @@ class ModuleBoundariesCheckerTest {
         root.write(
             "examples/sample-android/src/test/java/com/example/ScreenTest.kt",
             "@OptIn(PlatformInternalApi::class)\nclass ScreenTest\n",
+        )
+        root.write(
+            "examples/sample-android/src/androidTest/java/com/example/ScreenUiTest.kt",
+            "@OptIn(PlatformInternalApi::class)\nclass ScreenUiTest\n",
         )
 
         assertTrue(ModuleBoundariesChecker(root).violations().isEmpty())
@@ -232,22 +252,43 @@ class ModuleBoundariesCheckerTest {
     }
 
     @Test
-    fun proseInTripleQuotedPomDescriptions_isIgnored() {
+    fun proseInPomDescriptions_isIgnored() {
         val root = cleanProject()
         root.write(
             "platform-core/build.gradle.kts",
             "evaluationDependsOn(\":platform-ui\")\npom {\n    description =\n        \"\"\"\n" +
-                "        Contains no androidx.compose dependency; platform-ui owns Compose.\n        \"\"\".trimIndent()\n}\n",
+                "        Contains no androidx.compose dependency; platform-ui owns Compose.\n" +
+                "        \"\"\".trimIndent()\n" +
+                "    description.set(\"No androidx.compose here.\")\n}\n",
         )
         root.write(
             "platform-reader/build.gradle.kts",
             "dependencies {\n    implementation(projects.platformCore)\n    implementation(projects.platformUi)\n}\n" +
-                "pom {\n    description = \"\"\"Declares api(projects.platformCore).\"\"\"\n}\n",
+                "pom {\n    description = \"\"\"Declares api(projects.platformCore).\"\"\"\n" +
+                "    description = \"Declares api(projects.platformCore).\"\n}\n",
         )
 
         assertEquals(
             listOf("platform-reader/build.gradle.kts:1: platform-reader declares api(projects.platformCore)"),
             ModuleBoundariesChecker(root).violations().map { "${it.relativePath}:${it.lineNumber}: ${it.rule}" },
+        )
+    }
+
+    @Test
+    fun tripleQuotedDependencyValues_areFlagged() {
+        val root = cleanProject()
+        root.write(
+            "platform-core/build.gradle.kts",
+            "dependencies {\n    implementation(\"\"\"androidx.activity:activity-compose:1.13.0\"\"\")\n}\n",
+        )
+        root.write(
+            "examples/sample-android/build.gradle.kts",
+            "kotlin { compilerOptions.optIn.add(\"\"\"com.youversion.platform.core.di.PlatformInternalApi\"\"\") }\n",
+        )
+
+        assertEquals(
+            listOf("examples/sample-android/build.gradle.kts:1", "platform-core/build.gradle.kts:2"),
+            ModuleBoundariesChecker(root).violations().map { "${it.relativePath}:${it.lineNumber}" },
         )
     }
 
@@ -267,6 +308,7 @@ class ModuleBoundariesCheckerTest {
         root.write(
             "platform-core/build.gradle.kts",
             "description = \"Bible data for apps with or without Jetpack Compose.\"\n" +
+                "tasks.register(\"checkNoRecompose\") { group = \"composer\" }\n" +
                 "android { buildFeatures { compose = false } }\n" +
                 "dependencies {\n    api(libs.kotlin.coroutines)\n}\n",
         )
