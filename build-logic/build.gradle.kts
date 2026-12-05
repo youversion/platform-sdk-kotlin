@@ -16,6 +16,7 @@ val testPluginClasspath: Configuration by configurations.creating
 dependencies {
     listOf(
         libs.plugins.android.library,
+        libs.plugins.detekt,
         libs.plugins.kotlin.android,
         libs.plugins.kover,
         libs.plugins.maven.publish,
@@ -79,6 +80,10 @@ gradlePlugin {
         register("hardcodedUiStrings") {
             id = "youversion.hardcoded-ui-strings"
             implementationClass = "com.youversion.platform.buildlogic.HardcodedUiStringsConventionPlugin"
+        }
+        register("detekt") {
+            id = "youversion.detekt"
+            implementationClass = "com.youversion.platform.buildlogic.DetektConventionPlugin"
         }
         register("spotless") {
             id = "youversion.spotless"

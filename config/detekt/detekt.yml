@@ -1,0 +1,46 @@
+# Only the rules below run: build-logic's DetektConventionPlugin turns off detekt's default config.
+# Existing findings are in each module's detekt-baseline.xml. A PR that touches a baselined finding fixes it and
+# removes its entry; the baseline only shrinks.
+
+comments:
+  UndocumentedPublicClass:
+    active: true
+  UndocumentedPublicFunction:
+    active: true
+  UndocumentedPublicProperty:
+    active: true
+
+empty-blocks:
+  EmptyCatchBlock:
+    active: true
+
+naming:
+  BooleanPropertyNaming:
+    active: true
+    allowedPattern: '^(is|has|should|shows|showing)'
+
+style:
+  ForbiddenMethodCall:
+    active: true
+    methods:
+      - value: 'java.util.Locale.getLanguage'
+        reason: 'Locale.language returns legacy codes such as iw and in on Android. Use toLanguageTag().'
+      - value: 'coil3.compose.SubcomposeAsyncImage'
+        reason: 'Coil says SubcomposeAsyncImage is too slow in lazy lists. Use AsyncImage and draw loading and error from the painter state.'
+
+youversion:
+  CommentInFunctionBody:
+    active: true
+  MviViewModelSurface:
+    active: true
+    includes: ['**/platform-ui/src/**', '**/platform-reader/src/**']
+  PropertiesBeforeFunctions:
+    active: true
+  RememberUpdatedStateReference:
+    active: true
+  SuspendApiKDocTags:
+    active: true
+  SwallowedCancellation:
+    active: true
+  TimeNameUnitSuffix:
+    active: true

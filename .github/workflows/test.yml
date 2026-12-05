@@ -44,6 +44,9 @@ jobs:
       - name: Run sample app unit tests
         run: ./gradlew :examples:sample-android:testDebugUnitTest
 
+      - name: Run detekt
+        run: ./gradlew :detekt-rules:test detekt
+
       - name: Verify per-module coverage thresholds
         run: ./gradlew koverVerify --continue
 

@@ -200,6 +200,8 @@ The project is structured into several modules:
    - Sample Android app which demos using all of the components together.
 - **examples/consumer-baseline**
    - Standalone app build on the oldest supported toolchain that CI uses to verify the published SDK still compiles for it.
+- **detekt-rules**
+   - The project's own detekt rules. Not published. See Static Analysis.
 
 ### Branches
 
@@ -329,4 +331,18 @@ For the best development experience, we recommend installing the [KtLint plugin]
 
 With the plugin installed, you can format files using the standard IDE format shortcut (⌘+⌥+L on Mac, Ctrl+Alt+L on Windows/Linux), and it will automatically apply ktlint rules.
 
+### Static Analysis
 
+[detekt](https://detekt.dev) runs on every SDK module and the sample app as part of `check`, and blocks merge in CI. Only the rules in `config/detekt/detekt.yml` are on, and detekt resolves types, so it compiles the debug variant first.
+
+```bash
+./gradlew detekt
+./gradlew :detekt-rules:test
+```
+
+The `youversion` rules live in `detekt-rules`:
+
+- `MviViewModelSurface` (platform-ui and platform-reader only): a ViewModel exposes nothing public or internal besides `state`, `events` and `onAction`. Nested types and the companion object, which holds factories, are allowed. Anything else needs `@Suppress("MviViewModelSurface")` with a reason.
+- `PropertiesBeforeFunctions`, `CommentInFunctionBody`, `TimeNameUnitSuffix`, `SuspendApiKDocTags`, `SwallowedCancellation` and `RememberUpdatedStateReference` enforce the Kotlin rules in AGENTS.md and past review findings. Each class's KDoc says what it reports.
+
+Each module's `detekt-baseline.xml` records the findings that existed when detekt was added, so only new code fails. A PR that touches a baselined finding fixes it and removes its entry instead of re-recording it: the baseline only shrinks, and a PR that grows it says why. Renaming a baselined declaration or changing its signature makes it a new finding. To remove fixed entries, run `./gradlew detektBaseline` and check that the diff only deletes lines.

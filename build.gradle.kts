@@ -3,12 +3,14 @@ plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false
     alias(libs.plugins.kotlin.android) apply false
+    alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.kotlin.serialization) apply false
     alias(libs.plugins.kover)
     alias(libs.plugins.maven.publish) apply false
     alias(libs.plugins.spotless) apply false
     alias(libs.plugins.binary.compatibility.validator)
+    alias(libs.plugins.detekt) apply false
     id("youversion.hardcoded-ui-strings")
 }
 
@@ -17,7 +19,7 @@ plugins {
 // to re-record after an intentional API change; `./gradlew apiCheck` verifies the dump is current.
 apiValidation {
     // The sample app is not published, so it has no API to protect.
-    ignoredProjects += listOf("examples", "sample-android")
+    ignoredProjects += listOf("examples", "sample-android", "detekt-rules")
     // @PlatformInternalApi is an ERROR-level opt-in: consumers are not allowed to link against
     // what it marks, so those declarations are left out of the dump and stay free to change.
     nonPublicMarkers += "com.youversion.platform.core.di.PlatformInternalApi"
