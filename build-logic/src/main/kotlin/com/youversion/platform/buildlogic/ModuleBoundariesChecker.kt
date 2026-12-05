@@ -24,17 +24,25 @@ internal class ModuleBoundariesChecker(
             Check(
                 rule = "platform-core has no Compose, platform-ui or platform-reader dependency",
                 paths = { listOf(it.resolve("platform-core/build.gradle.kts")) },
-                pattern = Regex("""compose|projects\.platformUi|projects\.platformReader""", RegexOption.IGNORE_CASE),
+                pattern =
+                    Regex(
+                        """compose|projects\.platform(Ui|Reader)\b|":platform-(ui|reader)"""",
+                        RegexOption.IGNORE_CASE,
+                    ),
             ),
             Check(
                 rule = "platform-ui never depends on platform-reader",
                 paths = { listOf(it.resolve("platform-ui/build.gradle.kts")) },
-                pattern = Regex("""projects\.platformReader"""),
+                pattern = Regex("""projects\.platformReader\b|":platform-reader""""),
             ),
             Check(
                 rule = "platform-reader uses api() for platform-core and implementation for platform-ui",
                 paths = { listOf(it.resolve("platform-reader/build.gradle.kts")) },
-                pattern = Regex("""\bapi\(projects\.platformUi\)|\bimplementation\(projects\.platformCore\)"""),
+                pattern =
+                    Regex(
+                        """\bapi\(\s*(projects\.platformUi\b|project\(\s*":platform-ui"\s*\))""" +
+                            """|\bimplementation\(\s*(projects\.platformCore\b|project\(\s*":platform-core"\s*\))""",
+                    ),
             ),
             Check(
                 rule = "platform-reader's public API names no platform-ui type",
@@ -54,26 +62,34 @@ internal class ModuleBoundariesChecker(
             ),
         )
 
+    private val stringOrComment = Regex(""""(\\.|[^"\\\n])*"|//[^\n]*|/\*[\s\S]*?\*/""")
+
     /**
-     * Returns every line that breaks a module rule, sorted by file and line. Comment lines are skipped.
+     * Returns every line where a declaration that breaks a module rule starts, sorted by file and line.
+     * A declaration may span several lines. Line and block comments are skipped; string literals are not.
      */
     fun violations(): List<ModuleBoundaryViolation> =
         checks
             .flatMap { check ->
                 check.paths(projectRoot).filter { it.isFile }.flatMap { file ->
-                    file.readLines().mapIndexedNotNull { index, line ->
-                        val code = line.substringBefore("//")
-                        if (line.trim().startsWith("*") || !check.pattern.containsMatchIn(code)) {
-                            null
-                        } else {
+                    val text = file.readText()
+                    val lines = text.lines()
+                    val code =
+                        stringOrComment.replace(text) { match ->
+                            if (match.value.startsWith("\"")) match.value else match.value.replace(Regex("[^\n]"), " ")
+                        }
+                    check.pattern
+                        .findAll(code)
+                        .map { code.substring(0, it.range.first).count { char -> char == '\n' } }
+                        .distinct()
+                        .map { index ->
                             ModuleBoundaryViolation(
                                 relativePath = file.relativeTo(projectRoot).invariantSeparatorsPath,
                                 lineNumber = index + 1,
-                                lineContent = line.trim(),
+                                lineContent = lines[index].trim(),
                                 rule = check.rule,
                             )
-                        }
-                    }
+                        }.toList()
                 }
             }.sortedWith(compareBy({ it.relativePath }, { it.lineNumber }))
 
