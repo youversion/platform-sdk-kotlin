@@ -1,0 +1,42 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>BooleanPropertyNaming:ContentCollectionDetail.kt:val canShare = hasEveryVideo &amp;&amp; videos.all { !it.shareUrl.isNullOrBlank() }</ID>
+    <ID>PropertiesBeforeFunctions:ContentImagesViewModel.kt:private const val MAXIMUM_QUERY_LENGTH = 100</ID>
+    <ID>PropertiesBeforeFunctions:ContentImagesViewModel.kt:private const val PAGE_SIZE = 30</ID>
+    <ID>PropertiesBeforeFunctions:ContentImagesViewModel.kt:private const val QUERY_KEY = "query"</ID>
+    <ID>PropertiesBeforeFunctions:ContentImagesViewModel.kt:private val String.characterCount: Int get() { val iterator = BreakIterator.getCharacterInstance(Locale.ROOT) iterator.setText(this) var count = 0 while (iterator.next() != BreakIterator.DONE) count++ return count }</ID>
+    <ID>UndocumentedPublicClass:MainActivity.kt:MainActivity : SignInWithYouVersionActivity</ID>
+    <ID>UndocumentedPublicClass:MainApplication.kt:MainApplication : Application</ID>
+    <ID>UndocumentedPublicClass:SampleDestination.kt:SampleDestination</ID>
+    <ID>UndocumentedPublicClass:SampleDestination.kt:SampleDestination$BibleCard : SampleDestination</ID>
+    <ID>UndocumentedPublicClass:SampleDestination.kt:SampleDestination$Content : SampleDestination</ID>
+    <ID>UndocumentedPublicClass:SampleDestination.kt:SampleDestination$ContentCollection : SampleDestination</ID>
+    <ID>UndocumentedPublicClass:SampleDestination.kt:SampleDestination$ContentImage : SampleDestination</ID>
+    <ID>UndocumentedPublicClass:SampleDestination.kt:SampleDestination$ContentImages : SampleDestination</ID>
+    <ID>UndocumentedPublicClass:SampleDestination.kt:SampleDestination$ContentVideo : SampleDestination</ID>
+    <ID>UndocumentedPublicClass:SampleDestination.kt:SampleDestination$Examples : SampleDestination</ID>
+    <ID>UndocumentedPublicClass:SampleDestination.kt:SampleDestination$ExamplesList : SampleDestination</ID>
+    <ID>UndocumentedPublicClass:SampleDestination.kt:SampleDestination$Navigate : SampleDestination</ID>
+    <ID>UndocumentedPublicClass:SampleDestination.kt:SampleDestination$Profile : SampleDestination</ID>
+    <ID>UndocumentedPublicClass:SampleDestination.kt:SampleDestination$Reader : SampleDestination</ID>
+    <ID>UndocumentedPublicClass:SampleDestination.kt:SampleDestination$VerseMarkers : SampleDestination</ID>
+    <ID>UndocumentedPublicClass:SampleDestination.kt:SampleDestination$Votd : SampleDestination</ID>
+    <ID>UndocumentedPublicFunction:App.kt:@Composable fun App</ID>
+    <ID>UndocumentedPublicFunction:ProfileViewTab.kt:@Composable fun ProfileViewTab</ID>
+    <ID>UndocumentedPublicFunction:Theme.kt:@Composable fun YouVersionPlatformTheme</ID>
+    <ID>UndocumentedPublicProperty:Color.kt:val Pink40 = Color(0xFF7D5260)</ID>
+    <ID>UndocumentedPublicProperty:Color.kt:val Pink80 = Color(0xFFEFB8C8)</ID>
+    <ID>UndocumentedPublicProperty:Color.kt:val PurpleGrey40 = Color(0xFF625b71)</ID>
+    <ID>UndocumentedPublicProperty:Color.kt:val PurpleGrey80 = Color(0xFFCCC2DC)</ID>
+    <ID>UndocumentedPublicProperty:SampleDestination.kt:SampleDestination$val route: String</ID>
+    <ID>UndocumentedPublicProperty:SampleDestination.kt:SampleDestination.ContentCollection$const val COLLECTION_ID_ARGUMENT = "collectionId"</ID>
+    <ID>UndocumentedPublicProperty:SampleDestination.kt:SampleDestination.ContentImage$const val IMAGE_ID_ARGUMENT = "imageId"</ID>
+    <ID>UndocumentedPublicProperty:SampleDestination.kt:SampleDestination.ContentVideo$const val COLLECTION_ID_ARGUMENT = "collectionId"</ID>
+    <ID>UndocumentedPublicProperty:SampleDestination.kt:SampleDestination.ContentVideo$const val VIDEO_ID_ARGUMENT = "videoId"</ID>
+    <ID>UndocumentedPublicProperty:Type.kt:// Set of Material typography styles to start with val Typography = Typography( bodyLarge = TextStyle( fontFamily = FontFamily.Default, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.5.sp, ), /* Other default text styles to override titleLarge = TextStyle( fontFamily = FontFamily.Default, fontWeight = FontWeight.Normal, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = 0.sp ), labelSmall = TextStyle( fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.5.sp ) */ )</ID>
+    <ID>UndocumentedPublicProperty:Type.kt:// Static font example val Tinos = FontFamily( Font(R.font.tinos_regular, FontWeight.Normal), Font(R.font.tinos_italic, FontWeight.Normal, FontStyle.Italic), Font(R.font.tinos_bold, FontWeight.Bold), Font(R.font.tinos_bold_italic, FontWeight.Bold, FontStyle.Italic), )</ID>
+    <ID>UndocumentedPublicProperty:Type.kt:// Variable font example val CormorantGaramond = if (Build.VERSION.SDK_INT &gt;= Build.VERSION_CODES.O) { FontFamily( Font( resId = R.font.cormorant_garamond_variable, weight = FontWeight.Normal, style = FontStyle.Normal, ), Font( resId = R.font.cormorant_garamond_variable_italic, weight = FontWeight.Normal, style = FontStyle.Italic, ), ) } else { // Fallback FontFamily.Default }</ID>
+  </CurrentIssues>
+</SmellBaseline>

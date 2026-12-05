@@ -1,0 +1,442 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>BooleanPropertyNaming:BibleContentResponse.kt:internal val HttpResponse.allowsCaching: Boolean get() = cacheControlDirectives.none { val name = it.substringBefore('=').lowercase() name == "no-cache" || name == "no-store" }</ID>
+    <ID>BooleanPropertyNaming:BibleHighlightsRepository.kt:BibleHighlightsRepository$val didRequeue = queueLock.withLock { if (operationGeneration != generationAtStart) { false } else { queuedOperations.value = failed + queuedOperations.value true } }</ID>
+    <ID>BooleanPropertyNaming:BibleHighlightsRepository.kt:BibleHighlightsRepository$val succeeded = try { when (change) { is HighlightChange.SetColor -&gt; { syncHighlight(reference, passageId, change.color) } HighlightChange.Remove -&gt; { api.deleteHighlight(reference.versionId, passageId) } } } catch (e: YouVersionNetworkException) { if (e.reason != YouVersionNetworkException.Reason.NOT_PERMITTED) throw e Logger.w { "Dropping highlight operation ${operation.id}: not permitted to change highlights" } rejectedReferences.addAll(operation.references.drop(index)) break }</ID>
+    <ID>BooleanPropertyNaming:BibleHighlightsRepository.kt:BibleHighlightsRepository$var wasRefused = false</ID>
+    <ID>BooleanPropertyNaming:BibleVersionFileCache.kt:BibleVersionFileCache$val exists = bibleVersionMetadataFile(versionId).exists()</ID>
+    <ID>BooleanPropertyNaming:BibleVersionMemoryCache.kt:BibleVersionMemoryCache$val present = chapterCache.keys.any { it.startsWith("${versionId}_") }</ID>
+    <ID>BooleanPropertyNaming:BibleVersionMemoryCache.kt:BibleVersionMemoryCache$val present = versionCache.containsKey(versionId)</ID>
+    <ID>BooleanPropertyNaming:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$val filtersChanged = previousConfig != null &amp;&amp; ( previousConfig.permittedLanguageTags != permittedLanguageTags || previousConfig.permittedVersionIds != permittedVersionIds || previousConfig.excludedVersionIds != excludedVersionIds )</ID>
+    <ID>BooleanPropertyNaming:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$val keepsStoredSession = (accessToken == null &amp;&amp; refreshToken == null &amp;&amp; idToken == null) || (accessToken != null &amp;&amp; accessToken == sessionRepository.accessToken) || (refreshToken != null &amp;&amp; refreshToken == sessionRepository.refreshToken) || (passedAccountId != null &amp;&amp; passedAccountId == YouVersionApi.accountId(sessionRepository.idToken))</ID>
+    <ID>CommentInFunctionBody:BibleHighlightCache.kt:BibleHighlightCache$// A superseded load (cleared, or replaced by a newer one) is no longer registered; skip its stale merge so</ID>
+    <ID>CommentInFunctionBody:BibleHighlightCache.kt:BibleHighlightCache$// Append server highlights as remote-synced, but never alongside a still-pending local write or a delete</ID>
+    <ID>CommentInFunctionBody:BibleHighlightCache.kt:BibleHighlightCache$// Create if not exists, pending create</ID>
+    <ID>CommentInFunctionBody:BibleHighlightCache.kt:BibleHighlightCache$// Deregister loads, then empty the cache, then wake waiters. Deregister-before-empty lets an in-flight</ID>
+    <ID>CommentInFunctionBody:BibleHighlightCache.kt:BibleHighlightCache$// Drop every row for a reference whose write the server refused: it is no longer locally owned, so this</ID>
+    <ID>CommentInFunctionBody:BibleHighlightCache.kt:BibleHighlightCache$// Drop tombstones this load is known to reflect: it started after the delete synced, so the server</ID>
+    <ID>CommentInFunctionBody:BibleHighlightCache.kt:BibleHighlightCache$// Remove any existing for same exact reference; then append as pending create</ID>
+    <ID>CommentInFunctionBody:BibleHighlightCache.kt:BibleHighlightCache$// Remove existing remote-synced highlights for this chapter</ID>
+    <ID>CommentInFunctionBody:BibleHighlightCache.kt:BibleHighlightCache$// a clear plus a newer load cannot borrow the newer load's sequence and clear a tombstone it predates.</ID>
+    <ID>CommentInFunctionBody:BibleHighlightCache.kt:BibleHighlightCache$// applyServerHighlights that resumes mid-clear see itself superseded and skip its stale merge; empty-before-wake</ID>
+    <ID>CommentInFunctionBody:BibleHighlightCache.kt:BibleHighlightCache$// concurrent clear.</ID>
+    <ID>CommentInFunctionBody:BibleHighlightCache.kt:BibleHighlightCache$// it cannot repopulate the cache. Checked in the update so the CAS retry re-evaluates it against a</ID>
+    <ID>CommentInFunctionBody:BibleHighlightCache.kt:BibleHighlightCache$// it was a pending create, mark it a pending update so the queued write now knows the server holds it.</ID>
+    <ID>CommentInFunctionBody:BibleHighlightCache.kt:BibleHighlightCache$// lets a write parked in awaitChapterLoaded classify against the emptied cache rather than stale rows.</ID>
+    <ID>CommentInFunctionBody:BibleHighlightCache.kt:BibleHighlightCache$// load that fetched these highlights, not from whatever load is registered now, so a load superseded by</ID>
+    <ID>CommentInFunctionBody:BibleHighlightCache.kt:BibleHighlightCache$// remote-synced instead of being kept out by the refused local row, and leaves nothing behind when the</ID>
+    <ID>CommentInFunctionBody:BibleHighlightCache.kt:BibleHighlightCache$// response already accounts for the removal and can no longer resurrect it. The sequence comes from the</ID>
+    <ID>CommentInFunctionBody:BibleHighlightCache.kt:BibleHighlightCache$// response decides what it holds. Removing it before the append below lets the server's row land as</ID>
+    <ID>CommentInFunctionBody:BibleHighlightCache.kt:BibleHighlightCache$// server holds no highlight for it at all.</ID>
+    <ID>CommentInFunctionBody:BibleHighlightCache.kt:BibleHighlightCache$// tombstone for the same reference: keep the local entry so its edit is not lost or resurrected, and if</ID>
+    <ID>CommentInFunctionBody:BibleHighlightsRepository.kt:BibleHighlightsRepository$// Observe "empty" and stop processing atomically: if a concurrent applyAndQueue adds an</ID>
+    <ID>CommentInFunctionBody:BibleHighlightsRepository.kt:BibleHighlightsRepository$// The refusal is account-wide, so every write still waiting is doomed too — including ones that</ID>
+    <ID>CommentInFunctionBody:BibleHighlightsRepository.kt:BibleHighlightsRepository$// a fresh processor rather than deferring to this dying one.</ID>
+    <ID>CommentInFunctionBody:BibleHighlightsRepository.kt:BibleHighlightsRepository$// item after this, it acquires the mutex next, sees isProcessingQueue == false, and starts</ID>
+    <ID>CommentInFunctionBody:BibleHighlightsRepository.kt:BibleHighlightsRepository$// merely failed transiently earlier in this batch, which would now be refused rather than retried.</ID>
+    <ID>CommentInFunctionBody:BibleReference.kt:BibleReference$// TODO change this when we support cross-chapter ranges</ID>
+    <ID>CommentInFunctionBody:BibleReference.kt:BibleReference.Companion$// GEN.1</ID>
+    <ID>CommentInFunctionBody:BibleReference.kt:BibleReference.Companion$// GEN.1-2</ID>
+    <ID>CommentInFunctionBody:BibleReference.kt:BibleReference.Companion$// GEN.1.3</ID>
+    <ID>CommentInFunctionBody:BibleReference.kt:BibleReference.Companion$// GEN.1.3-1.5</ID>
+    <ID>CommentInFunctionBody:BibleReference.kt:BibleReference.Companion$// GEN.1.3-5</ID>
+    <ID>CommentInFunctionBody:BibleReference.kt:BibleReference.Companion$// GEN.1.3-GEN.1.5</ID>
+    <ID>CommentInFunctionBody:BibleReference.kt:BibleReference.Companion$// chapter reference</ID>
+    <ID>CommentInFunctionBody:BibleReference.kt:BibleReference.Companion$// returns -1, 0, or 1</ID>
+    <ID>CommentInFunctionBody:BibleTextNode.kt:BibleTextNode.Companion$// Decode common HTML named entities to Unicode characters</ID>
+    <ID>CommentInFunctionBody:BibleTextNode.kt:BibleTextNode.Companion$// Self-close HTML void elements if they appear unclosed</ID>
+    <ID>CommentInFunctionBody:BibleTextNode.kt:BibleTextNode.Companion$// Wrap with a root element to guarantee a single top-level node for the parser</ID>
+    <ID>CommentInFunctionBody:BibleTextNode.kt:BibleTextNode.SaxParserHandler$// (e.g. an ignored &lt;br&gt;) don't leave a double space behind.</ID>
+    <ID>CommentInFunctionBody:BibleTextNode.kt:BibleTextNode.SaxParserHandler$// Coalesce adjacent text nodes for efficiency.</ID>
+    <ID>CommentInFunctionBody:BibleTextNode.kt:BibleTextNode.SaxParserHandler$// Collapse multiple whitespace characters into a single space, like HTML does.</ID>
+    <ID>CommentInFunctionBody:BibleTextNode.kt:BibleTextNode.SaxParserHandler$// Collapse the seam between coalesced segments so removed elements</ID>
+    <ID>CommentInFunctionBody:BibleTextNode.kt:BibleTextNode.SaxParserHandler$// Drop unsupported elements from the tree but keep their children,</ID>
+    <ID>CommentInFunctionBody:BibleTextNode.kt:BibleTextNode.SaxParserHandler$// Only preserve a standalone space when the previous sibling is a span or text node.</ID>
+    <ID>CommentInFunctionBody:BibleTextNode.kt:BibleTextNode.SaxParserHandler$// Split by one or more whitespace characters</ID>
+    <ID>CommentInFunctionBody:BibleTextNode.kt:BibleTextNode.SaxParserHandler$// This is a new text node.</ID>
+    <ID>CommentInFunctionBody:BibleTextNode.kt:BibleTextNode.SaxParserHandler$// This prevents spurious leading spaces from HTML indentation while preserving the</ID>
+    <ID>CommentInFunctionBody:BibleTextNode.kt:BibleTextNode.SaxParserHandler$// hoisting them into the parent so their text still renders.</ID>
+    <ID>CommentInFunctionBody:BibleTextNode.kt:BibleTextNode.SaxParserHandler$// space between adjacent inline elements like &lt;span class="w"&gt;.</ID>
+    <ID>CommentInFunctionBody:BibleVersion.kt:BibleVersion$// Single verse (both start and end are the same)</ID>
+    <ID>CommentInFunctionBody:BibleVersion.kt:BibleVersion$// TODO: check that the chapter and verse numbers are valid for this version.</ID>
+    <ID>CommentInFunctionBody:BibleVersion.kt:BibleVersion$// Verse range (different start and end)</ID>
+    <ID>CommentInFunctionBody:BibleVersion.kt:BibleVersion$// Whole chapter, either as the platform marks it or with no verses specified</ID>
+    <ID>CommentInFunctionBody:BibleVersion.kt:BibleVersion$// if there's a range indicated with + characters, return the first valid range:</ID>
+    <ID>CommentInFunctionBody:BibleVersionRepository.kt:BibleVersionRepository$// Don't want 2 copies</ID>
+    <ID>CommentInFunctionBody:BibleVersionRepository.kt:BibleVersionRepository$// TODO: look at the BibleVersion to see if it's downloadable or not.</ID>
+    <ID>CommentInFunctionBody:BibleVersionRepository.kt:BibleVersionRepository$// Try to get from cache first</ID>
+    <ID>CommentInFunctionBody:BibleVersionRepository.kt:BibleVersionRepository$// collator allows for locale-specific string comparisons</ID>
+    <ID>CommentInFunctionBody:MappedStateFlow.kt:MappedStateFlow$// Conflate like a real StateFlow: two distinct source values that project to equal results must not be</ID>
+    <ID>CommentInFunctionBody:MappedStateFlow.kt:MappedStateFlow$// re-emitted, or collectors of a projection that drops fields (e.g. mapping a cached row to just its highlight)</ID>
+    <ID>CommentInFunctionBody:MappedStateFlow.kt:MappedStateFlow$// would see spurious duplicates the source's own conflation cannot catch.</ID>
+    <ID>CommentInFunctionBody:UsersEndpoints.kt:UsersEndpoints$// HttpStatusCode.Found is 302</ID>
+    <ID>CommentInFunctionBody:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$// Cleared rather than left in storage for a later saveAuthData to restore, since that compares the tokens it</ID>
+    <ID>CommentInFunctionBody:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$// Emit a null state to notify observers of reconfiguration</ID>
+    <ID>CommentInFunctionBody:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$// Now configure the SDK, use DI to provide any dependencies needed during configuration.</ID>
+    <ID>CommentInFunctionBody:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$// Sweep expired Bible content in the background on each launch.</ID>
+    <ID>CommentInFunctionBody:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$// The Koin graph (and therefore the BibleVersionRepository singleton) survives reconfiguration</ID>
+    <ID>CommentInFunctionBody:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$// The tokens a caller passes describe one session, so the ones they left out are filled in from storage only</ID>
+    <ID>CommentInFunctionBody:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$// This establishes the Dependency Graph which can only be called once.</ID>
+    <ID>CommentInFunctionBody:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$// is given against the configuration rather than against storage.</ID>
+    <ID>CommentInFunctionBody:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$// passed alone names no session, and stays the caller's to prove with the refresh or ID token beside it.</ID>
+    <ID>CommentInFunctionBody:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$// the previous configuration — must be invalidated when the filters change.</ID>
+    <ID>CommentInFunctionBody:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$// through a single session id, which names a whole set and so cannot match a partial one. An access token</ID>
+    <ID>CommentInFunctionBody:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$// through the internal overload, so the in-memory version listings — which were filtered using</ID>
+    <ID>CommentInFunctionBody:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$// when storage holds that same session. Each is compared against its own stored counterpart rather than</ID>
+    <ID>ForbiddenMethodCall:EndpointExtensions.kt:locale.language</ID>
+    <ID>ForbiddenMethodCall:LanguageRepository.kt:LanguageRepository$Locale.getDefault().language</ID>
+    <ID>ForbiddenMethodCall:LanguageRepository.kt:LanguageRepository$locale.language</ID>
+    <ID>PropertiesBeforeFunctions:BibleContentResponse.kt:internal val HttpResponse.allowsCaching: Boolean get() = cacheControlDirectives.none { val name = it.substringBefore('=').lowercase() name == "no-cache" || name == "no-store" }</ID>
+    <ID>PropertiesBeforeFunctions:BibleContentResponse.kt:private val HttpResponse.cacheControlDirectives: List&lt;String&gt; get() = headers[HttpHeaders.CacheControl]?.split(',')?.map { it.trim() } ?: emptyList()</ID>
+    <ID>PropertiesBeforeFunctions:BibleVersion.kt:BibleVersion$public val bookUSFMs: List&lt;String&gt; get() = books?.let { it.mapNotNull { book -&gt; book.usfm } } ?: emptyList()</ID>
+    <ID>PropertiesBeforeFunctions:BibleVersionFileCache.kt:BibleVersionFileCache$// ----- BibleVersionCache override val storedVersionIds: List&lt;Int&gt; get() = scanForVersionIds(rootDir)</ID>
+    <ID>PropertiesBeforeFunctions:BibleVersionMemoryCache.kt:BibleVersionMemoryCache$// ----- BibleVersionCache override val storedVersionIds: List&lt;Int&gt; get() = versionCache.keys.toList()</ID>
+    <ID>PropertiesBeforeFunctions:BibleVersionRepository.kt:BibleVersionRepository$/** Holds minimal information about all Bible versions available to this app, in all languages. */ public var permittedVersions: List&lt;BibleVersion&gt;? = null private set</ID>
+    <ID>PropertiesBeforeFunctions:BibleVersionRepository.kt:BibleVersionRepository$private val permittedVersionsMutex = Mutex()</ID>
+    <ID>PropertiesBeforeFunctions:BibleVersionRepository.kt:BibleVersionRepository$public val downloadedVersions: List&lt;Int&gt; get() = persistentCache.storedVersionIds</ID>
+    <ID>PropertiesBeforeFunctions:EndpointExtensions.kt:/** Ranges past the tenth have no distinct quality value left below them, so they are dropped. */ private const val MAX_RANGES = 10</ID>
+    <ID>PropertiesBeforeFunctions:LanguageRepository.kt:LanguageRepository$private var languageNames: Map&lt;String, String&gt; = emptyMap()</ID>
+    <ID>PropertiesBeforeFunctions:LanguageRepository.kt:LanguageRepository$private var suggestedLanguageTags: List&lt;String&gt;? = null</ID>
+    <ID>PropertiesBeforeFunctions:PlatformCoreKoinComponent.kt:PlatformCoreKoinComponent$val bibleVersionRepository: BibleVersionRepository get() = get()</ID>
+    <ID>PropertiesBeforeFunctions:PlatformCoreKoinComponent.kt:PlatformCoreKoinComponent$val httpClient: HttpClient get() = get()</ID>
+    <ID>PropertiesBeforeFunctions:PlatformCoreKoinComponent.kt:PlatformCoreKoinComponent$val sessionRepository: SessionRepository get() = get()</ID>
+    <ID>PropertiesBeforeFunctions:PlatformCoreKoinModules.kt:internal val PlatformCoreCacheKoinModule = module { single(named("memory")) { BibleVersionMemoryCache() } bind BibleVersionCache::class factory(named("temporary")) { BibleVersionTemporaryCache(get()) } bind BibleVersionCache::class factory(named("persistent")) { BibleVersionPersistentCache(get()) } bind BibleVersionCache::class }</ID>
+    <ID>PropertiesBeforeFunctions:PlatformCoreKoinModules.kt:internal val PlatformCoreDomainKoinModule = module { single { BibleVersionRepository( memoryCache = get(named("memory")), temporaryCache = get(named("temporary")), persistentCache = get(named("persistent")), ) } single { BibleChapterRepository( memoryCache = get(named("memory")), temporaryCache = get(named("temporary")), persistentCache = get(named("persistent")), ) } single { BibleIntroRepository() } single { BibleHighlightsRepository() } factoryOf(::LanguageRepository) factoryOf(::SessionRepository) }</ID>
+    <ID>PropertiesBeforeFunctions:PlatformCoreKoinModules.kt:internal val PlatformCoreKoinModule = module { single { Json { ignoreUnknownKeys = true } } single { HttpClient(get()) { install(ContentNegotiation) { json(get()) } install(HttpCache) { getOrNull&lt;Context&gt;()?.let { privateStorage(FileStorage(it.cacheDir)) } } defaultRequest { defaultRequestHeaders() } install(Logging) { logger = logger() level = LogLevel.INFO } } } }</ID>
+    <ID>PropertiesBeforeFunctions:SearchEndpoints.kt:SearchEndpoints$private val uuidRegex = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")</ID>
+    <ID>PropertiesBeforeFunctions:SessionRepository.kt:SessionRepository$/** * The raw values of the permissions the signed-in user has granted. * * Stored as raw strings so that a stored value this SDK version does not recognize is ignored * when read back rather than failing to parse. */ internal var grantedPermissionValues: Set&lt;String&gt; get() = storage .getStringOrNull(KEY_GRANTED_PERMISSIONS) ?.split(PERMISSION_SEPARATOR) ?.filter { it.isNotBlank() } ?.toSet() .orEmpty() set(value) = storage.putString( KEY_GRANTED_PERMISSIONS, value.sorted().joinToString(PERMISSION_SEPARATOR).takeIf { it.isNotEmpty() }, )</ID>
+    <ID>PropertiesBeforeFunctions:SessionRepository.kt:SessionRepository$/** * The session that started the permission-granting flow now in progress, or null when none has been started. * * Stored rather than held in memory because the flow leaves the app for a browser: the process can be recreated * before the callback returns, and an in-memory record would be gone by the time the grant needs checking * against the session that earned it. */ internal var permissionGrantSessionId: String? get() = storage.getStringOrNull(KEY_PERMISSION_GRANT_SESSION) set(value) = storage.putString(KEY_PERMISSION_GRANT_SESSION, value)</ID>
+    <ID>PropertiesBeforeFunctions:SessionRepository.kt:SessionRepository$/** * The session the stored tokens were refreshed from, or null when they were not obtained by the SDK's own refresh. * Stored with the tokens so a session keeps its identity across a process restart after a refresh rotated them. */ internal var refreshedSessionId: String? get() = storage.getStringOrNull(KEY_REFRESHED_SESSION) set(value) = storage.putString(KEY_REFRESHED_SESSION, value)</ID>
+    <ID>PropertiesBeforeFunctions:SessionRepository.kt:SessionRepository$var accessToken: String? get() = storage.getStringOrNull(KEY_ACCESS_TOKEN) set(value) = storage.putString(KEY_ACCESS_TOKEN, value)</ID>
+    <ID>PropertiesBeforeFunctions:SessionRepository.kt:SessionRepository$var expiryDate: Date? get() = storage .getStringOrNull(KEY_EXPIRY_DATE) ?.toLongOrNull() ?.let { Date(it) } set(value) = storage.putString(KEY_EXPIRY_DATE, value?.time?.toString())</ID>
+    <ID>PropertiesBeforeFunctions:SessionRepository.kt:SessionRepository$var idToken: String? get() = storage.getStringOrNull(KEY_ID_TOKEN) set(value) = storage.putString(KEY_ID_TOKEN, value)</ID>
+    <ID>PropertiesBeforeFunctions:SessionRepository.kt:SessionRepository$var refreshToken: String? get() = storage.getStringOrNull(KEY_REFRESH_TOKEN) set(value) = storage.putString(KEY_REFRESH_TOKEN, value)</ID>
+    <ID>PropertiesBeforeFunctions:UsersApi.kt:UsersApi$/** * A computed property that decodes and returns the claims from the currently stored ID token. * * @return A map of claims if an ID token exists and can be successfully decoded, otherwise `null`. */ private val currentIdClaims: Map&lt;String, Any?&gt;? get() { val idToken = YouVersionPlatformConfiguration.idToken ?: return null return decodeJWT(idToken) }</ID>
+    <ID>PropertiesBeforeFunctions:UsersApi.kt:UsersApi$public val currentUserEmail: String? get() = currentIdClaims?.get("email") as? String</ID>
+    <ID>PropertiesBeforeFunctions:UsersApi.kt:UsersApi$public val currentUserId: String? get() = currentIdClaims?.get("sub") as? String</ID>
+    <ID>PropertiesBeforeFunctions:UsersApi.kt:UsersApi$public val currentUserName: String? get() = currentIdClaims?.get("name") as? String</ID>
+    <ID>PropertiesBeforeFunctions:UsersApi.kt:UsersApi$public val currentUserProfilePicture: String? get() = currentIdClaims?.get("picture") as? String</ID>
+    <ID>SuspendApiKDocTags:BiblesApi.kt:BiblesApi$public suspend fun book: BibleBook</ID>
+    <ID>SuspendApiKDocTags:BiblesApi.kt:BiblesApi$public suspend fun chapter: BibleChapter</ID>
+    <ID>SuspendApiKDocTags:BiblesApi.kt:BiblesApi$public suspend fun chapters: List&lt;BibleChapter&gt;</ID>
+    <ID>SuspendApiKDocTags:BiblesApi.kt:BiblesApi$public suspend fun passage: BiblePassage</ID>
+    <ID>SuspendApiKDocTags:BiblesApi.kt:BiblesApi$public suspend fun verse: BibleVerse</ID>
+    <ID>SuspendApiKDocTags:BiblesApi.kt:BiblesApi$public suspend fun verses: List&lt;BibleVerse&gt;</ID>
+    <ID>SuspendApiKDocTags:BiblesApi.kt:BiblesApi$public suspend fun versionIndex: BibleVersionIndex</ID>
+    <ID>SuspendApiKDocTags:BiblesApi.kt:BiblesApi$public suspend fun versionMetaData: BibleVersion</ID>
+    <ID>SuspendApiKDocTags:DataExchangeApi.kt:DataExchangeApi$@Deprecated( "Use dataExchangeTokenWithPermissionValues with raw String permission values instead.", ReplaceWith("dataExchangeTokenWithPermissionValues(permissions.map { it.rawValue })"), ) public suspend fun dataExchangeToken: DataExchangeToken</ID>
+    <ID>SuspendApiKDocTags:HighlightsApi.kt:HighlightsApi$public suspend fun highlights: List&lt;Highlight&gt;</ID>
+    <ID>SuspendApiKDocTags:OrganizationsApi.kt:OrganizationsApi$public suspend fun organization: Organization</ID>
+    <ID>SuspendApiKDocTags:OrganizationsApi.kt:OrganizationsApi$public suspend fun organizations: List&lt;Organization&gt;</ID>
+    <ID>SuspendApiKDocTags:UsersApi.kt:UsersApi$public suspend fun getSignInResult: SignInWithYouVersionResult</ID>
+    <ID>SuspendApiKDocTags:UsersApi.kt:UsersApi$public suspend fun performRefresh: SignInWithYouVersionResult</ID>
+    <ID>SuspendApiKDocTags:UsersApi.kt:UsersApi$public suspend fun userInfo: YouVersionUserInfo</ID>
+    <ID>SuspendApiKDocTags:VotdApi.kt:VotdApi$public suspend fun verseOfTheDays: List&lt;YouVersionVerseOfTheDay&gt;</ID>
+    <ID>SuspendApiKDocTags:YouVersionApi.kt:YouVersionApi$public suspend fun hasValidToken: Boolean</ID>
+    <ID>SwallowedCancellation:InFlightTasks.kt:InFlightTasks$catch (_: CancellationException) { currentCoroutineContext().ensureActive() }</ID>
+    <ID>UndocumentedPublicClass:ApiResponse.kt:PaginatedResponse&lt;T&gt;</ID>
+    <ID>UndocumentedPublicClass:BibleBook.kt:BibleBook</ID>
+    <ID>UndocumentedPublicClass:BibleBook.kt:BibleBook$CodingKey</ID>
+    <ID>UndocumentedPublicClass:BibleBookIntro.kt:BibleBookIntro</ID>
+    <ID>UndocumentedPublicClass:BibleBookIntro.kt:BibleBookIntro$CodingKey</ID>
+    <ID>UndocumentedPublicClass:BibleChapter.kt:BibleChapter</ID>
+    <ID>UndocumentedPublicClass:BibleChapter.kt:BibleChapter$CodingKey</ID>
+    <ID>UndocumentedPublicClass:BibleChapterRepository.kt:BibleChapterRepository</ID>
+    <ID>UndocumentedPublicClass:BibleHighlight.kt:BibleHighlight</ID>
+    <ID>UndocumentedPublicClass:BiblePassage.kt:BiblePassage</ID>
+    <ID>UndocumentedPublicClass:BiblePassage.kt:BiblePassage$Companion</ID>
+    <ID>UndocumentedPublicClass:BibleReference.kt:BibleReference : Comparable</ID>
+    <ID>UndocumentedPublicClass:BibleReference.kt:BibleReference$Companion</ID>
+    <ID>UndocumentedPublicClass:BibleTextNode.kt:BibleTextNode$Companion</ID>
+    <ID>UndocumentedPublicClass:BibleVerse.kt:BibleVerse</ID>
+    <ID>UndocumentedPublicClass:BibleVersion.kt:BibleVersion</ID>
+    <ID>UndocumentedPublicClass:BibleVersion.kt:BibleVersion$CodingKey</ID>
+    <ID>UndocumentedPublicClass:BibleVersion.kt:BibleVersion$Companion</ID>
+    <ID>UndocumentedPublicClass:BibleVersionApiException.kt:BibleVersionApiException : Exception</ID>
+    <ID>UndocumentedPublicClass:BibleVersionApiException.kt:BibleVersionApiException$Reason</ID>
+    <ID>UndocumentedPublicClass:BibleVersionIndex.kt:BibleVersionIndex</ID>
+    <ID>UndocumentedPublicClass:BibleVersionIndex.kt:BibleVersionIndex$CodingKey</ID>
+    <ID>UndocumentedPublicClass:BibleVersionRepository.kt:BibleVersionRepository</ID>
+    <ID>UndocumentedPublicClass:BiblesApi.kt:BiblesApi</ID>
+    <ID>UndocumentedPublicClass:DataExchangeApi.kt:DataExchangeApi</ID>
+    <ID>UndocumentedPublicClass:DataExchangeEndpoints.kt:DataExchangeEndpoints : DataExchangeApi</ID>
+    <ID>UndocumentedPublicClass:Highlight.kt:Highlight</ID>
+    <ID>UndocumentedPublicClass:HighlightsApi.kt:HighlightsApi</ID>
+    <ID>UndocumentedPublicClass:Language.kt:Language</ID>
+    <ID>UndocumentedPublicClass:Language.kt:Language$CodingKey</ID>
+    <ID>UndocumentedPublicClass:LanguagesApi.kt:LanguagesApi</ID>
+    <ID>UndocumentedPublicClass:Note.kt:NoteStatus$Companion</ID>
+    <ID>UndocumentedPublicClass:Organization.kt:Organization</ID>
+    <ID>UndocumentedPublicClass:Organization.kt:Organization$Companion</ID>
+    <ID>UndocumentedPublicClass:OrganizationsApi.kt:OrganizationsApi</ID>
+    <ID>UndocumentedPublicClass:PlatformInternalApi.kt:PlatformInternalApi</ID>
+    <ID>UndocumentedPublicClass:PlatformKoinGraph.kt:PlatformKoinGraph</ID>
+    <ID>UndocumentedPublicClass:SearchApi.kt:SearchApi</ID>
+    <ID>UndocumentedPublicClass:SearchUserIntent.kt:SearchUserIntent$Companion</ID>
+    <ID>UndocumentedPublicClass:SignInWithYouVersionPKCE.kt:SignInWithYouVersionPKCEAuthorizationRequest$Companion</ID>
+    <ID>UndocumentedPublicClass:SignInWithYouVersionPermission.kt:SignInWithYouVersionPermission$Companion</ID>
+    <ID>UndocumentedPublicClass:SignInWithYouVersionResult.kt:SignInWithYouVersionResult$Companion</ID>
+    <ID>UndocumentedPublicClass:UsersApi.kt:UsersApi</ID>
+    <ID>UndocumentedPublicClass:VerseImagesApi.kt:VerseImagesApi</ID>
+    <ID>UndocumentedPublicClass:VideoThumbnailSize.kt:VideoThumbnailSize$Companion</ID>
+    <ID>UndocumentedPublicClass:VideosApi.kt:VideosApi</ID>
+    <ID>UndocumentedPublicClass:VotdApi.kt:VotdApi</ID>
+    <ID>UndocumentedPublicClass:YouVersionApi.kt:YouVersionApi</ID>
+    <ID>UndocumentedPublicClass:YouVersionNetworkException.kt:YouVersionNetworkException : Exception</ID>
+    <ID>UndocumentedPublicClass:YouVersionNetworkException.kt:YouVersionNetworkException.Reason$Companion</ID>
+    <ID>UndocumentedPublicClass:YouVersionPlatformConfiguration.kt:Config</ID>
+    <ID>UndocumentedPublicClass:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration</ID>
+    <ID>UndocumentedPublicClass:YouVersionUserInfo.kt:YouVersionUserInfo</ID>
+    <ID>UndocumentedPublicClass:YouVersionUserInfo.kt:YouVersionUserInfo$Companion</ID>
+    <ID>UndocumentedPublicClass:YouVersionVerseOfTheDay.kt:YouVersionVerseOfTheDay$CodingKey</ID>
+    <ID>UndocumentedPublicClass:YouVersionVerseOfTheDay.kt:YouVersionVerseOfTheDay$Companion</ID>
+    <ID>UndocumentedPublicFunction:BibleChapterRepository.kt:BibleChapterRepository$public suspend fun chapter: String</ID>
+    <ID>UndocumentedPublicFunction:BibleChapterRepository.kt:BibleChapterRepository$public suspend fun removeVersionChapters</ID>
+    <ID>UndocumentedPublicFunction:BibleReference.kt:BibleReference$public fun isAdjacentOrOverlapping: Boolean</ID>
+    <ID>UndocumentedPublicFunction:BibleReference.kt:BibleReference.Companion$public fun compare: Int</ID>
+    <ID>UndocumentedPublicFunction:BibleReference.kt:BibleReference.Companion$public fun referenceByMerging: BibleReference</ID>
+    <ID>UndocumentedPublicFunction:BibleReference.kt:BibleReference.Companion$public fun referencesByMerging: List&lt;BibleReference&gt;</ID>
+    <ID>UndocumentedPublicFunction:BibleReference.kt:BibleReference.Companion$public fun unvalidatedReference: BibleReference?</ID>
+    <ID>UndocumentedPublicFunction:BibleVersion.kt:BibleVersion$public fun book: BibleBook?</ID>
+    <ID>UndocumentedPublicFunction:BibleVersion.kt:BibleVersion$public fun bookName: String?</ID>
+    <ID>UndocumentedPublicFunction:BibleVersion.kt:BibleVersion$public fun canonicalChapters: List&lt;BibleChapter&gt;</ID>
+    <ID>UndocumentedPublicFunction:BibleVersion.kt:BibleVersion$public fun chapterLabels: List&lt;String&gt;</ID>
+    <ID>UndocumentedPublicFunction:BibleVersion.kt:BibleVersion$public fun reference: BibleReference?</ID>
+    <ID>UndocumentedPublicFunction:BibleVersion.kt:BibleVersion$public fun shareUrl: String?</ID>
+    <ID>UndocumentedPublicFunction:BibleVersionRepository.kt:BibleVersionRepository$public fun versionIsPresent: Boolean</ID>
+    <ID>UndocumentedPublicFunction:BibleVersionRepository.kt:BibleVersionRepository$public suspend fun downloadVersion</ID>
+    <ID>UndocumentedPublicFunction:BibleVersionRepository.kt:BibleVersionRepository$public suspend fun fullVersions: List&lt;BibleVersion&gt;</ID>
+    <ID>UndocumentedPublicFunction:BibleVersionRepository.kt:BibleVersionRepository$public suspend fun permittedVersions: List&lt;BibleVersion&gt;</ID>
+    <ID>UndocumentedPublicFunction:BibleVersionRepository.kt:BibleVersionRepository$public suspend fun removeUnpermittedVersions</ID>
+    <ID>UndocumentedPublicFunction:BibleVersionRepository.kt:BibleVersionRepository$public suspend fun removeVersion</ID>
+    <ID>UndocumentedPublicFunction:BibleVersionRepository.kt:BibleVersionRepository$public suspend fun version: BibleVersion</ID>
+    <ID>UndocumentedPublicFunction:BibleVersionRepository.kt:BibleVersionRepository$public suspend fun versionIfCached: BibleVersion?</ID>
+    <ID>UndocumentedPublicFunction:LanguageRepository.kt:LanguageRepository$public fun languageName: String</ID>
+    <ID>UndocumentedPublicFunction:LanguageRepository.kt:LanguageRepository$public suspend fun loadLanguageNames</ID>
+    <ID>UndocumentedPublicFunction:LanguageRepository.kt:LanguageRepository$public suspend fun suggestedLanguageTags: List&lt;String&gt;</ID>
+    <ID>UndocumentedPublicFunction:OrganizationsApi.kt:OrganizationsApi$public suspend fun organization: Organization</ID>
+    <ID>UndocumentedPublicFunction:OrganizationsApi.kt:OrganizationsApi$public suspend fun organizations: List&lt;Organization&gt;</ID>
+    <ID>UndocumentedPublicFunction:PlatformKoinGraph.kt:PlatformKoinGraph$public fun start</ID>
+    <ID>UndocumentedPublicFunction:PlatformKoinGraph.kt:PlatformKoinGraph$public fun stop: Unit</ID>
+    <ID>UndocumentedPublicFunction:UsersApi.kt:UsersApi$public fun decodeJWT: Map&lt;String, Any?&gt;</ID>
+    <ID>UndocumentedPublicFunction:UsersApi.kt:UsersApi$public fun signOut</ID>
+    <ID>UndocumentedPublicFunction:UsersApi.kt:UsersApi$public suspend fun getSignInResult: SignInWithYouVersionResult</ID>
+    <ID>UndocumentedPublicFunction:UsersApi.kt:UsersApi$public suspend fun performRefresh: SignInWithYouVersionResult</ID>
+    <ID>UndocumentedPublicFunction:UsersApi.kt:UsersApi$public suspend fun userInfo: YouVersionUserInfo</ID>
+    <ID>UndocumentedPublicFunction:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$public fun configure</ID>
+    <ID>UndocumentedPublicProperty:ApiResponse.kt:PaginatedResponse$@SerialName("data") public val data: List&lt;T&gt;</ID>
+    <ID>UndocumentedPublicProperty:ApiResponse.kt:PaginatedResponse$@SerialName("next_page_token") public val nextPageToken: String? = null</ID>
+    <ID>UndocumentedPublicProperty:ApiResponse.kt:PaginatedResponse$@SerialName("total_size") public val totalSize: Int? = null</ID>
+    <ID>UndocumentedPublicProperty:BibleBook.kt:BibleBook$@SerialName(CodingKey.ABBREVIATION) public val abbreviation: String?</ID>
+    <ID>UndocumentedPublicProperty:BibleBook.kt:BibleBook$@SerialName(CodingKey.CANON) public val canon: String?</ID>
+    <ID>UndocumentedPublicProperty:BibleBook.kt:BibleBook$@SerialName(CodingKey.CHAPTERS) public val chapters: List&lt;BibleChapter&gt;?</ID>
+    <ID>UndocumentedPublicProperty:BibleBook.kt:BibleBook$@SerialName(CodingKey.FULL_TITLE) public val fullTitle: String?</ID>
+    <ID>UndocumentedPublicProperty:BibleBook.kt:BibleBook$@SerialName(CodingKey.ID) public val id: String?</ID>
+    <ID>UndocumentedPublicProperty:BibleBook.kt:BibleBook$@SerialName(CodingKey.INTRO) public val intro: BibleBookIntro? = null</ID>
+    <ID>UndocumentedPublicProperty:BibleBook.kt:BibleBook$@SerialName(CodingKey.TITLE) public val title: String?</ID>
+    <ID>UndocumentedPublicProperty:BibleBook.kt:BibleBook$public val hasIntro: Boolean get() = intro != null</ID>
+    <ID>UndocumentedPublicProperty:BibleBook.kt:BibleBook$public val isCanonical: Boolean get() = canon == "old_testament" || canon == "new_testament"</ID>
+    <ID>UndocumentedPublicProperty:BibleBook.kt:BibleBook$public val usfm: String? get() = id</ID>
+    <ID>UndocumentedPublicProperty:BibleBook.kt:BibleBook.CodingKey$public const val ABBREVIATION: String = "abbreviation"</ID>
+    <ID>UndocumentedPublicProperty:BibleBook.kt:BibleBook.CodingKey$public const val CANON: String = "canon"</ID>
+    <ID>UndocumentedPublicProperty:BibleBook.kt:BibleBook.CodingKey$public const val CHAPTERS: String = "chapters"</ID>
+    <ID>UndocumentedPublicProperty:BibleBook.kt:BibleBook.CodingKey$public const val FULL_TITLE: String = "full_title"</ID>
+    <ID>UndocumentedPublicProperty:BibleBook.kt:BibleBook.CodingKey$public const val ID: String = "id"</ID>
+    <ID>UndocumentedPublicProperty:BibleBook.kt:BibleBook.CodingKey$public const val INTRO: String = "intro"</ID>
+    <ID>UndocumentedPublicProperty:BibleBook.kt:BibleBook.CodingKey$public const val TITLE: String = "title"</ID>
+    <ID>UndocumentedPublicProperty:BibleBookIntro.kt:BibleBookIntro$@SerialName(CodingKey.ID) public val id: String</ID>
+    <ID>UndocumentedPublicProperty:BibleBookIntro.kt:BibleBookIntro$@SerialName(CodingKey.PASSAGE_ID) public val passageId: String</ID>
+    <ID>UndocumentedPublicProperty:BibleBookIntro.kt:BibleBookIntro$@SerialName(CodingKey.TITLE) public val title: String</ID>
+    <ID>UndocumentedPublicProperty:BibleBookIntro.kt:BibleBookIntro.CodingKey$public const val ID: String = "id"</ID>
+    <ID>UndocumentedPublicProperty:BibleBookIntro.kt:BibleBookIntro.CodingKey$public const val PASSAGE_ID: String = "passage_id"</ID>
+    <ID>UndocumentedPublicProperty:BibleBookIntro.kt:BibleBookIntro.CodingKey$public const val TITLE: String = "title"</ID>
+    <ID>UndocumentedPublicProperty:BibleChapter.kt:BibleChapter$@SerialName(CodingKey.ID) public val id: String?</ID>
+    <ID>UndocumentedPublicProperty:BibleChapter.kt:BibleChapter$@SerialName(CodingKey.PASSAGE_ID) public val passageId: String?</ID>
+    <ID>UndocumentedPublicProperty:BibleChapter.kt:BibleChapter$@SerialName(CodingKey.TITLE) public val title: String?</ID>
+    <ID>UndocumentedPublicProperty:BibleChapter.kt:BibleChapter$@SerialName(CodingKey.VERSES) public val verses: List&lt;BibleVerse&gt;?</ID>
+    <ID>UndocumentedPublicProperty:BibleChapter.kt:BibleChapter$public val isCanonical: Boolean get() = verses?.isNotEmpty() == true</ID>
+    <ID>UndocumentedPublicProperty:BibleChapter.kt:BibleChapter.CodingKey$public const val ID: String = "id"</ID>
+    <ID>UndocumentedPublicProperty:BibleChapter.kt:BibleChapter.CodingKey$public const val PASSAGE_ID: String = "passage_id"</ID>
+    <ID>UndocumentedPublicProperty:BibleChapter.kt:BibleChapter.CodingKey$public const val TITLE: String = "title"</ID>
+    <ID>UndocumentedPublicProperty:BibleChapter.kt:BibleChapter.CodingKey$public const val VERSES: String = "verses"</ID>
+    <ID>UndocumentedPublicProperty:BibleHighlight.kt:BibleHighlight$public val bibleReference: BibleReference</ID>
+    <ID>UndocumentedPublicProperty:BibleHighlight.kt:BibleHighlight$public val hexColor: String</ID>
+    <ID>UndocumentedPublicProperty:BibleHighlightsRepository.kt:OperationResult$public val error: Throwable? = null</ID>
+    <ID>UndocumentedPublicProperty:BibleHighlightsRepository.kt:OperationResult$public val isSuccess: Boolean</ID>
+    <ID>UndocumentedPublicProperty:BibleHighlightsRepository.kt:OperationResult$public val retryCount: Int = 0</ID>
+    <ID>UndocumentedPublicProperty:BiblePassage.kt:BiblePassage$@SerialName(CodingKey.CONTENT) public val content: String</ID>
+    <ID>UndocumentedPublicProperty:BiblePassage.kt:BiblePassage$@SerialName(CodingKey.ID) public val id: String</ID>
+    <ID>UndocumentedPublicProperty:BiblePassage.kt:BiblePassage$@SerialName(CodingKey.REFERENCE) public val reference: String</ID>
+    <ID>UndocumentedPublicProperty:BiblePassage.kt:BiblePassage.Companion$public val preview: BiblePassage = BiblePassage( id = "JHN.3.1", content = """ &lt;div&gt;&lt;div class=\"p\"&gt;&lt;span class=\"yv-v\" v=\"1\"&gt;&lt;/span&gt;&lt;span class=\"yv-vlbl\"&gt;1&lt;/span&gt;Now there was a man of the Pharisees named Nicodemus, a ruler of the Jews. &lt;/div&gt;&lt;/div&gt; """.trimIndent(), reference = "John 3:1", )</ID>
+    <ID>UndocumentedPublicProperty:BibleReference.kt:BibleReference$public val asUSFM: String get() { val upperBookUSFM = bookUSFM.uppercase() return when { verseStart == null -&gt; "$upperBookUSFM.$chapter" isRange -&gt; "$upperBookUSFM.$chapter.$verseStart-$upperBookUSFM.$chapter.$verseEnd" else -&gt; "$upperBookUSFM.$chapter.$verseStart" } }</ID>
+    <ID>UndocumentedPublicProperty:BibleReference.kt:BibleReference$public val bookUSFM: String</ID>
+    <ID>UndocumentedPublicProperty:BibleReference.kt:BibleReference$public val chapter: Int</ID>
+    <ID>UndocumentedPublicProperty:BibleReference.kt:BibleReference$public val chapterUSFM: String get() = "${bookUSFM.uppercase()}.$chapter"</ID>
+    <ID>UndocumentedPublicProperty:BibleReference.kt:BibleReference$public val isRange: Boolean get() = verseStart != verseEnd</ID>
+    <ID>UndocumentedPublicProperty:BibleReference.kt:BibleReference$public val verseEnd: Int?</ID>
+    <ID>UndocumentedPublicProperty:BibleReference.kt:BibleReference$public val verseStart: Int?</ID>
+    <ID>UndocumentedPublicProperty:BibleReference.kt:BibleReference$public val versionId: Int</ID>
+    <ID>UndocumentedPublicProperty:BibleTextNode.kt:BibleTextNode$public val attributes: Map&lt;String, String&gt; = mapOf()</ID>
+    <ID>UndocumentedPublicProperty:BibleTextNode.kt:BibleTextNode$public val children: List&lt;BibleTextNode&gt; = Collections.unmodifiableList(_children)</ID>
+    <ID>UndocumentedPublicProperty:BibleTextNode.kt:BibleTextNode$public val classes: List&lt;String&gt; = listOf()</ID>
+    <ID>UndocumentedPublicProperty:BibleTextNode.kt:BibleTextNode$public val name: String</ID>
+    <ID>UndocumentedPublicProperty:BibleTextNode.kt:BibleTextNode$public val text: String get() = _text</ID>
+    <ID>UndocumentedPublicProperty:BibleTextNode.kt:BibleTextNode$public val type: BibleTextNodeType get() = when (name) { "div", "block" -&gt; BibleTextNodeType.BLOCK "table" -&gt; BibleTextNodeType.TABLE "tr" -&gt; BibleTextNodeType.ROW "td" -&gt; BibleTextNodeType.CELL "text" -&gt; BibleTextNodeType.TEXT "span" -&gt; BibleTextNodeType.SPAN "root" -&gt; BibleTextNodeType.ROOT else -&gt; throw IllegalArgumentException("Unknown BibleTextNode type: $name") }</ID>
+    <ID>UndocumentedPublicProperty:BibleTextNode.kt:BibleTextNodeType$BLOCK</ID>
+    <ID>UndocumentedPublicProperty:BibleTextNode.kt:BibleTextNodeType$CELL</ID>
+    <ID>UndocumentedPublicProperty:BibleTextNode.kt:BibleTextNodeType$ROOT</ID>
+    <ID>UndocumentedPublicProperty:BibleTextNode.kt:BibleTextNodeType$ROW</ID>
+    <ID>UndocumentedPublicProperty:BibleTextNode.kt:BibleTextNodeType$SPAN</ID>
+    <ID>UndocumentedPublicProperty:BibleTextNode.kt:BibleTextNodeType$TABLE</ID>
+    <ID>UndocumentedPublicProperty:BibleTextNode.kt:BibleTextNodeType$TEXT</ID>
+    <ID>UndocumentedPublicProperty:BibleVerse.kt:BibleVerse$@SerialName(CodingKey.ID) public val id: String?</ID>
+    <ID>UndocumentedPublicProperty:BibleVerse.kt:BibleVerse$@SerialName(CodingKey.PASSAGE_ID) public val passageId: String?</ID>
+    <ID>UndocumentedPublicProperty:BibleVerse.kt:BibleVerse$@SerialName(CodingKey.TITLE) public val title: String?</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion$@SerialName(CodingKey.ABBREVIATION) public val abbreviation: String? = null</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion$@SerialName(CodingKey.BOOKS) public val books: List&lt;BibleBook&gt;? = null</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion$@SerialName(CodingKey.BOOK_CODES) public val bookCodes: List&lt;String&gt;? = null</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion$@SerialName(CodingKey.COPYRIGHT) public val copyright: String? = null</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion$@SerialName(CodingKey.ID) public val id: Int</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion$@SerialName(CodingKey.LANGUAGE_TAG) public val languageTag: String? = null</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion$@SerialName(CodingKey.LOCALIZED_ABBREVIATION) public val localizedAbbreviation: String? = null</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion$@SerialName(CodingKey.LOCALIZED_TITLE) public val localizedTitle: String? = null</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion$@SerialName(CodingKey.ORGANIZATION_ID) public val organizationId: String? = null</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion$@SerialName(CodingKey.PROMOTIONAL_CONTENT) public val promotionalContent: String? = null</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion$@SerialName(CodingKey.READER_FOOTER) public val readerFooter: String? = null</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion$@SerialName(CodingKey.READER_FOOTER_URL) public val readerFooterUrl: String? = null</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion$@SerialName(CodingKey.TEXT_DIRECTION) public val textDirection: String? = null</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion$@SerialName(CodingKey.TITLE) public val title: String? = null</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion$public val bookUSFMs: List&lt;String&gt; get() = books?.let { it.mapNotNull { book -&gt; book.usfm } } ?: emptyList()</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion$public val isRightToLeft: Boolean get() = textDirection == "rtl"</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion.CodingKey$// This will be merged from /index but we need to encode it for caching public const val BOOKS: String = "BibleBooks"</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion.CodingKey$public const val ABBREVIATION: String = "abbreviation"</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion.CodingKey$public const val BOOK_CODES: String = "books"</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion.CodingKey$public const val COPYRIGHT: String = "copyright"</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion.CodingKey$public const val ID: String = "id"</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion.CodingKey$public const val LANGUAGE_TAG: String = "language_tag"</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion.CodingKey$public const val LOCALIZED_ABBREVIATION: String = "localized_abbreviation"</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion.CodingKey$public const val LOCALIZED_TITLE: String = "localized_title"</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion.CodingKey$public const val ORGANIZATION_ID: String = "organization_id"</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion.CodingKey$public const val PROMOTIONAL_CONTENT: String = "promotional_content"</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion.CodingKey$public const val READER_FOOTER: String = "info"</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion.CodingKey$public const val READER_FOOTER_URL: String = "publisher_url"</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion.CodingKey$public const val TEXT_DIRECTION: String = "text_direction"</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion.CodingKey$public const val TITLE: String = "title"</ID>
+    <ID>UndocumentedPublicProperty:BibleVersion.kt:BibleVersion.Companion$public val preview: BibleVersion get() { val copyrightLong = """ King James Version (KJV) The King James Version (KJV) of the holy Bible was first printed in 1611, but the main edition used today is the 1769 version. The King James Version (KJV) is also known as the Authorized (or Authorised) Version (AV) because it was authorized to be read in churches. For over 300 years it was the main English translation used in the English speaking world, and is much admired and respected. About 400 words and phrases coined or popularised by the King James Version are part the English language today. """.trimIndent() return BibleVersion( id = 1, abbreviation = "KJV", promotionalContent = copyrightLong, copyright = null, languageTag = "en", localizedAbbreviation = "KJV", localizedTitle = "King James Version", readerFooter = "Text is from the King James Version", readerFooterUrl = "https://www.biblesociety.org.uk", title = "King James Version", bookCodes = null, ) }</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionApiException.kt:BibleVersionApiException$public val reason: Reason</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionApiException.kt:BibleVersionApiException.Reason$CANNOT_DOWNLOAD</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionApiException.kt:BibleVersionApiException.Reason$INVALID_DOWNLOAD</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionApiException.kt:BibleVersionApiException.Reason$INVALID_RESPONSE</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionApiException.kt:BibleVersionApiException.Reason$NOT_PERMITTED</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionIndex.kt:BibleVersionIndex$@SerialName(CodingKey.BOOKS) public val books: List&lt;BibleBook&gt;?</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionIndex.kt:BibleVersionIndex$@SerialName(CodingKey.TEXT_DIRECTION) public val textDirection: String?</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionIndex.kt:BibleVersionIndex.CodingKey$public const val BOOKS: String = "books"</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionIndex.kt:BibleVersionIndex.CodingKey$public const val TEXT_DIRECTION: String = "text_direction"</ID>
+    <ID>UndocumentedPublicProperty:BibleVersionRepository.kt:BibleVersionRepository$public val downloadedVersions: List&lt;Int&gt; get() = persistentCache.storedVersionIds</ID>
+    <ID>UndocumentedPublicProperty:CachedBibleContent.kt:CachedBibleContent$public val value: T</ID>
+    <ID>UndocumentedPublicProperty:Highlight.kt:Highlight$@SerialName(CodingKey.BIBLE_ID) public val bibleId: Int</ID>
+    <ID>UndocumentedPublicProperty:Highlight.kt:Highlight$@SerialName(CodingKey.COLOR) public val color: String</ID>
+    <ID>UndocumentedPublicProperty:Highlight.kt:Highlight$@SerialName(CodingKey.CREATE_TIME) public val createTime: String? = null</ID>
+    <ID>UndocumentedPublicProperty:Highlight.kt:Highlight$@SerialName(CodingKey.ID) public val id: String? = null</ID>
+    <ID>UndocumentedPublicProperty:Highlight.kt:Highlight$@SerialName(CodingKey.PASSAGE_ID) public val passageId: String</ID>
+    <ID>UndocumentedPublicProperty:Highlight.kt:Highlight$@SerialName(CodingKey.UPDATE_TIME) public val updateTime: String? = null</ID>
+    <ID>UndocumentedPublicProperty:Highlight.kt:Highlight$@SerialName(CodingKey.USER_ID) public val userId: String? = null</ID>
+    <ID>UndocumentedPublicProperty:Language.kt:Language$@SerialName(CodingKey.ALIASES) public val aliases: List&lt;String&gt;? = null</ID>
+    <ID>UndocumentedPublicProperty:Language.kt:Language$@SerialName(CodingKey.COUNTRIES) public val countries: List&lt;String&gt;? = null</ID>
+    <ID>UndocumentedPublicProperty:Language.kt:Language$@SerialName(CodingKey.DEFAULT_BIBLE_VERSION_ID) public val defaultBibleVersionId: Int? = null</ID>
+    <ID>UndocumentedPublicProperty:Language.kt:Language$@SerialName(CodingKey.DISPLAY_NAMES) public val displayNames: Map&lt;String, String&gt;? = null</ID>
+    <ID>UndocumentedPublicProperty:Language.kt:Language$@SerialName(CodingKey.ID) public val id: String? = null</ID>
+    <ID>UndocumentedPublicProperty:Language.kt:Language$@SerialName(CodingKey.LANGUAGE) public val language: String? = null</ID>
+    <ID>UndocumentedPublicProperty:Language.kt:Language$@SerialName(CodingKey.SCRIPT) public val script: String? = null</ID>
+    <ID>UndocumentedPublicProperty:Language.kt:Language$@SerialName(CodingKey.SCRIPTS) public val scripts: List&lt;String&gt;? = null</ID>
+    <ID>UndocumentedPublicProperty:Language.kt:Language$@SerialName(CodingKey.SCRIPT_NAME) public val scriptName: String? = null</ID>
+    <ID>UndocumentedPublicProperty:Language.kt:Language$@SerialName(CodingKey.TEXT_DIRECTION) public val textDirection: String = "ltr"</ID>
+    <ID>UndocumentedPublicProperty:Language.kt:Language$@SerialName(CodingKey.VARIANTS) public val variants: List&lt;String&gt;? = null</ID>
+    <ID>UndocumentedPublicProperty:Language.kt:Language.CodingKey$public const val ALIASES: String = "aliases"</ID>
+    <ID>UndocumentedPublicProperty:Language.kt:Language.CodingKey$public const val COUNTRIES: String = "countries"</ID>
+    <ID>UndocumentedPublicProperty:Language.kt:Language.CodingKey$public const val DEFAULT_BIBLE_VERSION_ID: String = "default_bible_version_id"</ID>
+    <ID>UndocumentedPublicProperty:Language.kt:Language.CodingKey$public const val DISPLAY_NAMES: String = "display_names"</ID>
+    <ID>UndocumentedPublicProperty:Language.kt:Language.CodingKey$public const val ID: String = "id"</ID>
+    <ID>UndocumentedPublicProperty:Language.kt:Language.CodingKey$public const val LANGUAGE: String = "language"</ID>
+    <ID>UndocumentedPublicProperty:Language.kt:Language.CodingKey$public const val SCRIPT: String = "script"</ID>
+    <ID>UndocumentedPublicProperty:Language.kt:Language.CodingKey$public const val SCRIPTS: String = "scripts"</ID>
+    <ID>UndocumentedPublicProperty:Language.kt:Language.CodingKey$public const val SCRIPT_NAME: String = "script_name"</ID>
+    <ID>UndocumentedPublicProperty:Language.kt:Language.CodingKey$public const val TEXT_DIRECTION: String = "text_direction"</ID>
+    <ID>UndocumentedPublicProperty:Language.kt:Language.CodingKey$public const val VARIANTS: String = "variants"</ID>
+    <ID>UndocumentedPublicProperty:Organization.kt:Organization$@SerialName(CodingKey.ADDRESS) public val address: String?</ID>
+    <ID>UndocumentedPublicProperty:Organization.kt:Organization$@SerialName(CodingKey.DESCRIPTION) public val description: String?</ID>
+    <ID>UndocumentedPublicProperty:Organization.kt:Organization$@SerialName(CodingKey.EMAIL) public val email: String?</ID>
+    <ID>UndocumentedPublicProperty:Organization.kt:Organization$@SerialName(CodingKey.ID) public val id: String</ID>
+    <ID>UndocumentedPublicProperty:Organization.kt:Organization$@SerialName(CodingKey.NAME) public val name: String</ID>
+    <ID>UndocumentedPublicProperty:Organization.kt:Organization$@SerialName(CodingKey.PARENT_ORG_ID) public val parentOrgId: String?</ID>
+    <ID>UndocumentedPublicProperty:Organization.kt:Organization$@SerialName(CodingKey.PHONE) public val phone: String?</ID>
+    <ID>UndocumentedPublicProperty:Organization.kt:Organization$@SerialName(CodingKey.PRIMARY_LANGUAGE) public val primaryLanguage: String</ID>
+    <ID>UndocumentedPublicProperty:Organization.kt:Organization$@SerialName(CodingKey.WEBSITE_URL) public val websiteUrl: String?</ID>
+    <ID>UndocumentedPublicProperty:Organization.kt:Organization.Companion$public val preview: Organization get() = Organization( id = "abc123", parentOrgId = null, name = "Biblica", description = "Everyone deserves a chance to be transformed by Jesus", email = null, phone = null, primaryLanguage = "en", websiteUrl = "https://www.example.com", address = null, )</ID>
+    <ID>UndocumentedPublicProperty:PlatformKoinGraph.kt:PlatformKoinGraph$public val koinApplication: KoinApplication get() = PlatformKoinContext.koinApplication</ID>
+    <ID>UndocumentedPublicProperty:SignInWithYouVersionPKCE.kt:SignInWithYouVersionPKCEAuthorizationRequest$val parameters: SignInWithYouVersionPKCEParameters</ID>
+    <ID>UndocumentedPublicProperty:SignInWithYouVersionPKCE.kt:SignInWithYouVersionPKCEAuthorizationRequest$val url: String</ID>
+    <ID>UndocumentedPublicProperty:SignInWithYouVersionPermission.kt:SignInWithYouVersionPermission$EMAIL : SignInWithYouVersionPermission</ID>
+    <ID>UndocumentedPublicProperty:SignInWithYouVersionPermission.kt:SignInWithYouVersionPermission$HIGHLIGHTS : SignInWithYouVersionPermission</ID>
+    <ID>UndocumentedPublicProperty:SignInWithYouVersionPermission.kt:SignInWithYouVersionPermission$OPENID : SignInWithYouVersionPermission</ID>
+    <ID>UndocumentedPublicProperty:SignInWithYouVersionPermission.kt:SignInWithYouVersionPermission$PROFILE : SignInWithYouVersionPermission</ID>
+    <ID>UndocumentedPublicProperty:SignInWithYouVersionPermission.kt:SignInWithYouVersionPermission$public val rawValue: String</ID>
+    <ID>UndocumentedPublicProperty:UsersApi.kt:UsersApi$public val currentUserEmail: String? get() = currentIdClaims?.get("email") as? String</ID>
+    <ID>UndocumentedPublicProperty:UsersApi.kt:UsersApi$public val currentUserId: String? get() = currentIdClaims?.get("sub") as? String</ID>
+    <ID>UndocumentedPublicProperty:UsersApi.kt:UsersApi$public val currentUserName: String? get() = currentIdClaims?.get("name") as? String</ID>
+    <ID>UndocumentedPublicProperty:UsersApi.kt:UsersApi$public val currentUserProfilePicture: String? get() = currentIdClaims?.get("picture") as? String</ID>
+    <ID>UndocumentedPublicProperty:YouVersionApi.kt:YouVersionApi$public val bible: BiblesApi = BiblesEndpoints</ID>
+    <ID>UndocumentedPublicProperty:YouVersionApi.kt:YouVersionApi$public val dataExchange: DataExchangeApi = DataExchangeEndpoints</ID>
+    <ID>UndocumentedPublicProperty:YouVersionApi.kt:YouVersionApi$public val highlights: HighlightsApi = HighlightsEndpoints</ID>
+    <ID>UndocumentedPublicProperty:YouVersionApi.kt:YouVersionApi$public val isSignedIn: Boolean get() = YouVersionPlatformConfiguration.isSignedIn</ID>
+    <ID>UndocumentedPublicProperty:YouVersionApi.kt:YouVersionApi$public val languages: LanguagesApi = LanguagesEndpoints</ID>
+    <ID>UndocumentedPublicProperty:YouVersionApi.kt:YouVersionApi$public val notes: NotesApi = NotesEndpoints</ID>
+    <ID>UndocumentedPublicProperty:YouVersionApi.kt:YouVersionApi$public val organizations: OrganizationsApi = OrganizationsEndpoints</ID>
+    <ID>UndocumentedPublicProperty:YouVersionApi.kt:YouVersionApi$public val search: SearchApi = SearchEndpoints</ID>
+    <ID>UndocumentedPublicProperty:YouVersionApi.kt:YouVersionApi$public val users: UsersApi = UsersEndpoints</ID>
+    <ID>UndocumentedPublicProperty:YouVersionApi.kt:YouVersionApi$public val verseImages: VerseImagesApi = VerseImagesEndpoints</ID>
+    <ID>UndocumentedPublicProperty:YouVersionApi.kt:YouVersionApi$public val videos: VideosApi = VideosEndpoints</ID>
+    <ID>UndocumentedPublicProperty:YouVersionApi.kt:YouVersionApi$public val votd: VotdApi = VotdEndpoints</ID>
+    <ID>UndocumentedPublicProperty:YouVersionNetworkException.kt:YouVersionNetworkException$public val reason: Reason</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:Config$public val accessToken: String?</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:Config$public val apiHost: String</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:Config$public val appKey: String?</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:Config$public val appName: String? = null</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:Config$public val authCallback: String</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:Config$public val excludedVersionIds: Set&lt;Int&gt; = emptySet()</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:Config$public val expiryDate: Date?</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:Config$public val grantedPermissionValues: Set&lt;String&gt; = emptySet()</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:Config$public val hostEnv: String?</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:Config$public val idToken: String?</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:Config$public val installId: String?</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:Config$public val isSignInEnabled: Boolean = true</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:Config$public val isSignedIn: Boolean = accessToken != null</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:Config$public val permittedLanguageTags: Set&lt;String&gt;? = null</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:Config$public val permittedVersionIds: Set&lt;Int&gt;? = null</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:Config$public val refreshToken: String?</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:Config$public val signInPromptMessage: String? = null</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$public val accessToken: String? get() = config?.accessToken</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$public val apiHost: String get() = config?.apiHost ?: DEFAULT_API_HOST</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$public val appKey: String? get() = config?.appKey</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$public val authCallback: String get() = config?.authCallback ?: DEFAULT_AUTH_CALLBACK</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$public val configState: StateFlow&lt;Config?&gt; = _configState.asStateFlow()</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$public val expiryDate: Date? get() = config?.expiryDate</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$public val hostEnv: String? get() = config?.hostEnv</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$public val idToken: String? get() = config?.idToken</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$public val installId: String? get() = config?.installId</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$public val isSignedIn: Boolean get() = accessToken != null</ID>
+    <ID>UndocumentedPublicProperty:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$public val refreshToken: String? get() = config?.refreshToken</ID>
+    <ID>UndocumentedPublicProperty:YouVersionUserInfo.kt:YouVersionUserInfo$@SerialName(CodingKey.AVATAR_URL_FORMAT) public val avatarUrlFormat: String? = null</ID>
+    <ID>UndocumentedPublicProperty:YouVersionUserInfo.kt:YouVersionUserInfo$@SerialName(CodingKey.FIRST_NAME) public val firstName: String? = null</ID>
+    <ID>UndocumentedPublicProperty:YouVersionUserInfo.kt:YouVersionUserInfo$@SerialName(CodingKey.LAST_NAME) public val lastName: String? = null</ID>
+    <ID>UndocumentedPublicProperty:YouVersionUserInfo.kt:YouVersionUserInfo$@SerialName(CodingKey.USER_ID) public val userId: String? = null</ID>
+    <ID>UndocumentedPublicProperty:YouVersionUserInfo.kt:YouVersionUserInfo$public val avatarUrl: String? get() { var urlString = avatarUrlFormat?.takeIf { it.isNotBlank() } ?: return null if (urlString.startsWith("//")) { urlString = "https:$urlString" } urlString = urlString.replace("{width}", "200") urlString = urlString.replace("{height}", "200") return urlString }</ID>
+    <ID>UndocumentedPublicProperty:YouVersionUserInfo.kt:YouVersionUserInfo.Companion$public val preview: YouVersionUserInfo get() = YouVersionUserInfo( firstName = "John", lastName = "Smith", userId = "12345", avatarUrlFormat = null, )</ID>
+    <ID>UndocumentedPublicProperty:YouVersionVerseOfTheDay.kt:YouVersionVerseOfTheDay.CodingKey$public const val DAY: String = "day"</ID>
+    <ID>UndocumentedPublicProperty:YouVersionVerseOfTheDay.kt:YouVersionVerseOfTheDay.CodingKey$public const val IMAGE_ID: String = "image_id"</ID>
+    <ID>UndocumentedPublicProperty:YouVersionVerseOfTheDay.kt:YouVersionVerseOfTheDay.CodingKey$public const val PASSAGE_ID: String = "passage_id"</ID>
+    <ID>UndocumentedPublicProperty:YouVersionVerseOfTheDay.kt:YouVersionVerseOfTheDay.Companion$public val preview: YouVersionVerseOfTheDay = YouVersionVerseOfTheDay( day = 1, passageUsfm = "ISA.43.19", )</ID>
+  </CurrentIssues>
+</SmellBaseline>

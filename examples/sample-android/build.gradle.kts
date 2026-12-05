@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     id("youversion.spotless")
+    id("youversion.detekt")
 }
 
 kotlin {

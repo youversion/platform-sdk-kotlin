@@ -3,6 +3,7 @@ package com.youversion.platform.buildlogic
 import org.gradle.testkit.runner.BuildResult
 import org.gradle.testkit.runner.GradleRunner
 import org.junit.After
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -43,6 +44,17 @@ class ConventionPluginsTest {
         val output = build(":sdk:check", "--dry-run").output
 
         assertTrue(output, output.contains(":verifyNoHardcodedUiStrings SKIPPED"))
+    }
+
+    /** Checks `check` runs detekt with type resolution on the debug variant only. */
+    @Test
+    fun sdkLibrary_checkRunsDetektOnTheDebugVariant() {
+        writeSdkLibraryFixture()
+
+        val output = build(":sdk:check", "--dry-run").output
+
+        assertTrue(output, output.contains(":sdk:detektDebug SKIPPED"))
+        assertFalse(output, output.contains(":sdk:detektRelease"))
     }
 
     @Test
@@ -127,7 +139,8 @@ class ConventionPluginsTest {
     }
 
     private fun writeSdkLibraryFixture() {
-        writeSettings("sdk")
+        writeSettings("sdk", "detekt-rules")
+        write("detekt-rules/build.gradle.kts", "plugins { `java-library` }")
         System.getProperty("androidSdkDir")?.let { sdkDir ->
             write("local.properties", "sdk.dir=${File(sdkDir).invariantSeparatorsPath}")
         }
@@ -170,7 +183,7 @@ class ConventionPluginsTest {
         )
     }
 
-    private fun writeSettings(module: String) {
+    private fun writeSettings(vararg modules: String) {
         write(
             "settings.gradle.kts",
             """
@@ -186,7 +199,7 @@ class ConventionPluginsTest {
                 }
             }
 
-            include(":$module")
+            ${modules.joinToString("\n") { "include(\":$it\")" }}
             """.trimIndent(),
         )
     }
