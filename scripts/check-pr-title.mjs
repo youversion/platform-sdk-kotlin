@@ -70,7 +70,11 @@ async function main() {
   const errors = [];
 
   const config = await load({}, { cwd: REPO_ROOT });
-  const report = await lint(title, config.rules, { parserOpts: config.parserPreset?.parserOpts });
+  // defaultIgnores would wave through `Merge branch 'main'` and bare versions, which then land as subjects on main.
+  const report = await lint(title, config.rules, {
+    parserOpts: config.parserPreset?.parserOpts,
+    defaultIgnores: false,
+  });
   if (!report.valid) {
     errors.push(
       `The title is not a conventional commit:\n${report.errors.map((e) => `  - ${e.message}`).join("\n")}`

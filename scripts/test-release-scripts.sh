@@ -324,6 +324,10 @@ assert_stderr_contains "changes SDK code" "…and says why" pt_check sdk-refacto
 assert_exit 1 "docs title on an .api dump change → fails" pt_check api-refactor "docs: move a type"
 assert_exit 0 "refactor title on SDK code → passes" pt_check sdk-refactor "refactor(core): rename a helper"
 assert_exit 0 "chore(sample) title on sample-only changes → passes" pt_check sample "chore(sample): add a tab"
+# A non-releasing branch, so only the lint rule can fail these: commitlint's
+# built-in ignores would otherwise accept them.
+assert_exit 1 "merge-commit title on a non-releasing branch → fails" pt_check sample "Merge branch 'main'"
+assert_exit 1 "bare version title on a non-releasing branch → fails" pt_check sample "1.2.3"
 assert_exit 1 "fix title over a feat commit → fails" pt_check api-feat "fix(reader): add verse actions"
 assert_stderr_contains "release a minor" "…and names the release it would drop" \
   pt_check api-feat "fix(reader): add verse actions"
