@@ -286,6 +286,54 @@ assert_stdout_equals "2.0.1" "…so the preview bumps from the current release" 
   pv_field "$STALE" main pr-stale next
 
 echo
+echo "check-pr-title.mjs:"
+# One disposable history with a branch per case. Each title is checked against
+# the branch's own commits and files, the way the PR job checks it.
+PT="$PV_TMP/pr-title"
+pv_init "$PT"
+pv_commit "$PT" "chore: initial"
+pt_branch() {
+  git -C "$PT" checkout -q -b "$1" main
+  if [ -n "${3:-}" ]; then
+    mkdir -p "$PT/$(dirname "$3")" && echo "$1" > "$PT/$3"
+    git -C "$PT" add -A && git -C "$PT" commit -q --no-verify -m "$2"
+  else
+    pv_commit "$PT" "$2"
+  fi
+}
+pt_check() { node scripts/check-pr-title.mjs --repo "$PT" --base main --head "$1" --title "$2"; }
+
+pt_branch sdk-fix "fix(core): handle a 204" platform-core/src/main/java/A.kt
+pt_branch api-feat "feat(reader): add verse actions" platform-reader/api/platform-reader.api
+pt_branch sdk-refactor "refactor(core): rename a helper" platform-core/src/main/java/C.kt
+pt_branch api-refactor "refactor(ui): move a type" platform-ui/api/platform-ui.api
+pt_branch sample "chore(sample): add a tab" examples/sample-android/src/main/java/A.kt
+pt_branch breaking-footer "fix(core): drop the old call
+
+BREAKING CHANGE: the old call is gone." platform-core/src/main/java/B.kt
+pt_branch breaking-bang "feat!: remove the old entry point"
+
+assert_exit 2 "missing --title → usage exit 2" node scripts/check-pr-title.mjs --base main --head sdk-fix
+assert_exit 0 "fix title on a fix branch → passes" pt_check sdk-fix "fix(core): handle a 204"
+assert_exit 1 "non-conventional title → fails (#259)" pt_check sdk-fix "Merge videos and notes features to main"
+assert_stderr_contains "not a conventional commit" "…and says why" \
+  pt_check sdk-fix "Merge videos and notes features to main"
+# Refactor commits release nothing, so only the SDK-path rule can fail these.
+assert_exit 1 "chore title on SDK code → fails (#248)" pt_check sdk-refactor "chore(sample): rename a helper"
+assert_stderr_contains "changes SDK code" "…and says why" pt_check sdk-refactor "chore(sample): rename a helper"
+assert_exit 1 "docs title on an .api dump change → fails" pt_check api-refactor "docs: move a type"
+assert_exit 0 "refactor title on SDK code → passes" pt_check sdk-refactor "refactor(core): rename a helper"
+assert_exit 0 "chore(sample) title on sample-only changes → passes" pt_check sample "chore(sample): add a tab"
+assert_exit 1 "fix title over a feat commit → fails" pt_check api-feat "fix(reader): add verse actions"
+assert_stderr_contains "release a minor" "…and names the release it would drop" \
+  pt_check api-feat "fix(reader): add verse actions"
+assert_exit 0 "feat title over a fix commit → passes" pt_check sdk-fix "feat(core): handle a 204"
+assert_exit 1 "feat title over a feat! commit → fails" pt_check breaking-bang "feat: remove the old entry point"
+assert_exit 0 "feat! title over a feat! commit → passes" pt_check breaking-bang "feat!: remove the old entry point"
+assert_exit 0 "fix title over a BREAKING CHANGE footer → passes, the footer survives the squash" \
+  pt_check breaking-footer "fix(core): drop the old call"
+
+echo
 echo "release.sh wiring:"
 # The validation logic used to live as inline `node -e` inside release.sh,
 # where it could not be tested and a quoting mistake was invisible. Keep it in
