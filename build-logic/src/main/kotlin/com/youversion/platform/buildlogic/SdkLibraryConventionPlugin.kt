@@ -17,7 +17,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
  * so that they compile against the same surface a consumer sees.
  *
  * `check` depends on the root project's `verifyNoHardcodedUiStrings`, which scans `platform-ui` and
- * `platform-reader` from the root so the scan runs once per build. Only SDK modules wire it in;
+ * `platform-reader` from the root so the scan runs once per build, and on `verifyModuleBoundaries`. Only SDK modules wire it in;
  * `platform-bom` and the sample app have no UI strings of their own to guard.
  *
  * Lint reads the root `config/lint/lint.xml`, which skips `MissingTranslation` on the generated
@@ -45,7 +45,7 @@ class SdkLibraryConventionPlugin : Plugin<Project> {
             }
 
             tasks.named("check") {
-                dependsOn(":verifyNoHardcodedUiStrings")
+                dependsOn(":verifyNoHardcodedUiStrings", ":verifyModuleBoundaries")
             }
         }
     }
