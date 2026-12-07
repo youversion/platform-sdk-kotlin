@@ -77,9 +77,41 @@ class SwallowedCancellationTest {
                 suspend fun narrowCatch() {
                     try { work() } catch (_: IOException) { }
                 }
+
+                suspend fun rethrowsOnlyOtherFailures() {
+                    try { work() } catch (e: Exception) { if (e is IOException) throw e; log(e) }
+                }
+
+                suspend fun ensuresActiveOnlySometimes(shouldRetry: Boolean) {
+                    try { work() } catch (_: Exception) { if (shouldRetry) currentCoroutineContext().ensureActive() }
+                }
+
+                suspend fun ensuresActiveOnContext() {
+                    try { work() } catch (_: Exception) { currentCoroutineContext().ensureActive() }
+                }
+
+                suspend fun rethrowsCancellationOnlySometimes(shouldRethrow: Boolean) {
+                    try { work() } catch (e: CancellationException) { if (shouldRethrow) throw e }
+                }
+
+                suspend fun rethrowsWhenThisCoroutineIsCancelled() {
+                    try { work() } catch (e: CancellationException) { if (!currentCoroutineContext().isActive) throw e }
+                }
+
+                suspend fun rethrowsOnlyWhileActive() {
+                    try { work() } catch (e: CancellationException) { if (currentCoroutineContext().isActive) throw e }
+                }
+
+                suspend fun rethrowsWhenInactiveOrRetrying(shouldRetry: Boolean) {
+                    try { work() } catch (e: CancellationException) { if (!shouldRetry || isActive) throw e }
+                }
+
+                suspend fun rethrowsWhenInactiveInABlock() {
+                    try { work() } catch (e: CancellationException) { if (!isActive) { throw e } }
+                }
                 """.trimIndent(),
             )
 
-        assertEquals(listOf(2, 7, 15), findings.map { it.entity.location.source.line })
+        assertEquals(listOf(2, 7, 15, 41, 45, 53, 61, 65), findings.map { it.entity.location.source.line })
     }
 }

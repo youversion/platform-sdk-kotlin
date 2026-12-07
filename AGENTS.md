@@ -21,7 +21,7 @@ Consumer docs: README.md and https://developers.youversion.com/sdks/kotlin.
 - `platform-bom`: bill of materials that constrains `platform-core`, `platform-ui`, and `platform-reader` to one version. Each SDK module depends on it via `api(platform(...))`.
 - `examples/sample-android` demonstrates the SDK.
 - `examples/consumer-baseline`: standalone build on the oldest supported consumer toolchain. It resolves the SDK from Maven Local, and CI builds it on pull requests that change the build and before every release.
-- `detekt-rules`: the project's own detekt rules, which `check` runs on every module with `config/detekt/detekt.yml` and each module's `detekt-baseline.xml`. Not published. Static analysis in CONTRIBUTING.md covers the rules and the baseline policy.
+- `detekt-rules`: the project's own detekt rules, which `check` runs on every module. Not published. Static Analysis in CONTRIBUTING.md covers the configuration, rules, and baseline policy.
 - Flow: `platform-core` ← `platform-ui` ← `platform-reader` ← `sample-android`.
 
 ## Architecture

@@ -5,15 +5,19 @@ import dev.detekt.api.Entity
 import dev.detekt.api.Finding
 import dev.detekt.api.Rule
 import org.jetbrains.kotlin.lexer.KtTokens
+import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtCatchClause
+import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
+import org.jetbrains.kotlin.psi.KtExpression
+import org.jetbrains.kotlin.psi.KtIfExpression
 import org.jetbrains.kotlin.psi.KtLambdaExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
+import org.jetbrains.kotlin.psi.KtPrefixExpression
 import org.jetbrains.kotlin.psi.KtThrowExpression
 import org.jetbrains.kotlin.psi.KtTryExpression
 import org.jetbrains.kotlin.psi.KtValueArgument
-import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.parents
 
 /**
@@ -23,7 +27,9 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
  *   builder such as `launch` or `LaunchedEffect`, with no `CancellationException` clause before it in the same
  *   `try`, that neither rethrows `e` nor calls `ensureActive()`.
  *
- * Types are matched by name, without type resolution.
+ * Only a `throw e` or `ensureActive()` that is a statement of the catch block itself counts, since one inside an
+ * `if` or a lambda can let cancellation fall through. The one conditional form accepted is `if (!isActive) throw e`,
+ * which rethrows whenever this coroutine is cancelled. Types are matched by name, without type resolution.
  */
 class SwallowedCancellation(
     config: Config,
@@ -54,17 +60,28 @@ class SwallowedCancellation(
 
     private fun KtCatchClause.rethrowsCaughtException(): Boolean {
         val name = catchParameter?.name ?: return false
-        return catchBody
-            ?.collectDescendantsOfType<KtThrowExpression>()
-            .orEmpty()
-            .any { (it.thrownExpression as? KtNameReferenceExpression)?.getReferencedName() == name }
+        return statements().any { it.throwsName(name) || it.throwsNameWhenInactive(name) }
+    }
+
+    private fun KtExpression.throwsName(name: String): Boolean =
+        ((this as? KtThrowExpression)?.thrownExpression as? KtNameReferenceExpression)?.getReferencedName() == name
+
+    private fun KtExpression.throwsNameWhenInactive(name: String): Boolean {
+        val ifExpression = this as? KtIfExpression ?: return false
+        val condition = ifExpression.condition as? KtPrefixExpression ?: return false
+        val negated = condition.baseExpression
+        val negatedName = ((negated as? KtDotQualifiedExpression)?.selectorExpression ?: negated)?.text
+        val thenStatement = ifExpression.then.let { (it as? KtBlockExpression)?.statements?.singleOrNull() ?: it }
+        return negatedName == "isActive" && thenStatement?.throwsName(name) == true
     }
 
     private fun KtCatchClause.callsEnsureActive(): Boolean =
-        catchBody
-            ?.collectDescendantsOfType<KtCallExpression>()
-            .orEmpty()
-            .any { it.calleeExpression?.text == "ensureActive" }
+        statements().any {
+            val call = (it as? KtDotQualifiedExpression)?.selectorExpression ?: it
+            (call as? KtCallExpression)?.calleeExpression?.text == "ensureActive"
+        }
+
+    private fun KtCatchClause.statements(): List<KtExpression> = (catchBody as? KtBlockExpression)?.statements.orEmpty()
 
     private fun KtCatchClause.followsCancellationClause(): Boolean {
         val clauses = (parent as? KtTryExpression)?.catchClauses.orEmpty()
