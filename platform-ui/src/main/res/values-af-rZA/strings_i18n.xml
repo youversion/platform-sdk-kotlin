@@ -2,6 +2,7 @@
 <!-- Synced from platform-localization dist/android — do not edit manually -->
 <resources>
     <string name="yv_active_language_versions_header">%1$s weergawes: (%2$s)</string>
+    <string name="yv_add_highlight_aria_label">Voeg %1$s kleurmerk by</string>
     <string name="yv_agree_and_download">Stem in en laai af</string>
     <string name="yv_all">Wys alles</string>
     <string name="yv_all_languages_heading">Alle tale</string>
@@ -40,6 +41,12 @@
     <string name="yv_footnote_aria_label">Voetnota</string>
     <string name="yv_full_chapter">Volledige hoofstuk</string>
     <string name="yv_generic_request_error_body">Hierdie versoek kan nie op die oomblik verwerk word nie.</string>
+    <string name="yv_highlight_blue">blou</string>
+    <string name="yv_highlight_green">groen</string>
+    <string name="yv_highlight_orange">oranje</string>
+    <string name="yv_highlight_pink">pienk</string>
+    <string name="yv_highlight_purple">pers</string>
+    <string name="yv_highlight_yellow">geel</string>
     <string name="yv_increase_font_size_aria_label">Vergroot lettertipe</string>
     <string name="yv_inter_font_name">Inter-lettertipe</string>
     <string name="yv_language">Taal</string>
@@ -64,6 +71,7 @@
     <string name="yv_previous_chapter_aria_label">Vorige hoofstuk</string>
     <string name="yv_recently_used_versions_heading">Onlangse weergawes</string>
     <string name="yv_regional">Streek</string>
+    <string name="yv_remove_highlight_aria_label">Verwyder %1$s kleurmerk</string>
     <string name="yv_retry">Probeer weer</string>
     <string name="yv_search">Soek</string>
     <string name="yv_search_bible_versions">Deursoek weergawes</string>
@@ -71,6 +79,7 @@
     <string name="yv_search_versions">Soek vir weergawes</string>
     <string name="yv_select_language">Kies \'n taal</string>
     <string name="yv_share">Deel</string>
+    <string name="yv_show_more">Meer</string>
     <string name="yv_sign_in">Teken aan</string>
     <string name="yv_sign_in_button_full">Teken aan met</string>
     <string name="yv_sign_in_error_message">Op hierdie stadium kan jy nie aanteken nie. Probeer asseblief weer.</string>
@@ -81,9 +90,9 @@
     <string name="yv_sign_in_yes_button">Ja, asseblief</string>
     <string name="yv_sign_out">Teken uit</string>
     <string name="yv_sign_out_confirmation_message">Is jy seker jy wil by YouVersion uitteken? Jy sal weer moet aanteken om toegang tot jou kleurmerke te kry.</string>
-    <string name="yv_sign_out_explanation">You\'ll need to sign in again to access your highlights.</string>
+    <string name="yv_sign_out_explanation">Jy sal weer moet aanteken om toegang tot jou kleurmerke te kry.</string>
     <string name="yv_sign_out_pending_highlights_confirm">Teken wel uit</string>
-    <string name="yv_sign_out_pending_highlights_explanation">Some of your highlights haven\'t been saved yet, and they will be lost if you sign out. Do you want to sign out anyway?</string>
+    <string name="yv_sign_out_pending_highlights_explanation">Sommige van jou hoogtepunte is nog nie gestoor nie, en hulle sal verlore gaan as jy uitmelú. Wil jy nogsteeds uitmeld?</string>
     <string name="yv_sign_out_pending_highlights_question">Stoor jou hoogtepunte?</string>
     <string name="yv_sign_out_question">Is jy seker jy wil jou intekening by YouVersion beëindig?</string>
     <string name="yv_suggested">Voorgestel</string>

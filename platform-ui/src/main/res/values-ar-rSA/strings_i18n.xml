@@ -2,6 +2,7 @@
 <!-- Synced from platform-localization dist/android — do not edit manually -->
 <resources>
     <string name="yv_active_language_versions_header">%1$s إصدارات (%2$s)</string>
+    <string name="yv_add_highlight_aria_label">إضافة تمييز %1$s</string>
     <string name="yv_agree_and_download">وافق وقم بالتنزيل</string>
     <string name="yv_all">الكل</string>
     <string name="yv_all_languages_heading">جميع اللغات</string>
@@ -30,7 +31,7 @@
     <string name="yv_close_search_bar">أغلق حقل البحث</string>
     <string name="yv_copy">نسخ</string>
     <string name="yv_data_exchange_continue">متابعة</string>
-    <string name="yv_data_exchange_highlights_explanation">ستطلب منك YouVersion منح الوصول قبل أن يتمكن من حفظ إبراز النصوص.</string>
+    <string name="yv_data_exchange_highlights_explanation">سيطلب منك YouVersion منح الصلاحية قبل أن يمكن حفظ التمييزات.</string>
     <string name="yv_data_exchange_highlights_question">هل تسمح لهذا التطبيق بحفظ التمييزات مع YouVersion؟</string>
     <string name="yv_decrease_font_size_aria_label">تصغير حجم الخط</string>
     <string name="yv_done">تم</string>
@@ -40,6 +41,12 @@
     <string name="yv_footnote_aria_label">حاشية</string>
     <string name="yv_full_chapter">الإصحاح الكامل</string>
     <string name="yv_generic_request_error_body">تعذّر إكمال هذا الطلب في الوقت الحالي.</string>
+    <string name="yv_highlight_blue">أزرق</string>
+    <string name="yv_highlight_green">أخضر</string>
+    <string name="yv_highlight_orange">برتقالي</string>
+    <string name="yv_highlight_pink">وردي</string>
+    <string name="yv_highlight_purple">بنفسجي</string>
+    <string name="yv_highlight_yellow">أصفر</string>
     <string name="yv_increase_font_size_aria_label">تكبير حجم الخط</string>
     <string name="yv_inter_font_name">إدخال</string>
     <string name="yv_language">اللغة</string>
@@ -64,13 +71,15 @@
     <string name="yv_previous_chapter_aria_label">الإصحاح السابق</string>
     <string name="yv_recently_used_versions_heading">النسخ الأخيرة</string>
     <string name="yv_regional">إقليمي</string>
+    <string name="yv_remove_highlight_aria_label">إزالة تمييز %1$s</string>
     <string name="yv_retry">إعادة المحاولة</string>
     <string name="yv_search">بحث</string>
     <string name="yv_search_bible_versions">البحث في الإصدارات</string>
     <string name="yv_search_languages">البحث في اللغات</string>
     <string name="yv_search_versions">البحث في النسخ</string>
     <string name="yv_select_language">اختر لغة</string>
-    <string name="yv_share">شارك</string>
+    <string name="yv_share">مشاركة</string>
+    <string name="yv_show_more">المزيد</string>
     <string name="yv_sign_in">تسجيل الدخول</string>
     <string name="yv_sign_in_button_full">سجّل الدخول باستخدام</string>
     <string name="yv_sign_in_error_message">تعذّر تسجيل دخولك في الوقت الحالي. يرجى المحاولة مرة أخرى.</string>
@@ -83,8 +92,8 @@
     <string name="yv_sign_out_confirmation_message">هل أنت متأكد أنك تريد تسجيل الخروج من YouVersion؟ سيتعين عليك تسجيل الدخول مرة أخرى للوصول إلى تمييزاتك.</string>
     <string name="yv_sign_out_explanation">ستحتاج إلى تسجيل الدخول مرة أخرى للوصول إلى ملاحظاتك المميزة.</string>
     <string name="yv_sign_out_pending_highlights_confirm">تسجيل الخروج على أي حال</string>
-    <string name="yv_sign_out_pending_highlights_explanation">لم يتم حفظ بعض التمييزات الخاصه بك بعد، وستُفقد إذا قمت بتسجيل الخروج. هل تريد تسجيل الخروج على أي حال؟</string>
-    <string name="yv_sign_out_pending_highlights_question">هل تريد حفظ ملاحظاتك المميزة؟</string>
+    <string name="yv_sign_out_pending_highlights_explanation">لم يتم حفظ بعض تمييزاتك بعد، وستُفقد إذا قمت بتسجيل الخروج. هل تريد تسجيل الخروج على أي حال؟</string>
+    <string name="yv_sign_out_pending_highlights_question">هل تريد حفظ تمييزاتك؟</string>
     <string name="yv_sign_out_question">هل أنت متأكد أنك تريد تسجيل الخروج من YouVersion؟</string>
     <string name="yv_suggested">مقترح</string>
     <string name="yv_traditional">تقليدي</string>

@@ -9,7 +9,6 @@
     <string name="yv_highlight_color_purple">ljubičasto</string>
     <string name="yv_highlight_color_yellow">žuto</string>
     <string name="yv_intro_chapter_label">Uvod</string>
-    <string name="yv_line_spacing_label">Razmak između redova</string>
     <string name="yv_reader_menu_font_settings">Podešavanja fonta &amp;</string>
     <string name="yv_theme_selected">Izabrano</string>
     <string name="yv_verse_action_add_highlight">Dodajte %1$s isticanje</string>

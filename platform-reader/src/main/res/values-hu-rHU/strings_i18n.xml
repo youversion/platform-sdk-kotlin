@@ -9,7 +9,6 @@
     <string name="yv_highlight_color_purple">lila</string>
     <string name="yv_highlight_color_yellow">sárga</string>
     <string name="yv_intro_chapter_label">Bevezető</string>
-    <string name="yv_line_spacing_label">Sorköz</string>
     <string name="yv_reader_menu_font_settings">Betűtípus &amp; beállítások</string>
     <string name="yv_theme_selected">Kiválasztva</string>
     <string name="yv_verse_action_add_highlight">Adj hozzá %1$s kiemelést</string>

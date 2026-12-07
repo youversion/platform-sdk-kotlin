@@ -2,6 +2,7 @@
 <!-- Synced from platform-localization dist/android — do not edit manually -->
 <resources>
     <string name="yv_active_language_versions_header">%1$s Fersiwn (%2$s)</string>
+    <string name="yv_add_highlight_aria_label">Ychwanegu amlygiad %1$s</string>
     <string name="yv_agree_and_download">Cytuno a Lawrlwytho</string>
     <string name="yv_all">Pob un</string>
     <string name="yv_all_languages_heading">Pob Iaith</string>
@@ -40,6 +41,12 @@
     <string name="yv_footnote_aria_label">Troednodyn</string>
     <string name="yv_full_chapter">Pennod Lawn</string>
     <string name="yv_generic_request_error_body">Does dim modd cwblhau\'r cais hwn ar hyn o bryd.</string>
+    <string name="yv_highlight_blue">glas</string>
+    <string name="yv_highlight_green">gwyrdd</string>
+    <string name="yv_highlight_orange">oren</string>
+    <string name="yv_highlight_pink">pinc</string>
+    <string name="yv_highlight_purple">porffor</string>
+    <string name="yv_highlight_yellow">melyn</string>
     <string name="yv_increase_font_size_aria_label">Cynyddu maint y ffont</string>
     <string name="yv_inter_font_name">Inter</string>
     <string name="yv_language">Iaith</string>
@@ -64,6 +71,7 @@
     <string name="yv_previous_chapter_aria_label">Pennod flaenorol</string>
     <string name="yv_recently_used_versions_heading">Fersiynau Diweddar</string>
     <string name="yv_regional">Rhanbarthol</string>
+    <string name="yv_remove_highlight_aria_label">Dileu amlygiad %1$s</string>
     <string name="yv_retry">Ailgeisio</string>
     <string name="yv_search">Chwilio</string>
     <string name="yv_search_bible_versions">Chwilio fersiynau</string>
@@ -71,6 +79,7 @@
     <string name="yv_search_versions">Chwilio Fersiynau</string>
     <string name="yv_select_language">Dewisa Iaith</string>
     <string name="yv_share">Rhannu</string>
+    <string name="yv_show_more">Mwy</string>
     <string name="yv_sign_in">Mewngofnodi</string>
     <string name="yv_sign_in_button_full">Mewngofnodi gyda</string>
     <string name="yv_sign_in_error_message">Nid oeddem yn gallu dy fewngofnodi ar hyn o bryd. Rho gynnig arall arni.</string>
@@ -83,8 +92,8 @@
     <string name="yv_sign_out_confirmation_message">Wyt ti\'n siŵr dy fod eisiau allgofnodi o YouVersion? Bydd angen i ti fewngofnodi eto i gael mynediad at dy uchafbwyntiau.</string>
     <string name="yv_sign_out_explanation">Bydd angen i ti fewngofnodi eto i gael mynediad at dy amlygiadau.</string>
     <string name="yv_sign_out_pending_highlights_confirm">Allgofnodi beth bynnag</string>
-    <string name="yv_sign_out_pending_highlights_explanation">Nid yw rhai o\'ch amlygiadau wedi\'u cadw eto, a byddan nhw\'n cael eu colli os byddi di\'n allgofnodi. A wyt am allgofnodi beth bynnag?</string>
-    <string name="yv_sign_out_pending_highlights_question">Cadw eich amlygiadau?</string>
+    <string name="yv_sign_out_pending_highlights_explanation">Nid yw rhai o\'th amlygiadau wedi\'u cadw eto, a byddan nhw\'n cael eu colli os byddi di\'n allgofnodi. Wyt ti am allgofnodi beth bynnag?</string>
+    <string name="yv_sign_out_pending_highlights_question">Cadw dy amlygiadau?</string>
     <string name="yv_sign_out_question">Wyt ti\'n siŵr dy fod am allgofnodi o YouVersion?</string>
     <string name="yv_suggested">Awgrymedig</string>
     <string name="yv_traditional">Traddodiadol</string>

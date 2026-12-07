@@ -2,6 +2,7 @@
 <!-- Synced from platform-localization dist/android — do not edit manually -->
 <resources>
     <string name="yv_active_language_versions_header">%1$s Phiên bản (%2$s)</string>
+    <string name="yv_add_highlight_aria_label">Thêm đánh dấu màu %1$s</string>
     <string name="yv_agree_and_download">Đồng Ý và Tải Xuống</string>
     <string name="yv_all">Tất Cả</string>
     <string name="yv_all_languages_heading">Tất Cả Ngôn Ngữ</string>
@@ -40,6 +41,12 @@
     <string name="yv_footnote_aria_label">Chú thích cuối trang</string>
     <string name="yv_full_chapter">Toàn bộ chương</string>
     <string name="yv_generic_request_error_body">Hiện không thể hoàn tất yêu cầu này.</string>
+    <string name="yv_highlight_blue">xanh dương</string>
+    <string name="yv_highlight_green">xanh lá</string>
+    <string name="yv_highlight_orange">cam</string>
+    <string name="yv_highlight_pink">hồng</string>
+    <string name="yv_highlight_purple">tím</string>
+    <string name="yv_highlight_yellow">vàng</string>
     <string name="yv_increase_font_size_aria_label">Tăng cỡ chữ</string>
     <string name="yv_inter_font_name">Inter</string>
     <string name="yv_language">Ngôn ngữ</string>
@@ -64,6 +71,7 @@
     <string name="yv_previous_chapter_aria_label">Chương trước</string>
     <string name="yv_recently_used_versions_heading">Bản Dịch Gần Đây</string>
     <string name="yv_regional">Khu Vực</string>
+    <string name="yv_remove_highlight_aria_label">Xóa phần đánh dấu %1$s</string>
     <string name="yv_retry">Thử lại</string>
     <string name="yv_search">Tìm kiếm</string>
     <string name="yv_search_bible_versions">Tìm kiếm phiên bản</string>
@@ -71,6 +79,7 @@
     <string name="yv_search_versions">Tìm Kiếm Bản Dịch</string>
     <string name="yv_select_language">Chọn ngôn ngữ</string>
     <string name="yv_share">Chia sẻ</string>
+    <string name="yv_show_more">Thêm</string>
     <string name="yv_sign_in">Đăng nhập</string>
     <string name="yv_sign_in_button_full">Đăng nhập bằng</string>
     <string name="yv_sign_in_error_message">Chúng tôi không thể đăng nhập cho bạn lúc này. Vui lòng thử lại.</string>
@@ -83,7 +92,7 @@
     <string name="yv_sign_out_confirmation_message">Bạn có chắc chắn muốn đăng xuất khỏi YouVersion không? Bạn sẽ cần đăng nhập lại để truy cập phần đánh dấu của mình.</string>
     <string name="yv_sign_out_explanation">Bạn cần đăng nhập lại để truy cập các phần đánh dấu của mình.</string>
     <string name="yv_sign_out_pending_highlights_confirm">Vẫn đăng xuất</string>
-    <string name="yv_sign_out_pending_highlights_explanation">Một số điểm nổi bật của bạn chưa được lưu và sẽ bị mất nếu bạn đăng xuất. Bạn có muốn đăng xuất không?</string>
+    <string name="yv_sign_out_pending_highlights_explanation">Một số điểm đánh dấu của bạn chưa được lưu và sẽ bị mất nếu bạn đăng xuất. Bạn có muốn đăng xuất không?</string>
     <string name="yv_sign_out_pending_highlights_question">Lưu các điểm đánh dấu của bạn?</string>
     <string name="yv_sign_out_question">Bạn có chắc muốn đăng xuất khỏi YouVersion không?</string>
     <string name="yv_suggested">Gợi ý</string>

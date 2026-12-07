@@ -9,7 +9,6 @@
     <string name="yv_highlight_color_purple">紫色</string>
     <string name="yv_highlight_color_yellow">黃色</string>
     <string name="yv_intro_chapter_label">簡介</string>
-    <string name="yv_line_spacing_label">行距</string>
     <string name="yv_reader_menu_font_settings">字型 &amp; 設定</string>
     <string name="yv_theme_selected">已選擇</string>
     <string name="yv_verse_action_add_highlight">添加 %1$s 螢光標記</string>

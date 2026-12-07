@@ -2,6 +2,7 @@
 <!-- Synced from platform-localization dist/android — do not edit manually -->
 <resources>
     <string name="yv_active_language_versions_header">%1$s 譯本 (%2$s)</string>
+    <string name="yv_add_highlight_aria_label">添加 %1$s 螢光標記</string>
     <string name="yv_agree_and_download">同意並下載</string>
     <string name="yv_all">全部</string>
     <string name="yv_all_languages_heading">所有語言</string>
@@ -31,7 +32,7 @@
     <string name="yv_copy">複製</string>
     <string name="yv_data_exchange_continue">繼續</string>
     <string name="yv_data_exchange_highlights_explanation">YouVersion 將要求您授予存取權限，才能儲存重點標記。</string>
-    <string name="yv_data_exchange_highlights_question">允許此應用程式將畫重點內容儲存至 YouVersion？</string>
+    <string name="yv_data_exchange_highlights_question">允許此應用程式將螢光標記儲存至 YouVersion？</string>
     <string name="yv_decrease_font_size_aria_label">減小字體大小</string>
     <string name="yv_done">完成</string>
     <string name="yv_error">錯誤</string>
@@ -40,6 +41,12 @@
     <string name="yv_footnote_aria_label">備註</string>
     <string name="yv_full_chapter">完整章節</string>
     <string name="yv_generic_request_error_body">目前無法處理此需求。</string>
+    <string name="yv_highlight_blue">藍色</string>
+    <string name="yv_highlight_green">綠色</string>
+    <string name="yv_highlight_orange">橙色</string>
+    <string name="yv_highlight_pink">粉紅色</string>
+    <string name="yv_highlight_purple">紫色</string>
+    <string name="yv_highlight_yellow">黃色</string>
     <string name="yv_increase_font_size_aria_label">增大字體大小</string>
     <string name="yv_inter_font_name">Inter</string>
     <string name="yv_language">語言</string>
@@ -64,6 +71,7 @@
     <string name="yv_previous_chapter_aria_label">上一章</string>
     <string name="yv_recently_used_versions_heading">最近使用的譯本</string>
     <string name="yv_regional">地區</string>
+    <string name="yv_remove_highlight_aria_label">移除 %1$s 螢光標記</string>
     <string name="yv_retry">重試</string>
     <string name="yv_search">搜尋</string>
     <string name="yv_search_bible_versions">搜尋版本</string>
@@ -71,6 +79,7 @@
     <string name="yv_search_versions">搜尋譯本</string>
     <string name="yv_select_language">選擇語言</string>
     <string name="yv_share">分享</string>
+    <string name="yv_show_more">更多</string>
     <string name="yv_sign_in">登入</string>
     <string name="yv_sign_in_button_full">登入方式</string>
     <string name="yv_sign_in_error_message">我們目前無法為你登入。請再試一次。</string>
@@ -81,10 +90,6 @@
     <string name="yv_sign_in_yes_button">是的，請繼續</string>
     <string name="yv_sign_out">登出</string>
     <string name="yv_sign_out_confirmation_message">你確定要登出 YouVersion 嗎？你需要重新登入才能存取你的醒目標示。</string>
-    <string name="yv_sign_out_explanation">You\'ll need to sign in again to access your highlights.</string>
-    <string name="yv_sign_out_pending_highlights_confirm">Sign out anyway</string>
-    <string name="yv_sign_out_pending_highlights_explanation">Some of your highlights haven\'t been saved yet, and they will be lost if you sign out. Do you want to sign out anyway?</string>
-    <string name="yv_sign_out_pending_highlights_question">Save your highlights?</string>
     <string name="yv_sign_out_question">你確定要登出 YouVersion 嗎？</string>
     <string name="yv_suggested">建議</string>
     <string name="yv_traditional">傳統</string>

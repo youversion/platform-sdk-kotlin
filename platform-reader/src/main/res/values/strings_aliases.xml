@@ -9,7 +9,6 @@
     <string name="highlight_color_purple">@string/yv_highlight_color_purple</string>
     <string name="highlight_color_yellow">@string/yv_highlight_color_yellow</string>
     <string name="intro_chapter_label">@string/yv_intro_chapter_label</string>
-    <string name="line_spacing_label">@string/yv_line_spacing_label</string>
     <string name="reader_menu_font_settings">@string/yv_reader_menu_font_settings</string>
     <string name="theme_selected">@string/yv_theme_selected</string>
     <string name="verse_action_add_highlight">@string/yv_verse_action_add_highlight</string>

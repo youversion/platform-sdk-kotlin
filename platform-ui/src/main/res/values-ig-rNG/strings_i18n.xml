@@ -51,7 +51,7 @@
     <string name="yv_inter_font_name">Inter</string>
     <string name="yv_language">Asụsụ</string>
     <string name="yv_learn_more">Mụtakwuo Ihe</string>
-    <string name="yv_loading">N\'ebugolite</string>
+    <string name="yv_loading">N\'èmé mbugolite</string>
     <string name="yv_maybe_later">Ikekwe Mgbe Emesịrị</string>
     <string name="yv_more_menu_aria_label">Ihe Ndị Ọzọ</string>
     <string name="yv_next_chapter_aria_label">Isi nke n\'esote</string>
@@ -61,6 +61,7 @@
     <string name="yv_no_regional_languages_available">Ò nweghị asụsụ-gasị mpaghara dị́ adị</string>
     <string name="yv_no_versions_found">Ò nweghị ụdị-nsụgharị-gasị ọbụla achọtarà</string>
     <string name="yv_notes_added_note_on">Ị tinyerè ndetu na %1$s</string>
+    <string name="yv_notes_added_note_on_passage">Ị tinyerè ndetu na %1$s</string>
     <string name="yv_notes_delete">Hichapụ́</string>
     <string name="yv_notes_delete_message">A gà-èhichapụ́ ndetu a kpamkpam. A gà-èdébé ederede ndetu gị ị ná-échekwabèghị.</string>
     <string name="yv_notes_delete_title">Hichapụ́ ndetu echekwarà?</string>
@@ -95,7 +96,8 @@
     <string name="yv_search_versions">Chọọ Ụdị-Nsụgharị-Gasị</string>
     <string name="yv_select_language">Họrọ Asụsụ</string>
     <string name="yv_share">Kekọrịta</string>
-    <string name="yv_sign_in">Banye</string>
+    <string name="yv_show_more">Ihe Ndị Ọzọ</string>
+    <string name="yv_sign_in">Bànyé</string>
     <string name="yv_sign_in_button_full">Mee mbanye site na</string>
     <string name="yv_sign_in_error_message">Anyị enweghị ike ime gị ka ịbanye n\'oge a. Biko nwaa ọzọ.</string>
     <string name="yv_sign_in_error_title">Nbanye Agaghị Nke Ọma</string>
