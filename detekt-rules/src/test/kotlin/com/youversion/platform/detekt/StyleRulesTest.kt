@@ -93,24 +93,42 @@ class StyleRulesTest {
     }
 
     @Test
-    fun drawableResource_reportsDrawableReferencesThroughRAndItsAliases() {
+    fun drawableResource_reportsDrawableReferencesThroughRAndItsImportAliases() {
         val findings =
             DrawableResource(Config.empty).lint(
                 """
+                import com.example.R as Resources
+                import com.youversion.platform.ui.R as UiR
+                import com.example.Colors as BAR
+                import com.example.R.drawable
+                import com.example.R.drawable.ic_star
+                import com.example.R.string
+                import com.example.drawable.Shapes
+
                 fun Icon() {
                     painterResource(R.drawable.ic_search)
                     painterResource(UiR.drawable.ic_close)
+                    painterResource(Resources.drawable.ic_info)
                     painterResource(com.example.R.drawable.ic_share)
                     stringResource(R.string.search)
                     Icon(Icons.Default.Search, null)
                     val layer = shape.drawable
                     val mipmap = R.mipmap.ic_launcher
+                    val unaliased = OtherR.drawable
+                    val notResources = BAR.drawable
                 }
                 """.trimIndent(),
             )
 
         assertEquals(
-            listOf("R.drawable", "UiR.drawable", "com.example.R.drawable"),
+            listOf(
+                "com.example.R.drawable",
+                "com.example.R.drawable",
+                "R.drawable",
+                "UiR.drawable",
+                "Resources.drawable",
+                "com.example.R.drawable",
+            ),
             findings.texts(),
         )
     }
