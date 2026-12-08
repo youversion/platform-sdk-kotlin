@@ -185,6 +185,8 @@ class MviViewModelSurfaceTest {
             "fun onAction(action: Event) {}",
             "fun onAction(action: Action?) {}",
             "fun onAction(vararg actions: Action) {}",
+            "fun onAction(action: OtherViewModel.Action) {}",
+            "fun onAction(action: com.example.Action) {}",
             "val onAction: (Action) -> Unit = {}",
         ).forEach { assertMessages(listOf("`onAction` is a function"), lintViewModel(state + it + sealedAction), it) }
         listOf(
@@ -202,6 +204,8 @@ class MviViewModelSurfaceTest {
         listOf(
             "fun onAction(action: Action) {}\nsealed interface Action",
             "fun onAction(action: Action) {}\nsealed class Action",
+            "fun onAction(action: ProbeViewModel.Action) {}\nsealed interface Action",
+            "fun onAction(action: com.example.ProbeViewModel.Action) {}\nsealed interface Action",
             "",
         ).forEach { assertMessages(emptyList(), lintViewModel(state + it), it) }
     }

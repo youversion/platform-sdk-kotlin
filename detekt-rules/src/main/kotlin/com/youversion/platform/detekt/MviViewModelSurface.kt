@@ -24,8 +24,8 @@ import org.jetbrains.kotlin.psi.KtTypeReference
  * as `State`, `Action` and `Event` are not part of it. The shape is:
  * - `state` is a `val` declared as a non-null `StateFlow<…>`, and every ViewModel has one that callers can reach.
  * - `events`, when present, is a `val` declared as a non-null `Flow<…>`.
- * - `onAction`, when present, is a function taking exactly one parameter typed `Action`, and the ViewModel nests a
- *   sealed `Action`.
+ * - `onAction`, when present, is a function taking exactly one parameter typed with the ViewModel's own `Action`,
+ *   written `Action` or qualified by the ViewModel's name, and the ViewModel nests a sealed `Action`.
  * - The companion object holds only factories: functions declared to return `ViewModelProvider.Factory`, written
  *   in full or as an imported `Factory`.
  *
@@ -89,7 +89,7 @@ class MviViewModelSurface(
     private fun KtNamedDeclaration.checkOnAction(klass: KtClass) {
         val parameters = (this as? KtNamedFunction)?.valueParameters
         val parameter = parameters?.singleOrNull()?.takeUnless { it.isVarArg }
-        if (parameter?.typeReference?.simpleName() != "Action") {
+        if (parameter?.typeReference?.text?.isActionOf(klass) != true) {
             report("`onAction` is a function taking exactly one parameter, `action: Action`.")
         } else if (klass.declarations.none { it is KtClass && it.name == "Action" && it.isSealed() }) {
             report("`onAction` takes ${klass.name}'s own `Action`, so nest a `sealed interface Action` in it.")
@@ -121,6 +121,9 @@ class MviViewModelSurface(
             }
         return valTypeReference?.takeUnless { it.typeElement is KtNullableType }?.simpleName() == typeName
     }
+
+    private fun String.isActionOf(klass: KtClass): Boolean =
+        this == "Action" || this == "${klass.name}.Action" || endsWith(".${klass.name}.Action")
 
     private fun KtTypeReference.simpleName(): String = text.substringBefore('<').substringAfterLast('.').trim()
 
