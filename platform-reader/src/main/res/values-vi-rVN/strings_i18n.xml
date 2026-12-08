@@ -9,7 +9,6 @@
     <string name="yv_highlight_color_purple">tím</string>
     <string name="yv_highlight_color_yellow">vàng</string>
     <string name="yv_intro_chapter_label">Giới thiệu</string>
-    <string name="yv_line_spacing_label">Giãn dòng</string>
     <string name="yv_reader_menu_font_settings">Phông chữ &amp; Cài đặt</string>
     <string name="yv_theme_selected">Đã chọn</string>
     <string name="yv_verse_action_add_highlight">Thêm đánh dấu màu %1$s</string>

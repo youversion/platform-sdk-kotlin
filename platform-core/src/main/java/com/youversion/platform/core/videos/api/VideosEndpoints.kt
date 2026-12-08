@@ -1,6 +1,7 @@
 package com.youversion.platform.core.videos.api
 
 import com.youversion.platform.core.api.PaginatedResponse
+import com.youversion.platform.core.api.YouVersionNetworkException
 import com.youversion.platform.core.api.acceptLanguage
 import com.youversion.platform.core.api.buildYouVersionUrlString
 import com.youversion.platform.core.api.fields
@@ -55,6 +56,17 @@ internal object VideosEndpoints : VideosApi {
             appendPathSegments(listOf(organizationId, "playlists", id.toString()), encodeSlash = true)
         }
 
+    /** The URL of every accessible video. Null paging options are omitted. */
+    fun videosUrl(
+        pageSize: Int? = null,
+        pageToken: String? = null,
+    ): String =
+        buildYouVersionUrlString {
+            path("/v1/videos")
+            parameter("page_size", pageSize)
+            pageToken(pageToken)
+        }
+
     /** The URL of one video; [id] is encoded as a single path segment. */
     fun videoUrl(id: String): String =
         buildYouVersionUrlString {
@@ -101,11 +113,42 @@ internal object VideosEndpoints : VideosApi {
         )
     }
 
+    override suspend fun videos(
+        pageSize: Int?,
+        pageToken: String?,
+        languageRanges: List<String>,
+    ): PaginatedResponse<Video> {
+        requireValidPageSize(pageSize)
+        val response =
+            httpClient.get(videosUrl(pageSize, pageToken)) {
+                acceptLanguage(languageRanges)?.let { header(HttpHeaders.AcceptLanguage, it) }
+            }
+        if (response.status == HttpStatusCode.NoContent) return PaginatedResponse(emptyList())
+        val page = parsePaginatedResponse<Video>(response)
+        return PaginatedResponse(
+            data =
+                page.data.mapNotNull { video ->
+                    try {
+                        video.withThumbnailSize(null)
+                    } catch (_: YouVersionNetworkException) {
+                        null
+                    }
+                },
+            nextPageToken = page.nextPageToken,
+            totalSize = page.totalSize,
+        )
+    }
+
     override suspend fun video(
         id: String,
         thumbnailSize: VideoThumbnailSize?,
+        languageRanges: List<String>,
     ): Video {
         require(id.isNotEmpty()) { "id must not be empty" }
-        return parseApiBody<Video>(httpClient.get(videoUrl(id))).withThumbnailSize(thumbnailSize?.rawValue)
+        return parseApiBody<Video>(
+            httpClient.get(videoUrl(id)) {
+                acceptLanguage(languageRanges)?.let { header(HttpHeaders.AcceptLanguage, it) }
+            },
+        ).withThumbnailSize(thumbnailSize?.rawValue)
     }
 }

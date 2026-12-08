@@ -1,3 +1,21 @@
+## [3.1.0](https://github.com/youversion/platform-sdk-kotlin/compare/3.0.0...3.1.0) (2026-12-02)
+
+### Features
+
+* add videos, notes, verse markers, and configurable verse actions ([3471633](https://github.com/youversion/platform-sdk-kotlin/commit/347163342c403eaeb61020c0a4a749ea3321afec))
+* **core:** list every accessible video and pass a language to video() ([064e43a](https://github.com/youversion/platform-sdk-kotlin/commit/064e43ade6215c8263ed55f25253b15999ea86f3))
+* **ui:** mark notes with BibleText's onNoteIndicatorTap ([9ba8498](https://github.com/youversion/platform-sdk-kotlin/commit/9ba8498c2024ffdd0d770327d2015c6dae105e63))
+
+### Bug Fixes
+
+* **core:** read a video's passages from passage_ids ([9490e0e](https://github.com/youversion/platform-sdk-kotlin/commit/9490e0e76f348f6cde7a9bc9c1c2bd23883b976e))
+* **i18n:** sync kotlin localization from platform-localization ([d673d05](https://github.com/youversion/platform-sdk-kotlin/commit/d673d0529798ad26fd7376f5b05b6766e4ce7a1a))
+* **i18n:** sync kotlin localization from platform-localization ([ae57684](https://github.com/youversion/platform-sdk-kotlin/commit/ae576845bddd138770d5b48847ac8f36d8b60dc9))
+* **i18n:** sync kotlin localization from platform-localization ([04bddec](https://github.com/youversion/platform-sdk-kotlin/commit/04bddec13a84dea83db1c86f1e1e7c0320a7bb40))
+* **i18n:** sync kotlin localization from platform-localization ([627213a](https://github.com/youversion/platform-sdk-kotlin/commit/627213aa3229f42ee092a9a0e4fe3c775c819661))
+* **i18n:** sync kotlin localization from platform-localization ([c718444](https://github.com/youversion/platform-sdk-kotlin/commit/c718444717fb5eab2848b405dfd16a9d0e693709))
+* **reader:** name the line-spacing button for screen readers ([#246](https://github.com/youversion/platform-sdk-kotlin/issues/246)) ([e1ea666](https://github.com/youversion/platform-sdk-kotlin/commit/e1ea666c08948ee6aaa501adc95b0bf6c256257f))
+
 ## [3.0.0](https://github.com/youversion/platform-sdk-kotlin/compare/2.8.1...3.0.0) (2026-11-12)
 
 ### ⚠ BREAKING CHANGES

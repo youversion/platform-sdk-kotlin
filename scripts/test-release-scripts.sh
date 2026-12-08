@@ -5,7 +5,7 @@
 # The release pipeline itself only runs on a manual dispatch, so without these
 # a broken helper would not be discovered until someone tried to ship.
 #
-# Seven classes of test here, in the order they run:
+# Eight classes of test here, in the order they run:
 #
 #   1. The commit-analyzer bump table (scripts/assert-bump-table.mjs). This is
 #      the YPE-5781 regression guard: the analyzer degrades to the angular
@@ -36,6 +36,10 @@
 #      the publish wrapper and gh stubbed. Covers the one outcome here that
 #      consumers see and that cannot be walked back: a GitHub release cut for a
 #      version that never reached Central.
+#   8. scripts/check-diff-coverage.mjs against a disposable history and
+#      hand-written Kover reports. The Test workflow's diff coverage gate is
+#      only as right as the lines this script picks, and a wrong pick passes
+#      silently.
 #
 # Classes 6 and 7 stub rather than grep on purpose. A source-text assertion
 # cannot tell whether the failure paths still wire together, and the release
@@ -284,6 +288,127 @@ assert_stdout_equals "2.0.0" "current is taken from main, not the stale branch" 
   pv_field "$STALE" main pr-stale current
 assert_stdout_equals "2.0.1" "…so the preview bumps from the current release" \
   pv_field "$STALE" main pr-stale next
+
+echo
+echo "check-pr-title.mjs:"
+# One disposable history with a branch per case. Each title is checked against
+# the branch's own commits and files, the way the PR job checks it.
+PT="$PV_TMP/pr-title"
+pv_init "$PT"
+pv_commit "$PT" "chore: initial"
+pt_branch() {
+  git -C "$PT" checkout -q -b "$1" main
+  if [ -n "${3:-}" ]; then
+    mkdir -p "$PT/$(dirname "$3")" && echo "$1" > "$PT/$3"
+    git -C "$PT" add -A && git -C "$PT" commit -q --no-verify -m "$2"
+  else
+    pv_commit "$PT" "$2"
+  fi
+}
+pt_check() { node scripts/check-pr-title.mjs --repo "$PT" --base main --head "$1" --title "$2"; }
+
+pt_branch sdk-fix "fix(core): handle a 204" platform-core/src/main/java/A.kt
+pt_branch api-feat "feat(reader): add verse actions" platform-reader/api/platform-reader.api
+pt_branch sdk-refactor "refactor(core): rename a helper" platform-core/src/main/java/C.kt
+pt_branch api-refactor "refactor(ui): move a type" platform-ui/api/platform-ui.api
+pt_branch sample "chore(sample): add a tab" examples/sample-android/src/main/java/A.kt
+pt_branch breaking-footer "fix(core): drop the old call
+
+BREAKING CHANGE: the old call is gone." platform-core/src/main/java/B.kt
+pt_branch breaking-bang "feat!: remove the old entry point"
+
+assert_exit 2 "missing --title → usage exit 2" node scripts/check-pr-title.mjs --base main --head sdk-fix
+assert_exit 0 "fix title on a fix branch → passes" pt_check sdk-fix "fix(core): handle a 204"
+assert_exit 1 "non-conventional title → fails (#259)" pt_check sdk-fix "Merge videos and notes features to main"
+assert_stderr_contains "not a conventional commit" "…and says why" \
+  pt_check sdk-fix "Merge videos and notes features to main"
+# Refactor commits release nothing, so only the SDK-path rule can fail these.
+assert_exit 1 "chore title on SDK code → fails (#248)" pt_check sdk-refactor "chore(sample): rename a helper"
+assert_stderr_contains "changes SDK code" "…and says why" pt_check sdk-refactor "chore(sample): rename a helper"
+assert_exit 1 "docs title on an .api dump change → fails" pt_check api-refactor "docs: move a type"
+assert_exit 0 "refactor title on SDK code → passes" pt_check sdk-refactor "refactor(core): rename a helper"
+assert_exit 0 "chore(sample) title on sample-only changes → passes" pt_check sample "chore(sample): add a tab"
+# A non-releasing branch, so only the lint rule can fail these: commitlint's
+# built-in ignores would otherwise accept them.
+assert_exit 1 "merge-commit title on a non-releasing branch → fails" pt_check sample "Merge branch 'main'"
+assert_exit 1 "bare version title on a non-releasing branch → fails" pt_check sample "1.2.3"
+assert_exit 1 "fix title over a feat commit → fails" pt_check api-feat "fix(reader): add verse actions"
+assert_stderr_contains "release a minor" "…and names the release it would drop" \
+  pt_check api-feat "fix(reader): add verse actions"
+assert_exit 0 "feat title over a fix commit → passes" pt_check sdk-fix "feat(core): handle a 204"
+assert_exit 1 "feat title over a feat! commit → fails" pt_check breaking-bang "feat: remove the old entry point"
+assert_exit 0 "feat! title over a feat! commit → passes" pt_check breaking-bang "feat!: remove the old entry point"
+assert_exit 0 "fix title over a BREAKING CHANGE footer → passes, the footer survives the squash" \
+  pt_check breaking-footer "fix(core): drop the old call"
+assert_exit 1 "chore title over a BREAKING CHANGE footer on SDK code → fails" \
+  pt_check breaking-footer "chore: drop the old call"
+assert_stderr_contains "titles are for changes outside the SDK" "…without claiming it ships no release" \
+  pt_check breaking-footer "chore: drop the old call"
+assert_exit 0 "chore! title on SDK code → passes, it releases a major" pt_check sdk-refactor "chore!: rename a helper"
+assert_exit 0 "docs! title on an .api dump change → passes, it releases a major" pt_check api-refactor "docs!: move a type"
+
+pt_branch breaking-dash-footer "refactor(core): drop the old call
+
+BREAKING-CHANGE: the old call is gone." platform-core/src/main/java/D.kt
+pt_branch breaking-lowercase-footer "refactor(core): drop the old call
+
+breaking change: the old call is gone." platform-core/src/main/java/E.kt
+assert_exit 0 "refactor title over a BREAKING-CHANGE footer → passes, the analyzer reads it as breaking" \
+  pt_check breaking-dash-footer "refactor(core): drop the old call"
+assert_exit 0 "refactor title over a lowercase breaking change footer → passes, the analyzer reads it as breaking" \
+  pt_check breaking-lowercase-footer "refactor(core): drop the old call"
+
+pt_branch revert-own "feat: add a guide page" docs/guide.md
+git -C "$PT" revert --no-edit HEAD >/dev/null
+assert_exit 0 "chore title over a feat and its revert → passes, the pair cancels out" \
+  pt_check revert-own "chore: add and remove a guide page"
+git -C "$PT" checkout -q -b reapply revert-own
+git -C "$PT" revert --no-edit HEAD >/dev/null
+assert_stderr_contains "release a minor" "chore title over a feat reverted then reapplied → fails, the feat counts again" \
+  pt_check reapply "chore: add a guide page"
+git -C "$PT" checkout -q -b reapply-reverted reapply
+git -C "$PT" revert --no-edit HEAD >/dev/null
+assert_exit 0 "chore title over a reapplied feat reverted again → passes, nothing ships" \
+  pt_check reapply-reverted "chore: add and remove a guide page"
+git -C "$PT" checkout -q -b reapply-twice reapply-reverted
+git -C "$PT" revert --no-edit HEAD >/dev/null
+assert_stderr_contains "release a minor" "chore title over that revert reapplied → fails, the feat counts again" \
+  pt_check reapply-twice "chore: add a guide page"
+git -C "$PT" checkout -q -b revert-revert revert-own
+git -C "$PT" revert --no-edit HEAD >/dev/null
+git -C "$PT" commit -q --amend --no-verify -m "Revert \"Revert \"feat: add a guide page\"\"
+
+This reverts commit $(git -C "$PT" rev-parse revert-own)."
+assert_exit 1 "chore title over a feat reverted then reverted back → fails, the feat counts again" \
+  pt_check revert-revert "chore: add a guide page"
+
+pt_branch separator "feat(core): keep an odd $(printf '\x1e')byte in a message" platform-core/src/main/java/F.kt
+assert_exit 0 "feat title over a message holding a record separator byte → passes" \
+  pt_check separator "feat(core): keep an odd byte in a message"
+assert_stderr_contains "release a minor" "fix title over that message → fails on its release" \
+  pt_check separator "fix(core): keep an odd byte in a message"
+
+git -C "$PT" checkout -q main
+echo main > "$PT/docs-main.md"
+git -C "$PT" add -A && git -C "$PT" commit -q --no-verify -m "feat: add a main page"
+git -C "$PT" checkout -q -b revert-main main
+git -C "$PT" revert --no-edit HEAD >/dev/null
+assert_exit 1 "chore title over a revert of a commit on main → fails, that revert still releases a patch" \
+  pt_check revert-main "chore: remove the main page"
+assert_exit 0 "fix title over a revert of a commit on main → passes" \
+  pt_check revert-main "fix: remove the main page"
+
+git -C "$PT" checkout -q main
+mkdir -p "$PT/platform-ui/src/main/res/drawable" && echo '<vector />' > "$PT/platform-ui/src/main/res/drawable/icon.xml"
+git -C "$PT" add -A && git -C "$PT" commit -q --no-verify -m "feat(ui): add an icon"
+git -C "$PT" checkout -q -b move-out main
+mkdir -p "$PT/examples/sample-android/src/main/res/drawable"
+git -C "$PT" mv platform-ui/src/main/res/drawable/icon.xml examples/sample-android/src/main/res/drawable/icon.xml
+git -C "$PT" commit -q --no-verify -m "chore(sample): move the icon"
+assert_exit 1 "chore title on a move out of SDK code → fails, the old path still counts" \
+  pt_check move-out "chore(sample): move the icon"
+pt_branch non-ascii "refactor(core): add a résumé helper" "platform-core/src/main/java/Résumé.kt"
+assert_exit 1 "chore title on a non-ASCII SDK path → fails" pt_check non-ascii "chore: add a résumé helper"
 
 echo
 echo "release.sh wiring:"
@@ -691,6 +816,108 @@ assert_exit 1 "…and cuts no GitHub release" grep -qF "release create" "$RS_GH_
 
 assert_exit 0 "an existing GitHub release is left alone" rs_run 0 0
 assert_exit 1 "…so release create is never called twice" grep -qF "release create" "$RS_GH_LOG"
+
+echo
+echo "check-diff-coverage.mjs:"
+# One disposable history with a branch per case, and hand-written Kover
+# reports that every branch shares, the way CI reads them after koverXmlReport.
+DC=$(mktemp -d)
+trap 'rm -rf "$CL_TMP" "$PV_TMP" "$SV_TMP" "$WR_TMP" "$RS_TMP" "$DC"' EXIT
+pv_init "$DC"
+DC_A=platform-core/src/main/java/com/yv/core/A.kt
+mkdir -p "$DC/$(dirname "$DC_A")"
+{ echo "package com.yv.core"; for n in $(seq 2 26); do echo "val v$n = $n"; done; } > "$DC/$DC_A"
+git -C "$DC" add -A && git -C "$DC" commit -q --no-verify -m "chore: initial"
+dc_branch() {
+  git -C "$DC" checkout -q -b "$1" main
+  if [ "$2" = "edit" ]; then
+    sed -i.bak "$3s/\$/ \/\/ changed/" "$DC/$DC_A" && rm "$DC/$DC_A.bak"
+  else
+    mkdir -p "$DC/$(dirname "$2")" && printf '%s\n' "$3" > "$DC/$2"
+  fi
+  git -C "$DC" add -A && git -C "$DC" commit -q --no-verify -m "fix: $1"
+}
+# dc_report <module> <package dir> <file> <line:ci>... — a ci of 0 is a line no test ran.
+dc_report() {
+  local dir="$DC/$1/build/reports/kover"
+  mkdir -p "$dir"
+  {
+    echo "<report name=\"$1\"><package name=\"$2\"><sourcefile name=\"$3\">"
+    shift 3
+    for entry in "$@"; do echo "<line nr=\"${entry%%:*}\" mi=\"1\" ci=\"${entry##*:}\" mb=\"0\" cb=\"0\"/>"; done
+    echo "</sourcefile></package></report>"
+  } > "$dir/report.xml"
+}
+dc_check() { node scripts/check-diff-coverage.mjs --repo "$DC" --base main --head "$1"; }
+dc_summary() { head -1 <<< "$(dc_check "$1" 2>/dev/null)"; }
+dc_names() { grep -qxF "  $2" <<< "$(dc_check "$1" 2>/dev/null)"; }
+
+# Lines 3–22 hold 3 uncovered lines. Line 23 has no report entry, like a comment;
+# line 25 is uncovered but unchanged.
+dc_branch at-min edit "3,23"
+dc_branch under edit "4,23"
+# A file whose package is not its directory is keyed by the package in the report.
+dc_branch package-not-dir platform-ui/src/main/java/elsewhere/B.kt "package com.yv.ui
+val b = 1
+val c = 2"
+# A production package named test or sample is SDK code and stays checked.
+dc_branch test-package platform-reader/src/main/java/com/yv/reader/test/T.kt "package com.yv.reader.test
+val t = 1"
+dc_branch sample-package platform-reader/src/main/java/com/yv/reader/sample/S.kt "package com.yv.reader.sample
+val s = 1"
+# A package line inside a comment is not the file's package, and the real one
+# still counts after a comment on its line. Kotlin comments nest; Java's don't.
+dc_branch commented-package platform-reader/src/main/java/com/yv/reader/C.kt "@file:JvmName(\"C\") /*
+package com.yv.reader.fake
+*/ package com.yv.reader.c
+val c = 1"
+dc_branch nested-comment platform-reader/src/main/java/com/yv/reader/N.kt "/* outer /* inner */
+package com.yv.reader.fake
+*/
+package com.yv.reader.nested
+val n = 1"
+dc_branch java-comment platform-reader/src/main/java/com/yv/reader/J.java "/* a /* b */ package com.yv.reader.j;
+class J { int j = 1; }"
+dc_branch exempt examples/sample-android/src/main/java/com/yv/sample/S.kt "package com.yv.sample
+val s = 1"
+dc_branch sdk-test platform-core/src/test/java/com/yv/core/ATest.kt "package com.yv.core
+val t = 1"
+dc_branch no-report platform-new/src/main/java/com/yv/N.kt "package com.yv
+val n = 1"
+# main moves on after the branches fork, so a two-dot diff would count line 25.
+git -C "$DC" checkout -q main
+sed -i.bak "25s/\$/ \/\/ on main/" "$DC/$DC_A" && rm "$DC/$DC_A.bak"
+git -C "$DC" commit -q -am "fix: move main" --no-verify
+
+dc_report platform-core com/yv/core A.kt $(for n in $(seq 3 22); do case $n in 7|11|15) echo $n:0 ;; *) echo $n:1 ;; esac; done) 25:0
+dc_report platform-ui com/yv/ui B.kt 2:0 3:0
+mkdir -p "$DC/platform-reader/build/reports/kover"
+cat > "$DC/platform-reader/build/reports/kover/report.xml" <<'XML'
+<report name="platform-reader">
+<package name="com/yv/reader/test"><sourcefile name="T.kt"><line nr="2" mi="1" ci="0" mb="0" cb="0"/></sourcefile></package>
+<package name="com/yv/reader/sample"><sourcefile name="S.kt"><line nr="2" mi="1" ci="0" mb="0" cb="0"/></sourcefile></package>
+<package name="com/yv/reader/c"><sourcefile name="C.kt"><line nr="4" mi="1" ci="0" mb="0" cb="0"/></sourcefile></package>
+<package name="com/yv/reader/nested"><sourcefile name="N.kt"><line nr="5" mi="1" ci="0" mb="0" cb="0"/></sourcefile></package>
+<package name="com/yv/reader/j"><sourcefile name="J.java"><line nr="2" mi="1" ci="0" mb="0" cb="0"/></sourcefile></package>
+</report>
+XML
+
+assert_exit 2 "missing --base → usage exit 2" node scripts/check-diff-coverage.mjs --repo "$DC"
+assert_exit 0 "17 of 20 changed lines covered (85%) → passes" dc_check at-min
+assert_stdout_equals "Diff coverage: 17/20 changed lines covered (85.0%), minimum 85%." \
+  "…counting neither the comment line nor main's later change to line 25" dc_summary at-min
+assert_exit 1 "16 of 19 changed lines covered (84.2%) → fails" dc_check under
+assert_exit 0 "…and names the uncovered line" dc_names under "$DC_A:7"
+assert_exit 1 "uncovered file whose package is not its directory → fails" dc_check package-not-dir
+assert_exit 1 "uncovered production package named test → fails" dc_check test-package
+assert_exit 1 "uncovered production package named sample → fails" dc_check sample-package
+assert_exit 1 "package line inside a block comment is skipped, the real one read → fails" dc_check commented-package
+assert_exit 1 "package line inside a nested Kotlin comment is skipped → fails" dc_check nested-comment
+assert_exit 1 "Java comments don't nest, so the package after one is read → fails" dc_check java-comment
+assert_exit 0 "sample app change without a report → exempt" dc_check exempt
+assert_exit 0 "SDK test source change → not counted" dc_check sdk-test
+assert_exit 2 "changed SDK module without a report → exit 2, never a silent pass" dc_check no-report
+assert_stderr_contains "koverXmlReport" "…and says how to make one" dc_check no-report
 
 echo
 if [ "$FAIL" -gt 0 ]; then

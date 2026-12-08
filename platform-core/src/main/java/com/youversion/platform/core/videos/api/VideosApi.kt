@@ -8,6 +8,33 @@ import com.youversion.platform.core.videos.models.VideoThumbnailSize
 
 public interface VideosApi {
     /**
+     * Fetches one page of every video the app can access, across all publishers.
+     *
+     * A valid `YouVersionPlatformConfiguration.appKey` must be set for the request to succeed.
+     *
+     * Keep [languageRanges] the same when continuing with a [pageToken]; [pageSize] may change. Follow
+     * [PaginatedResponse.nextPageToken] until it is `null`, even past an empty page. A response with no content is an
+     * empty last page. Thumbnail URLs have no size, so the platform serves its default rendition, and a video whose
+     * thumbnail URL cannot be parsed is left out.
+     *
+     * @param pageSize The number of videos to return. When supplied, it must be between 1 and 99. `null` uses the
+     *     platform default.
+     * @param pageToken The [PaginatedResponse.nextPageToken] of the previous page.
+     * @param languageRanges BCP 47 language ranges in preference order. Sent as `Accept-Language`, with a descending
+     *     quality value on every range after the first; only the first ten ranges are sent and blank ranges are
+     *     dropped. It defaults to the device's language, then that language without its region, then `en`. Only videos in
+     *     those languages are returned.
+     * @return The page of [Video]s. [PaginatedResponse.totalSize] is the number of videos across all pages.
+     * @throws IllegalArgumentException if [pageSize] is outside the range stated above.
+     * @throws [com.youversion.platform.core.api.YouVersionNetworkException] for any invalid request or response.
+     */
+    public suspend fun videos(
+        pageSize: Int? = null,
+        pageToken: String? = null,
+        languageRanges: List<String> = deviceLanguageRanges(),
+    ): PaginatedResponse<Video>
+
+    /**
      * Fetches one page of an organization's playlists.
      *
      * A valid `YouVersionPlatformConfiguration.appKey` must be set for the request to succeed.
@@ -68,6 +95,10 @@ public interface VideosApi {
      * @param id The video's id. Opaque; it is encoded as given.
      * @param thumbnailSize The rendition of the thumbnail to link to. `null` removes the size from the thumbnail URL,
      *     so the platform serves its default rendition.
+     * @param languageRanges BCP 47 language ranges in preference order. Sent as `Accept-Language`, with a descending
+     *     quality value on every range after the first; only the first ten ranges are sent and blank ranges are
+     *     dropped. It defaults to the device's language, then that language without its region, then `en`. A video
+     *     is found only when one of them is its language, so pass the ranges used to list it.
      * @return The [Video].
      * @throws IllegalArgumentException if [id] is empty.
      * @throws [com.youversion.platform.core.api.YouVersionNetworkException] for any invalid request or response,
@@ -76,5 +107,6 @@ public interface VideosApi {
     public suspend fun video(
         id: String,
         thumbnailSize: VideoThumbnailSize? = null,
+        languageRanges: List<String> = deviceLanguageRanges(),
     ): Video
 }

@@ -64,6 +64,7 @@ import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.di.PlatformInternalApi
 import com.youversion.platform.core.highlights.models.BibleHighlight
 import com.youversion.platform.core.highlights.models.highlightRgbOrNull
+import com.youversion.platform.core.notes.models.Note
 import com.youversion.platform.ui.R
 import com.youversion.platform.ui.icons.FootnotesIcon
 import com.youversion.platform.ui.icons.LockIcon
@@ -330,6 +331,61 @@ public fun BibleText(
         onBlocksChange = onBlocksChange,
         verseIndicatorStyle = verseIndicatorStyle,
         onVerseIndicatorTap = onVerseIndicatorTap,
+    )
+}
+
+/**
+ * Renders the chapter, or the passage within it, named by [reference], and marks the number of every verse the
+ * signed-in user has a note on in [reference]'s Bible version. Every other parameter behaves as in the [BibleText]
+ * overload without it.
+ *
+ * Notes load only while a user is signed in and has granted
+ * [READ_NOTES][com.youversion.platform.core.users.model.YouVersionPermissions.READ_NOTES], so request it when signing
+ * in. Every page of the chapter's notes is loaded and the markers appear once they all have. A refresh keeps the markers
+ * shown until it succeeds; a failed one leaves them as they were. Signing out, another account signing in, or the
+ * server refusing access removes them. A note created, changed or deleted through
+ * [YouVersionApi.notes][com.youversion.platform.core.api.YouVersionApi.notes] reloads the markers and the chapter's
+ * highlights, since a note's color can set them.
+ *
+ * A marker is blue on a verse without a highlight and a translucent gray over one.
+ *
+ * The markers are verse indicators, so this overload takes neither `verseIndicatorStyle` nor `onVerseIndicatorTap`.
+ * To mark verses another way, use the [BibleText] overload that takes `verseIndicatorStyle` instead.
+ *
+ * [onNoteIndicatorTap] has no default, so a call without it, including one whose trailing lambda is
+ * [onBlocksChange], keeps resolving to the overload without it.
+ *
+ * @param onNoteIndicatorTap Callback invoked when a marker is tapped, with its verse and every note attached to that
+ * verse, newest first. The tap does not reach [onVerseTap].
+ */
+@Composable
+public fun BibleText(
+    reference: BibleReference,
+    textOptions: BibleTextOptions = BibleTextOptions(),
+    selectedVerses: Set<BibleReference> = emptySet(),
+    onVerseSelectedChange: (Set<BibleReference>) -> Unit = {},
+    onVerseTap: ((reference: BibleReference, position: Offset) -> Unit)? = null,
+    onFootnoteTap: ((reference: BibleReference, footNotes: List<AnnotatedString>) -> Unit)? = null,
+    placeholder: @Composable (BibleTextLoadingPhase) -> Unit = { StandardPlaceholder(it) },
+    onStateChange: (BibleTextLoadingPhase) -> Unit = {},
+    onBlocksChange: (List<BibleTextBlock>) -> Unit = {},
+    onNoteIndicatorTap: (reference: BibleReference, notes: List<Note>) -> Unit,
+) {
+    val noteIndicators = rememberBibleNoteIndicators(reference = reference, textOptions = textOptions)
+    BibleTextContent(
+        reference = reference,
+        textOptions = textOptions,
+        selectedVerses = selectedVerses,
+        onVerseSelectedChange = onVerseSelectedChange,
+        onVerseTap = onVerseTap,
+        onFootnoteTap = onFootnoteTap,
+        placeholder = placeholder,
+        onStateChange = onStateChange,
+        onBlocksChange = onBlocksChange,
+        verseIndicatorStyle = noteIndicators::style,
+        onVerseIndicatorTap = { verse ->
+            noteIndicators.notes(verse).takeIf { it.isNotEmpty() }?.let { onNoteIndicatorTap(verse, it) }
+        },
     )
 }
 

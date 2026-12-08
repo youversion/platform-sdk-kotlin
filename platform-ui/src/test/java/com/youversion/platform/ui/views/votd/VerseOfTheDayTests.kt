@@ -1,10 +1,17 @@
 package com.youversion.platform.ui.views.votd
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.ResolvedTextDirection
 import com.youversion.platform.core.api.YouVersionApi
 import com.youversion.platform.core.bibles.domain.BibleChapterRepository
 import com.youversion.platform.core.bibles.domain.BibleVersionRepository
@@ -26,6 +33,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -34,23 +44,32 @@ class VerseOfTheDayTests {
     val composeTestRule = createComposeRule()
 
     private val mockVotdApi = mockk<VotdApi>()
-    private val testBibleVersion =
-        BibleVersion(
-            id = 1,
-            abbreviation = "KJV",
-            localizedAbbreviation = "KJV",
-            books =
-                listOf(
-                    BibleBook(
-                        id = "GEN",
-                        title = "Genesis",
-                        fullTitle = null,
-                        abbreviation = "Gen",
-                        canon = "old_testament",
-                        chapters = null,
-                    ),
+    private var testBibleVersion =
+        bibleVersion(copyright = "Public Domain", promotionalContent = "The King James Version")
+
+    private fun bibleVersion(
+        copyright: String?,
+        promotionalContent: String?,
+        textDirection: String? = null,
+    ) = BibleVersion(
+        id = 1,
+        abbreviation = "KJV",
+        localizedAbbreviation = "KJV",
+        copyright = copyright,
+        promotionalContent = promotionalContent,
+        textDirection = textDirection,
+        books =
+            listOf(
+                BibleBook(
+                    id = "GEN",
+                    title = "Genesis",
+                    fullTitle = null,
+                    abbreviation = "Gen",
+                    canon = "old_testament",
+                    chapters = null,
                 ),
-        )
+            ),
+    )
 
     @Before
     fun setUp() {
@@ -63,7 +82,7 @@ class VerseOfTheDayTests {
                 module {
                     single {
                         mockk<BibleVersionRepository> {
-                            coEvery { version(any()) } returns testBibleVersion
+                            coEvery { version(any()) } answers { testBibleVersion }
                         }
                     }
                     single {
@@ -156,6 +175,44 @@ class VerseOfTheDayTests {
         composeTestRule.onNodeWithText("Genesis 3:16 KJV").assertIsDisplayed()
     }
 
+    @Test
+    fun `VerseOfTheDay displays the version copyright over its promotional content`() {
+        composeTestRule.setContent { VerseOfTheDay(bibleVersionId = 1) }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Public Domain").assertIsDisplayed()
+        composeTestRule.onNodeWithText("The King James Version").assertDoesNotExist()
+    }
+
+    @Test
+    fun `VerseOfTheDay falls back to promotional content when the version has no copyright`() {
+        testBibleVersion = bibleVersion(copyright = null, promotionalContent = "The King James Version")
+        composeTestRule.setContent { VerseOfTheDay(bibleVersionId = 1) }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("The King James Version").assertIsDisplayed()
+    }
+
+    @Test
+    fun `VerseOfTheDay falls back to promotional content when the version's copyright is blank`() {
+        testBibleVersion = bibleVersion(copyright = " ", promotionalContent = "The King James Version")
+        composeTestRule.setContent { VerseOfTheDay(bibleVersionId = 1) }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("The King James Version").assertIsDisplayed()
+    }
+
+    @Test
+    fun `VerseOfTheDay shows no empty attribution when the version has neither copyright nor promotional content`() {
+        testBibleVersion = bibleVersion(copyright = null, promotionalContent = null)
+        composeTestRule.setContent { VerseOfTheDay(bibleVersionId = 1) }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Genesis 3:16 KJV").assertIsDisplayed()
+        composeTestRule
+            .onAllNodes(
+                SemanticsMatcher("has empty text") { node ->
+                    node.config.getOrNull(SemanticsProperties.Text)?.any { it.isEmpty() } == true
+                },
+            ).assertCountEquals(0)
+    }
+
     // ----- CompactVerseOfTheDay (public)
 
     @Test
@@ -198,5 +255,43 @@ class VerseOfTheDayTests {
         composeTestRule.setContent { CompactVerseOfTheDay(bibleVersionId = 1) }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Genesis 3:16 KJV").assertIsDisplayed()
+    }
+
+    @Test
+    fun `CompactVerseOfTheDay displays the version copyright over its promotional content`() {
+        composeTestRule.setContent { CompactVerseOfTheDay(bibleVersionId = 1) }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Public Domain").assertExists()
+        composeTestRule.onNodeWithText("The King James Version").assertDoesNotExist()
+    }
+
+    @Test
+    fun `CompactVerseOfTheDay falls back to promotional content when the version has no copyright`() {
+        testBibleVersion = bibleVersion(copyright = null, promotionalContent = "The King James Version")
+        composeTestRule.setContent { CompactVerseOfTheDay(bibleVersionId = 1) }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("The King James Version").assertExists()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(sdk = [34])
+    fun `VerseOfTheDay lays out a right-to-left version's copyright right to left`() {
+        testBibleVersion =
+            bibleVersion(copyright = "Copyright © Biblica حقوق الطبع", promotionalContent = null, textDirection = "rtl")
+        composeTestRule.setContent { VerseOfTheDay(bibleVersionId = 1) }
+        composeTestRule.waitForIdle()
+        val copyrightNode = composeTestRule.onNodeWithText("Copyright © Biblica حقوق الطبع").fetchSemanticsNode()
+        val layoutResults = mutableListOf<TextLayoutResult>()
+        copyrightNode.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layoutResults)
+        val cardRight =
+            composeTestRule
+                .onNodeWithContentDescription(
+                    "YouVersion Logo",
+                ).fetchSemanticsNode()
+                .boundsInRoot.right
+
+        assertEquals(ResolvedTextDirection.Rtl, layoutResults.first().getParagraphDirection(0))
+        assertEquals(cardRight, copyrightNode.boundsInRoot.right, absoluteTolerance = 1f)
     }
 }

@@ -783,7 +783,7 @@ internal fun BibleScreen(
 
 @Composable
 private fun Copyright(version: BibleVersion?) {
-    val copyright = version?.copyright ?: version?.promotionalContent ?: ""
+    val copyright = version?.attribution() ?: ""
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Text(
             text = copyright,

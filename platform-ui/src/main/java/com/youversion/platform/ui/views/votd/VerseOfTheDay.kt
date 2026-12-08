@@ -41,6 +41,7 @@ import com.youversion.platform.ui.icons.YvBibleAppLightIcon
 import com.youversion.platform.ui.views.BibleText
 import com.youversion.platform.ui.views.BibleTextOptions
 import com.youversion.platform.ui.views.PreviewBackground
+import com.youversion.platform.ui.views.ProvideVersionDirection
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.KoinIsolatedContext
 import org.koin.compose.module.rememberKoinModules
@@ -180,6 +181,11 @@ private fun VerseOfTheDayContent(
             maxLines = 1,
             modifier = Modifier.padding(bottom = 16.dp),
         )
+        VersionCopyright(
+            bibleVersion = bibleVersion,
+            color = foregroundColor,
+            modifier = Modifier.padding(bottom = 16.dp),
+        )
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -252,6 +258,30 @@ private fun CompactVerseOfTheDayContent(
                     fontSize = 16.sp,
                 ),
         )
+        VersionCopyright(
+            bibleVersion = bibleVersion,
+            color = foregroundColor,
+        )
+    }
+}
+
+@Composable
+private fun VersionCopyright(
+    bibleVersion: BibleVersion,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    bibleVersion.attribution()?.let { copyright ->
+        ProvideVersionDirection(isRightToLeft = bibleVersion.isRightToLeft) {
+            Text(
+                text = copyright,
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = color,
+                modifier = modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 

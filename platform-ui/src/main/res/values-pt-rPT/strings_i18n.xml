@@ -2,6 +2,7 @@
 <!-- Synced from platform-localization dist/android — do not edit manually -->
 <resources>
     <string name="yv_active_language_versions_header">%1$s Versões (%2$s)</string>
+    <string name="yv_add_highlight_aria_label">Adicionar destaque %1$s</string>
     <string name="yv_agree_and_download">Concordar e Descarregar</string>
     <string name="yv_all">Todos</string>
     <string name="yv_all_languages_heading">Todos os idiomas</string>
@@ -29,8 +30,7 @@
     <string name="yv_close">Fechar</string>
     <string name="yv_close_search_bar">Fechar a entrada de pesquisa</string>
     <string name="yv_copy">Copiar</string>
-    <string name="yv_data_exchange_continue">Continue</string>
-    <string name="yv_data_exchange_highlights_explanation">YouVersion will ask you to grant access before highlights can be saved.</string>
+    <string name="yv_data_exchange_continue">Continuar</string>
     <string name="yv_data_exchange_highlights_question">Permitir que esta aplicação guarde destaques com o YouVersion?</string>
     <string name="yv_decrease_font_size_aria_label">Diminuir tamanho da letra</string>
     <string name="yv_done">Concluído</string>
@@ -40,9 +40,15 @@
     <string name="yv_footnote_aria_label">Nota de rodapé</string>
     <string name="yv_full_chapter">Capítulo Completo</string>
     <string name="yv_generic_request_error_body">Não é possível concluir este pedido neste momento.</string>
+    <string name="yv_highlight_blue">azul</string>
+    <string name="yv_highlight_green">verde</string>
+    <string name="yv_highlight_orange">laranja</string>
+    <string name="yv_highlight_pink">rosa</string>
+    <string name="yv_highlight_purple">roxo</string>
+    <string name="yv_highlight_yellow">amarelo</string>
     <string name="yv_increase_font_size_aria_label">Aumentar tamanho da letra</string>
     <string name="yv_inter_font_name">Inter</string>
-    <string name="yv_language">Language</string>
+    <string name="yv_language">Idioma</string>
     <string name="yv_learn_more">Saiba mais</string>
     <string name="yv_loading">A carregar</string>
     <string name="yv_maybe_later">Talvez Mais Tarde</string>
@@ -64,6 +70,7 @@
     <string name="yv_previous_chapter_aria_label">Capítulo anterior</string>
     <string name="yv_recently_used_versions_heading">Versões Recentes</string>
     <string name="yv_regional">Regional</string>
+    <string name="yv_remove_highlight_aria_label">Remover destaque %1$s</string>
     <string name="yv_retry">Repetir</string>
     <string name="yv_search">Pesquisar</string>
     <string name="yv_search_bible_versions">Pesquisar versões</string>
@@ -71,21 +78,16 @@
     <string name="yv_search_versions">Pesquisar Versões</string>
     <string name="yv_select_language">Selecionar um Idioma</string>
     <string name="yv_share">Partilhar</string>
-    <string name="yv_sign_in">Entrar</string>
+    <string name="yv_show_more">Mais</string>
+    <string name="yv_sign_in">Iniciar sessão</string>
     <string name="yv_sign_in_button_full">Iniciar sessão com</string>
     <string name="yv_sign_in_error_message">Não foi possível iniciar a sua sessão neste momento. Por favor, tente novamente.</string>
     <string name="yv_sign_in_error_title">Falha ao Iniciar Sessão</string>
-    <string name="yv_sign_in_introducing">INTRODUCING</string>
-    <string name="yv_sign_in_no_button">No Thanks</string>
+    <string name="yv_sign_in_introducing">APRESENTANDO</string>
+    <string name="yv_sign_in_no_button">Não, Obrigado</string>
     <string name="yv_sign_in_prompt_paragraph">**%1$s** quer ligar-se à sua conta **Bible App** da YouVersion. Isto permitirá que vejam e interajam com a sua atividade na Bible App. Deseja continuar?</string>
-    <string name="yv_sign_in_yes_button">Yes Please</string>
     <string name="yv_sign_out">Sair</string>
     <string name="yv_sign_out_confirmation_message">Tem a certeza de que pretende terminar sessão no YouVersion? Terá de iniciar sessão novamente para aceder aos seus destaques.</string>
-    <string name="yv_sign_out_explanation">You\'ll need to sign in again to access your highlights.</string>
-    <string name="yv_sign_out_pending_highlights_confirm">Sign out anyway</string>
-    <string name="yv_sign_out_pending_highlights_explanation">Some of your highlights haven\'t been saved yet, and they will be lost if you sign out. Do you want to sign out anyway?</string>
-    <string name="yv_sign_out_pending_highlights_question">Save your highlights?</string>
-    <string name="yv_sign_out_question">Are you sure you want to sign out from YouVersion?</string>
     <string name="yv_suggested">Sugerido</string>
     <string name="yv_traditional">Tradicional</string>
     <string name="yv_untitled_serif_font_name">Untitled Serif</string>

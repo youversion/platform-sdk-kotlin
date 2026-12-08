@@ -9,7 +9,6 @@
     <string name="yv_highlight_color_purple">paars</string>
     <string name="yv_highlight_color_yellow">geel</string>
     <string name="yv_intro_chapter_label">Intro</string>
-    <string name="yv_line_spacing_label">Regelafstand</string>
     <string name="yv_reader_menu_font_settings">Lettertype &amp; Instellingen</string>
     <string name="yv_theme_selected">Geselecteerd</string>
     <string name="yv_verse_action_add_highlight">%1$s markering toevoegen</string>

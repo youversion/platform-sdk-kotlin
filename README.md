@@ -109,7 +109,7 @@ The modules always ship together on the same version. Declare `platform-bom` wit
 ```toml
 # gradle/libs.versions.toml
 [versions]
-youVersionPlatform = "3.0.0"
+youVersionPlatform = "3.1.0"
 
 [libraries]
 youversion-platform-bom = { module = "com.youversion.platform:platform-bom", version.ref = "youVersionPlatform" }
@@ -129,7 +129,7 @@ implementation(libs.youversion.platform.reader)
 ### Without Version Catalog
 
 ```kotlin
-val youVersionPlatform = "3.0.0"
+val youVersionPlatform = "3.1.0"
 implementation(platform("com.youversion.platform:platform-bom:$youVersionPlatform"))
 implementation("com.youversion.platform:platform-core")
 implementation("com.youversion.platform:platform-ui")
@@ -213,10 +213,10 @@ A marked number gets a rounded fill drawn over any highlight. Its tap area is at
 
 #### Marking Verses with Notes
 
-`BibleTextWithNoteIndicators` marks every verse the signed-in user has a note on, in the displayed Bible version: blue on a plain verse, translucent gray over a highlight. It takes the same parameters as `BibleText`, plus `onNoteIndicatorTap`, which receives the tapped verse and every note attached to it, newest first:
+Pass `onNoteIndicatorTap` to `BibleText` to mark every verse the signed-in user has a note on, in the displayed Bible version: blue on a plain verse, translucent gray over a highlight. It receives the tapped verse and every note attached to it, newest first. The markers are verse indicators, so this can't be combined with `verseIndicatorStyle` or `onVerseIndicatorTap`:
 
 ```kotlin
-BibleTextWithNoteIndicators(
+BibleText(
     reference = BibleReference(versionId = 3034, bookUSFM = "JHN", chapter = 3),
     onNoteIndicatorTap = { verse, notes -> showNotes(verse, notes) },
 )
@@ -744,21 +744,33 @@ val playlist = YouVersionApi.videos.playlist(organizationId = organizationId, id
 - `languageRanges` chooses the language of titles and descriptions for `playlists` and `playlist`. It is sent as `Accept-Language`, with a descending quality value on every range after the first; only the first ten are sent, and blank ranges are dropped, so a list with no non-blank range leaves the header off. It defaults to the device's language, then that language without its region, then `"en"` (for example `es-MX, es, en`), because a request without the header can currently return an empty page even when playlists exist.
 - `videoIds` lists the playlist's videos in order; pass each to `video`.
 
+#### Listing Every Video
+
+```kotlin
+val page = YouVersionApi.videos.videos(pageSize = 20, languageRanges = listOf("es"))
+page.data.forEach { video -> println(video.title) }
+val next = page.nextPageToken?.let { YouVersionApi.videos.videos(pageSize = 20, pageToken = it, languageRanges = listOf("es")) }
+```
+
+`videos` lists every video the app can access, across all publishers. Only videos in `languageRanges` are returned, and `totalSize` counts them across all pages. Keep `languageRanges` the same when continuing; follow `nextPageToken` until it is `null`, even past an empty page.
+
 #### Fetching One Video
 
 ```kotlin
-val video = YouVersionApi.videos.video(id = videoId, thumbnailSize = VideoThumbnailSize.card)
+val video = YouVersionApi.videos.video(id = videoId, thumbnailSize = VideoThumbnailSize.card, languageRanges = listOf("es"))
 val stream = video.playbackSources.firstOrNull { it.format == "hls" }
 ```
 
-A `Video` carries its title, description, the USFM `references` it covers, `runtimeSeconds`, a `thumbnail`, the full-length `playbackSources`, the `playbackPreviewSources`, and a `shareUrl`. Video ids are opaque and are reissued with each response, so use the latest one rather than storing it.
+A `Video` carries the `organizationId` that publishes it, its title, description, the `passageIds` it is about (USFM books, chapters, verses or ranges), `runtimeSeconds`, a `thumbnail`, the full-length `playbackSources`, the `playbackPreviewSources`, and a `shareUrl`. Video ids are opaque and are reissued with each response, so use the latest one rather than storing it.
+
+`video` finds a video only when one of its `languageRanges` is the video's language, so pass the ranges you listed it with. They default to the device's language, then that language without its region, then `"en"`.
 
 `thumbnailSize` picks the thumbnail rendition — `VideoThumbnailSize.thumb`, `card`, or `full` — by setting `size` on `thumbnail.url`. Leave it `null` to remove `size`, so the platform serves its default rendition. `thumbnail.width`, `height`, and `aspectRatio` describe the original image.
 
 #### Videos Error Handling
 
 - Invalid arguments throw `IllegalArgumentException` before any request is made: `organizationId` and `id` must not be empty, `fields` must not be empty or name an unknown field, and `pageSize` must be between 1 and 99.
-- A request that fails throws `YouVersionNetworkException`: `NOT_PERMITTED` when the app key is invalid or lacks access, `RATE_LIMITED` (429) or `SERVER_ERROR` (5xx), which a later retry may resolve, `REQUEST_REJECTED` for any other 4xx, which a retry usually will not, `REQUEST_FAILED` for any other error response, and `INVALID_RESPONSE` when the response — including a video's thumbnail URL — cannot be read.
+- A request that fails throws `YouVersionNetworkException`: `NOT_PERMITTED` when the app key is invalid or lacks access, `RATE_LIMITED` (429) or `SERVER_ERROR` (5xx), which a later retry may resolve, `REQUEST_REJECTED` for any other 4xx, which a retry usually will not, `REQUEST_FAILED` for any other error response, and `INVALID_RESPONSE` when the response cannot be read. An unreadable thumbnail URL makes `video` throw `INVALID_RESPONSE`, while `videos` leaves that video out of the page.
 
 ### Notes API
 

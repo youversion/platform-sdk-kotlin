@@ -9,7 +9,6 @@
     <string name="yv_highlight_color_purple">fialová</string>
     <string name="yv_highlight_color_yellow">žlutá</string>
     <string name="yv_intro_chapter_label">Úvod</string>
-    <string name="yv_line_spacing_label">Řádkování</string>
     <string name="yv_reader_menu_font_settings">Písmo &amp; Nastavení</string>
     <string name="yv_theme_selected">Vybráno</string>
     <string name="yv_verse_action_add_highlight">Přidat %1$s zvýraznění</string>
