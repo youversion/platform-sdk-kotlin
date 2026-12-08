@@ -310,3 +310,37 @@ jobs:
         run: |
           echo "Commit lint failed — see the PR comment for details."
           exit 1
+
+  # The squash merge uses the PR title as the commit subject on main, and that
+  # subject is what the release reads. The job above lints only the branch's
+  # commits, so this one lints the title against them. `edited` above re-runs
+  # it when the title changes.
+  pr-title:
+    name: Check PR Title
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The title goes through env, never into the script text, because anyone
+      # opening a PR controls it.
+      - name: Check PR title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          git fetch origin "$BASE_REF:refs/remotes/origin/$BASE_REF"
+          node scripts/check-pr-title.mjs --title "$TITLE" --base "origin/$BASE_REF" --head HEAD

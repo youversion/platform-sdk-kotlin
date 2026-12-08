@@ -28,6 +28,7 @@ Consumer docs: README.md and https://developers.youversion.com/sdks/kotlin.
 - `platform-core` has no Compose or Android UI. `platform-ui` never depends on `platform-reader`.
 - `platform-reader`'s public API names no `platform-ui` types. A composable that takes a `platform-ui` type and must be public belongs in `platform-ui`.
 - `examples/sample-android` compiles against the public API only. Only its tests may opt in to `PlatformInternalApi`.
+- `./gradlew verifyModuleBoundaries`, part of every SDK module's `check`, enforces the three rules above and `platform-reader`'s `api()` and `implementation` rules in Modules.
 - Account and session guards go in the Reader layer, because only the caller knows who wrote a draft.
 - Screens use MVI, shaped like `BibleReaderSearchViewModel`: one `StateFlow<State>`, user input only through `onAction(action: Action)` with a sealed `Action`, and one-off effects, when needed, through a `Channel<Event>`, all nested in the ViewModel. A value derived from state is a computed property on `State`, not a ViewModel function. When you touch a ViewModel that breaks this, move what you touch into the pattern.
 
@@ -88,5 +89,5 @@ Consumer docs: README.md and https://developers.youversion.com/sdks/kotlin.
 ## Pull requests
 
 - Fill in every line of `.github/pull_request_template.md`. Each claim in the PR body must match the diff.
-- The PR title becomes the squash commit subject. It is a conventional commit whose type is at least the highest `feat`, `fix`, `perf`, or `!` in the branch's commits. Never title SDK code changes `chore`, `docs`, or `ci`.
+- The PR title becomes the squash commit subject. It is a conventional commit whose type is at least the highest `feat`, `fix`, `perf`, or `!` in the branch's commits. A revert of a commit outside the branch counts as a `fix`, and a commit the branch reverts and does not re-apply does not count. The Check PR Title job enforces this. Never title SDK code changes `chore`, `docs`, or `ci` unless the title is breaking, as in `chore!:`.
 - Design: Tim Watson approves a new UI surface, or a variant Figma does not show, before merge. Brenden approves smaller deviations from Figma. The sample app is exempt.

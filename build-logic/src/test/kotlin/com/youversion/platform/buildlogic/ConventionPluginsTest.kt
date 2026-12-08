@@ -37,12 +37,13 @@ class ConventionPluginsTest {
     }
 
     @Test
-    fun sdkLibrary_checkDependsOnRootHardcodedUiStringsTask() {
+    fun sdkLibrary_checkDependsOnRootVerificationTasks() {
         writeSdkLibraryFixture()
 
         val output = build(":sdk:check", "--dry-run").output
 
         assertTrue(output, output.contains(":verifyNoHardcodedUiStrings SKIPPED"))
+        assertTrue(output, output.contains(":verifyModuleBoundaries SKIPPED"))
     }
 
     @Test
@@ -143,6 +144,7 @@ class ConventionPluginsTest {
             """
             plugins {
                 id("youversion.hardcoded-ui-strings")
+                id("youversion.module-boundaries")
             }
             """.trimIndent(),
         )
