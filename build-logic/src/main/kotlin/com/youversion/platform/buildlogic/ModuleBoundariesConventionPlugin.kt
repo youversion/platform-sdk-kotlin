@@ -19,7 +19,10 @@ class ModuleBoundariesConventionPlugin : Plugin<Project> {
                     "platform-reader/build.gradle.kts",
                     "platform-reader/api/platform-reader.api",
                     "examples/sample-android/build.gradle.kts",
-                    fileTree("examples/sample-android/src/main") { include("**/*.kt") },
+                    fileTree("examples/sample-android/src") {
+                        include("**/*.kt")
+                        exclude("test*/**", "androidTest*/**")
+                    },
                 )
                 resultFile.set(layout.buildDirectory.file("verifyModuleBoundaries/result.txt"))
             }
