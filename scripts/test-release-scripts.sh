@@ -286,6 +286,127 @@ assert_stdout_equals "2.0.1" "…so the preview bumps from the current release" 
   pv_field "$STALE" main pr-stale next
 
 echo
+echo "check-pr-title.mjs:"
+# One disposable history with a branch per case. Each title is checked against
+# the branch's own commits and files, the way the PR job checks it.
+PT="$PV_TMP/pr-title"
+pv_init "$PT"
+pv_commit "$PT" "chore: initial"
+pt_branch() {
+  git -C "$PT" checkout -q -b "$1" main
+  if [ -n "${3:-}" ]; then
+    mkdir -p "$PT/$(dirname "$3")" && echo "$1" > "$PT/$3"
+    git -C "$PT" add -A && git -C "$PT" commit -q --no-verify -m "$2"
+  else
+    pv_commit "$PT" "$2"
+  fi
+}
+pt_check() { node scripts/check-pr-title.mjs --repo "$PT" --base main --head "$1" --title "$2"; }
+
+pt_branch sdk-fix "fix(core): handle a 204" platform-core/src/main/java/A.kt
+pt_branch api-feat "feat(reader): add verse actions" platform-reader/api/platform-reader.api
+pt_branch sdk-refactor "refactor(core): rename a helper" platform-core/src/main/java/C.kt
+pt_branch api-refactor "refactor(ui): move a type" platform-ui/api/platform-ui.api
+pt_branch sample "chore(sample): add a tab" examples/sample-android/src/main/java/A.kt
+pt_branch breaking-footer "fix(core): drop the old call
+
+BREAKING CHANGE: the old call is gone." platform-core/src/main/java/B.kt
+pt_branch breaking-bang "feat!: remove the old entry point"
+
+assert_exit 2 "missing --title → usage exit 2" node scripts/check-pr-title.mjs --base main --head sdk-fix
+assert_exit 0 "fix title on a fix branch → passes" pt_check sdk-fix "fix(core): handle a 204"
+assert_exit 1 "non-conventional title → fails (#259)" pt_check sdk-fix "Merge videos and notes features to main"
+assert_stderr_contains "not a conventional commit" "…and says why" \
+  pt_check sdk-fix "Merge videos and notes features to main"
+# Refactor commits release nothing, so only the SDK-path rule can fail these.
+assert_exit 1 "chore title on SDK code → fails (#248)" pt_check sdk-refactor "chore(sample): rename a helper"
+assert_stderr_contains "changes SDK code" "…and says why" pt_check sdk-refactor "chore(sample): rename a helper"
+assert_exit 1 "docs title on an .api dump change → fails" pt_check api-refactor "docs: move a type"
+assert_exit 0 "refactor title on SDK code → passes" pt_check sdk-refactor "refactor(core): rename a helper"
+assert_exit 0 "chore(sample) title on sample-only changes → passes" pt_check sample "chore(sample): add a tab"
+# A non-releasing branch, so only the lint rule can fail these: commitlint's
+# built-in ignores would otherwise accept them.
+assert_exit 1 "merge-commit title on a non-releasing branch → fails" pt_check sample "Merge branch 'main'"
+assert_exit 1 "bare version title on a non-releasing branch → fails" pt_check sample "1.2.3"
+assert_exit 1 "fix title over a feat commit → fails" pt_check api-feat "fix(reader): add verse actions"
+assert_stderr_contains "release a minor" "…and names the release it would drop" \
+  pt_check api-feat "fix(reader): add verse actions"
+assert_exit 0 "feat title over a fix commit → passes" pt_check sdk-fix "feat(core): handle a 204"
+assert_exit 1 "feat title over a feat! commit → fails" pt_check breaking-bang "feat: remove the old entry point"
+assert_exit 0 "feat! title over a feat! commit → passes" pt_check breaking-bang "feat!: remove the old entry point"
+assert_exit 0 "fix title over a BREAKING CHANGE footer → passes, the footer survives the squash" \
+  pt_check breaking-footer "fix(core): drop the old call"
+assert_exit 1 "chore title over a BREAKING CHANGE footer on SDK code → fails" \
+  pt_check breaking-footer "chore: drop the old call"
+assert_stderr_contains "titles are for changes outside the SDK" "…without claiming it ships no release" \
+  pt_check breaking-footer "chore: drop the old call"
+assert_exit 0 "chore! title on SDK code → passes, it releases a major" pt_check sdk-refactor "chore!: rename a helper"
+assert_exit 0 "docs! title on an .api dump change → passes, it releases a major" pt_check api-refactor "docs!: move a type"
+
+pt_branch breaking-dash-footer "refactor(core): drop the old call
+
+BREAKING-CHANGE: the old call is gone." platform-core/src/main/java/D.kt
+pt_branch breaking-lowercase-footer "refactor(core): drop the old call
+
+breaking change: the old call is gone." platform-core/src/main/java/E.kt
+assert_exit 0 "refactor title over a BREAKING-CHANGE footer → passes, the analyzer reads it as breaking" \
+  pt_check breaking-dash-footer "refactor(core): drop the old call"
+assert_exit 0 "refactor title over a lowercase breaking change footer → passes, the analyzer reads it as breaking" \
+  pt_check breaking-lowercase-footer "refactor(core): drop the old call"
+
+pt_branch revert-own "feat: add a guide page" docs/guide.md
+git -C "$PT" revert --no-edit HEAD >/dev/null
+assert_exit 0 "chore title over a feat and its revert → passes, the pair cancels out" \
+  pt_check revert-own "chore: add and remove a guide page"
+git -C "$PT" checkout -q -b reapply revert-own
+git -C "$PT" revert --no-edit HEAD >/dev/null
+assert_stderr_contains "release a minor" "chore title over a feat reverted then reapplied → fails, the feat counts again" \
+  pt_check reapply "chore: add a guide page"
+git -C "$PT" checkout -q -b reapply-reverted reapply
+git -C "$PT" revert --no-edit HEAD >/dev/null
+assert_exit 0 "chore title over a reapplied feat reverted again → passes, nothing ships" \
+  pt_check reapply-reverted "chore: add and remove a guide page"
+git -C "$PT" checkout -q -b reapply-twice reapply-reverted
+git -C "$PT" revert --no-edit HEAD >/dev/null
+assert_stderr_contains "release a minor" "chore title over that revert reapplied → fails, the feat counts again" \
+  pt_check reapply-twice "chore: add a guide page"
+git -C "$PT" checkout -q -b revert-revert revert-own
+git -C "$PT" revert --no-edit HEAD >/dev/null
+git -C "$PT" commit -q --amend --no-verify -m "Revert \"Revert \"feat: add a guide page\"\"
+
+This reverts commit $(git -C "$PT" rev-parse revert-own)."
+assert_exit 1 "chore title over a feat reverted then reverted back → fails, the feat counts again" \
+  pt_check revert-revert "chore: add a guide page"
+
+pt_branch separator "feat(core): keep an odd $(printf '\x1e')byte in a message" platform-core/src/main/java/F.kt
+assert_exit 0 "feat title over a message holding a record separator byte → passes" \
+  pt_check separator "feat(core): keep an odd byte in a message"
+assert_stderr_contains "release a minor" "fix title over that message → fails on its release" \
+  pt_check separator "fix(core): keep an odd byte in a message"
+
+git -C "$PT" checkout -q main
+echo main > "$PT/docs-main.md"
+git -C "$PT" add -A && git -C "$PT" commit -q --no-verify -m "feat: add a main page"
+git -C "$PT" checkout -q -b revert-main main
+git -C "$PT" revert --no-edit HEAD >/dev/null
+assert_exit 1 "chore title over a revert of a commit on main → fails, that revert still releases a patch" \
+  pt_check revert-main "chore: remove the main page"
+assert_exit 0 "fix title over a revert of a commit on main → passes" \
+  pt_check revert-main "fix: remove the main page"
+
+git -C "$PT" checkout -q main
+mkdir -p "$PT/platform-ui/src/main/res/drawable" && echo '<vector />' > "$PT/platform-ui/src/main/res/drawable/icon.xml"
+git -C "$PT" add -A && git -C "$PT" commit -q --no-verify -m "feat(ui): add an icon"
+git -C "$PT" checkout -q -b move-out main
+mkdir -p "$PT/examples/sample-android/src/main/res/drawable"
+git -C "$PT" mv platform-ui/src/main/res/drawable/icon.xml examples/sample-android/src/main/res/drawable/icon.xml
+git -C "$PT" commit -q --no-verify -m "chore(sample): move the icon"
+assert_exit 1 "chore title on a move out of SDK code → fails, the old path still counts" \
+  pt_check move-out "chore(sample): move the icon"
+pt_branch non-ascii "refactor(core): add a résumé helper" "platform-core/src/main/java/Résumé.kt"
+assert_exit 1 "chore title on a non-ASCII SDK path → fails" pt_check non-ascii "chore: add a résumé helper"
+
+echo
 echo "release.sh wiring:"
 # The validation logic used to live as inline `node -e` inside release.sh,
 # where it could not be tested and a quoting mistake was invisible. Keep it in
