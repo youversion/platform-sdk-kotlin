@@ -55,16 +55,39 @@ class MviViewModelSurfaceTest {
             rule.lint(
                 """
                 class SignInViewModel(application: Application) : AndroidViewModel(application) {
+                    val state: StateFlow<State> = TODO()
                     fun signIn() {}
                 }
 
                 class ListViewModel : BaseViewModel<State>() {
+                    val state: StateFlow<State> = TODO()
                     fun refresh() {}
                 }
                 """.trimIndent(),
             )
 
         assertEquals(listOf("signIn", "refresh"), findings.names())
+    }
+
+    @Test
+    fun secondaryConstructorsAreNotPartOfTheSurface() {
+        val findings =
+            rule.lint(
+                """
+                class SignInViewModel internal constructor(
+                    application: Application,
+                    private val hasUnsyncedHighlights: () -> Boolean,
+                ) : AndroidViewModel(application) {
+                    val state: StateFlow<State> = TODO()
+
+                    constructor(application: Application) : this(application, { false })
+
+                    fun signOut() {}
+                }
+                """.trimIndent(),
+            )
+
+        assertEquals(listOf("signOut"), findings.names())
     }
 
     @Test
@@ -87,6 +110,7 @@ class MviViewModelSurfaceTest {
             rule.lint(
                 """
                 class ReaderViewModel : ViewModel() {
+                    val state: StateFlow<State> = TODO()
                     @Suppress("MviViewModelSurface")
                     fun openNote() {}
                     fun closeNote() {}
@@ -96,6 +120,132 @@ class MviViewModelSurfaceTest {
 
         assertEquals(listOf("closeNote"), findings.names())
     }
+
+    @Test
+    fun stateIsAValDeclaredAsStateFlow() {
+        assertMessages(listOf("ProbeViewModel has no `state`"), lintViewModel("val events: Flow<Event> = TODO()"))
+        assertMessages(
+            listOf("ProbeViewModel has no `state`"),
+            lintViewModel("", constructor = "state: StateFlow<State>"),
+        )
+        assertMessages(
+            listOf("ProbeViewModel has no `state`"),
+            lintViewModel("private val state: StateFlow<State> = TODO()"),
+        )
+        assertMessages(
+            listOf("ProbeViewModel has no `state`"),
+            lintViewModel("protected val state: StateFlow<State> = TODO()"),
+        )
+        listOf(
+            "val state = MutableStateFlow(State())",
+            "var state: StateFlow<State> = TODO()",
+            "val state: Flow<State> = TODO()",
+            "val state: MutableStateFlow<State> = TODO()",
+            "val state: StateFlow<State>? = null",
+            "fun state(): StateFlow<State> = TODO()",
+        ).forEach { assertMessages(listOf("`state` is declared as"), lintViewModel(it), it) }
+        assertMessages(
+            listOf("`state` is declared as"),
+            lintViewModel("", constructor = "var state: StateFlow<State>"),
+        )
+        listOf(
+            "val state: StateFlow<State> = TODO()",
+            "val state: kotlinx.coroutines.flow.StateFlow<State> = TODO()",
+            "val state: StateFlow<SignInViewState> by lazy { TODO() }",
+            "override val state: StateFlow<State> = TODO()",
+            "internal val state: StateFlow<State> = TODO()",
+        ).forEach { assertMessages(emptyList(), lintViewModel(it), it) }
+        assertMessages(emptyList(), lintViewModel("", constructor = "val state: StateFlow<State>"))
+    }
+
+    @Test
+    fun eventsWhenPresentIsAValDeclaredAsFlow() {
+        listOf(
+            "val events = channel.receiveAsFlow()",
+            "var events: Flow<Event> = TODO()",
+            "val events: StateFlow<Event> = TODO()",
+            "val events: Channel<Event> = TODO()",
+            "val events: Flow<Event>? = null",
+            "fun events(): Flow<Event> = TODO()",
+        ).forEach { assertMessages(listOf("`events` is declared as"), lintViewModel(state + it), it) }
+        listOf(
+            "",
+            "val events: Flow<Event> = TODO()",
+            "val events: kotlinx.coroutines.flow.Flow<Event> = TODO()",
+        ).forEach { assertMessages(emptyList(), lintViewModel(state + it), it) }
+    }
+
+    @Test
+    fun onActionTakesOneActionAndTheViewModelNestsASealedAction() {
+        val sealedAction = "\nsealed interface Action"
+        listOf(
+            "fun onAction() {}",
+            "fun onAction(action: Action, source: String) {}",
+            "fun onAction(query: String) {}",
+            "fun onAction(action: Event) {}",
+            "fun onAction(action: Action?) {}",
+            "fun onAction(vararg actions: Action) {}",
+            "val onAction: (Action) -> Unit = {}",
+        ).forEach { assertMessages(listOf("`onAction` is a function"), lintViewModel(state + it + sealedAction), it) }
+        listOf(
+            "",
+            "\ninterface Action",
+            "\nclass Action",
+            "\ndata class State(val title: String) { sealed interface Action }",
+        ).forEach {
+            assertMessages(
+                listOf("`onAction` takes ProbeViewModel's own `Action`"),
+                lintViewModel(state + "fun onAction(action: Action) {}" + it),
+                it,
+            )
+        }
+        listOf(
+            "fun onAction(action: Action) {}\nsealed interface Action",
+            "fun onAction(action: Action) {}\nsealed class Action",
+            "",
+        ).forEach { assertMessages(emptyList(), lintViewModel(state + it), it) }
+    }
+
+    @Test
+    fun companionObjectHoldsOnlyFactories() {
+        listOf(
+            "fun factory() = InitializerViewModelFactoryBuilder().build()",
+            "fun create(): ProbeViewModel = TODO()",
+            "const val TAG = \"Probe\"",
+            "private const val TAG = \"Probe\"",
+            "private fun helper(): Int = 0",
+            "val factory: ViewModelProvider.Factory = TODO()",
+            "fun factory(): ViewModelProvider.Factory.Builder = TODO()",
+        ).forEach {
+            assertMessages(
+                listOf("ProbeViewModel's companion object holds only factories"),
+                lintViewModel(state + "companion object {\n$it\n}"),
+                it,
+            )
+        }
+        listOf(
+            "fun factory(): ViewModelProvider.Factory = TODO()",
+            "fun factory(id: Int): Factory = TODO()",
+            "fun factory(): androidx.lifecycle.ViewModelProvider.Factory = TODO()",
+        ).forEach { assertMessages(emptyList(), lintViewModel(state + "companion object {\n$it\n}"), it) }
+    }
+
+    private val state = "val state: StateFlow<State> = TODO()\n"
+
+    private fun lintViewModel(
+        body: String,
+        constructor: String = "",
+    ) = rule.lint("class ProbeViewModel($constructor) : ViewModel() {\n$body\n}")
+
+    private fun assertMessages(
+        expectedPrefixes: List<String>,
+        findings: List<Finding>,
+        case: String = "",
+    ) = assertEquals(
+        expectedPrefixes,
+        findings.map { finding -> expectedPrefixes.firstOrNull { finding.message.startsWith(it) } ?: finding.message },
+        case,
+    )
 
     private fun List<Finding>.names() = map { (it.entity.ktElement as KtNamedDeclaration).name }
 }
