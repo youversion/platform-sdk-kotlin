@@ -8,7 +8,9 @@ import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.bibles.domain.BibleVersionRepository
 import com.youversion.platform.core.bibles.models.BibleVersion
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -20,10 +22,10 @@ internal class VerseOfTheDayViewModel(
     private val bibleVersionRepository: BibleVersionRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(State())
-    val state = _state.asStateFlow()
+    val state: StateFlow<State> = _state.asStateFlow()
 
     private val _events = Channel<Event>()
-    val events = _events.receiveAsFlow()
+    val events: Flow<Event> = _events.receiveAsFlow()
 
     init {
         viewModelScope.launch {

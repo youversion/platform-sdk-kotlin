@@ -350,7 +350,7 @@ detekt is on 2.0.0-alpha.7 because the last stable release, 1.23.8, targets Kotl
 
 The `youversion` rules live in `detekt-rules`:
 
-- `MviViewModelSurface` (platform-ui and platform-reader only): a ViewModel exposes nothing public or internal besides `state`, `events` and `onAction`. Nested types and the companion object, which holds factories, are allowed. Anything else needs `@Suppress("MviViewModelSurface")` with a reason.
+- `MviViewModelSurface` (platform-ui and platform-reader only): a ViewModel exposes nothing public or internal besides `state`, `events` and `onAction`. `state` is a non-null `val state: StateFlow<…>`, which every ViewModel has; `events`, when present, is a non-null `val events: Flow<…>`; and `onAction` takes exactly one parameter of the ViewModel's own `Action`, a nested sealed type. Nested types are allowed, and the companion object holds only functions returning `ViewModelProvider.Factory`. Anything else needs `@Suppress("MviViewModelSurface")` with a reason.
 - `DrawableResource`: icons are `ImageVector`s, so Kotlin never references `R.drawable`. `ForbiddenMethodCall` also blocks `getDrawable`.
 - `PropertiesBeforeFunctions`, `CommentInFunctionBody`, `TimeNameUnitSuffix`, `SuspendApiKDocTags`, `SwallowedCancellation` and `RememberUpdatedStateReference` enforce the Kotlin rules in AGENTS.md and past review findings. Each class's KDoc says what it reports.
 

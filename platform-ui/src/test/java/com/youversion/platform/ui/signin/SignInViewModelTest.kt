@@ -65,8 +65,7 @@ class SignInViewModelTest {
         every { mockUsersApi.currentUserEmail } returns null
 
         hasUnsyncedHighlights = false
-        viewModel = SignInViewModel(application)
-        viewModel.hasUnsyncedHighlights = { hasUnsyncedHighlights }
+        viewModel = SignInViewModel(application, hasUnsyncedHighlights = { hasUnsyncedHighlights })
     }
 
     @AfterTest

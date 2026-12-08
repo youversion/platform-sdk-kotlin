@@ -77,7 +77,7 @@ class BibleReaderViewModelNotesTests {
         every { bibleReaderRepository.highlightRequest } returns null
         val userSettingsRepository = mockk<UserSettingsRepository>(relaxed = true)
         every { userSettingsRepository.readerLineSpacingFraction } returns null
-        highlightsRepository = mockk(relaxed = true)
+        highlightsRepository = mockk(relaxed = true) { every { highlights } returns MutableStateFlow(emptyList()) }
         val notesApi = mockk<NotesApi>()
         coEvery { notesApi.createNote(any()) } coAnswers {
             val request = firstArg<NoteCreateRequest>()
@@ -233,7 +233,7 @@ class BibleReaderViewModelNotesTests {
         viewModel.onAction(Action.NoteSignInCompleted)
 
         hasWriteNotes = true
-        viewModel.openPendingNoteIfPermitted()
+        viewModel.onAction(BibleReaderViewModel.Action.WriteNotesPermissionGranted)
 
         assertEquals(listOf(verse1, verse7), assertNotNull(state.noteDraft).references)
     }
@@ -247,7 +247,7 @@ class BibleReaderViewModelNotesTests {
         viewModel.onAction(Action.ClearVerseSelection)
 
         hasWriteNotes = true
-        viewModel.openPendingNoteIfPermitted()
+        viewModel.onAction(BibleReaderViewModel.Action.WriteNotesPermissionGranted)
 
         assertNull(state.noteDraft)
     }
@@ -287,7 +287,7 @@ class BibleReaderViewModelNotesTests {
         isSignedIn = true
         hasWriteNotes = true
         sessionId.value = "user:b"
-        viewModel.openPendingNoteIfPermitted()
+        viewModel.onAction(BibleReaderViewModel.Action.WriteNotesPermissionGranted)
 
         assertNull(state.noteDraft)
     }
@@ -384,7 +384,7 @@ class BibleReaderViewModelNotesTests {
         assertTrue(state.shouldStartNoteSignIn)
 
         hasWriteNotes = true
-        viewModel.openPendingNoteIfPermitted()
+        viewModel.onAction(BibleReaderViewModel.Action.WriteNotesPermissionGranted)
 
         assertEquals("kept", assertNotNull(state.noteDraft).content)
         viewModel.onAction(Action.SaveNote)
@@ -542,7 +542,7 @@ class BibleReaderViewModelNotesTests {
 
         viewModel.onAction(Action.NoteSignInCompleted)
         hasWriteNotes = true
-        viewModel.openPendingNoteIfPermitted()
+        viewModel.onAction(BibleReaderViewModel.Action.WriteNotesPermissionGranted)
 
         val draft = assertNotNull(state.noteDraft)
         assertEquals(savedNote, draft.editingNote)

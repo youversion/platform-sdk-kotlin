@@ -79,13 +79,6 @@
     <ID>CommentInFunctionBody:VersionInfoBottomSheet.kt:// TODO: Uncomment this when ready for Offline Downloads</ID>
     <ID>CommentInFunctionBody:VersionInfoBottomSheet.kt:// onDismissClick = {},</ID>
     <ID>CommentInFunctionBody:VersionInfoBottomSheet.kt:// onDownloadClick = {},</ID>
-    <ID>MviViewModelSurface:BibleCardViewModel.kt:BibleCardViewModel$fun switchToVersion</ID>
-    <ID>MviViewModelSurface:BibleVersionsViewModel.kt:BibleVersionsViewModel$internal fun loadLanguages</ID>
-    <ID>MviViewModelSurface:BibleVersionsViewModel.kt:BibleVersionsViewModel$public fun loadVersionsForLanguage</ID>
-    <ID>MviViewModelSurface:BibleVersionsViewModel.kt:BibleVersionsViewModel$public fun onLanguageSearchQueryChange</ID>
-    <ID>MviViewModelSurface:BibleVersionsViewModel.kt:BibleVersionsViewModel$public fun onVersionSearchQueryChange</ID>
-    <ID>MviViewModelSurface:BibleVersionsViewModel.kt:BibleVersionsViewModel$public var onVersionChange: (BibleVersion) -&gt; Unit</ID>
-    <ID>MviViewModelSurface:SignInViewModel.kt:SignInViewModel$/** * Whether any highlight change has yet to reach the server, which decides which sign-out confirmation is shown. * * Evaluated on each sign-out request rather than held as a value: the answer changes as the user highlights, and the * Koin graph it reads from is not guaranteed to be configured when this view model is constructed. */ @VisibleForTesting internal var hasUnsyncedHighlights: () -&gt; Boolean = { PlatformKoinGraph.koinApplication.koin .get&lt;BibleHighlightsRepository&gt;() .hasPendingOperations() }</ID>
     <ID>PropertiesBeforeFunctions:BibleReaderColorScheme.kt:internal val LocalBibleReaderColorScheme = staticCompositionLocalOf { lightBibleReaderColorScheme() }</ID>
     <ID>PropertiesBeforeFunctions:BibleText.kt:BibleTextOptions$/** Extra leading in the same units as [fontSize], used to pad a block's bottom margin. */ internal val extraLeading: Float get() = fontSize.value * (lineSpacingFraction ?: DEFAULT_LINE_SPACING_FRACTION)</ID>
     <ID>PropertiesBeforeFunctions:BibleText.kt:BibleTextOptions$/** Line height including [lineSpacingFraction], or the default when it is unset. */ internal val resolvedLineHeight: TextUnit get() = fontSize * (BASE_LINE_HEIGHT + (lineSpacingFraction ?: DEFAULT_LINE_SPACING_FRACTION))</ID>

@@ -15,7 +15,6 @@ import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.bibles.domain.BibleVersionRepository
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.core.highlights.domain.BibleHighlightsRepository
-import com.youversion.platform.core.highlights.models.BibleHighlight
 import com.youversion.platform.core.highlights.models.highlightRgbOrNull
 import com.youversion.platform.core.highlights.models.isSameHighlightColor
 import com.youversion.platform.core.languages.domain.LanguageRepository
@@ -35,13 +34,14 @@ import com.youversion.platform.ui.theme.ReaderTheme
 import com.youversion.platform.ui.theme.ui.BibleReaderTheme
 import com.youversion.platform.ui.views.components.LanguageRowItem
 import com.youversion.platform.ui.views.rendering.BibleVersionRendering
-import com.youversion.platform.ui.views.versions.BibleVersionsViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -58,7 +58,6 @@ internal class BibleReaderViewModel(
     private val bibleChapterRepository: BibleChapterRepository,
     private val languageRepository: LanguageRepository,
     private val bibleHighlightsRepository: BibleHighlightsRepository,
-    bibleVersionsViewModel: BibleVersionsViewModel? = null,
     private val copyManager: CopyManager,
     private val shareManager: ShareManager,
     private val isSignedIn: () -> Boolean = { YouVersionApi.isSignedIn },
@@ -107,14 +106,7 @@ internal class BibleReaderViewModel(
     private val _state: MutableStateFlow<State>
     val state: StateFlow<State> by lazy { _state.asStateFlow() }
 
-    /**
-     * The signed-in user's cached highlights. Exposed so the verse action sheet recomposes when highlights change and
-     * re-evaluates [highlightSwatches].
-     */
-    internal val highlights: StateFlow<List<BibleHighlight>>
-        get() = bibleHighlightsRepository.highlights
-
-    internal var bibleReference: BibleReference
+    private var bibleReference: BibleReference
         get() = _state.value.bibleReference
         set(value) {
             bibleReaderRepository.lastBibleReference = value
@@ -128,11 +120,9 @@ internal class BibleReaderViewModel(
             }
         }
 
-    internal var bibleVersion: BibleVersion?
+    private var bibleVersion: BibleVersion?
         get() = _state.value.bibleVersion
         set(value) = _state.update { it.copy(bibleVersion = value) }
-
-    internal val bibleVersionsViewModel: BibleVersionsViewModel
 
     init {
         val reference = bibleReaderRepository.produceBibleReference(bibleReference)
@@ -144,18 +134,10 @@ internal class BibleReaderViewModel(
                 ),
             )
 
-        this.bibleVersionsViewModel =
-            bibleVersionsViewModel ?: BibleVersionsViewModel(
-                initialVersionId = reference.versionId,
-                onVersionChange = { version ->
-                    onHeaderSelectionChange(this.bibleReference.withVersionId(version.id))
-                },
-                languageRepository = languageRepository,
-                bibleVersionRepository = bibleVersionRepository,
-            )
         loadUserSettingsFromStorage()
         loadLanguages()
         observeHighlightRequest()
+        observeHighlightSwatches()
         restoreHighlightRequest()
         sessionIdChanges.onEach(::dropNoteDraftsOfOtherSessions).launchIn(viewModelScope)
     }
@@ -194,6 +176,19 @@ internal class BibleReaderViewModel(
     }
 
     /**
+     * Rebuilds [State.highlightSwatches] whenever the selection or the cached highlights change, so the color picker
+     * offers every color on the selection, including ones outside the palette, without the reader selecting again.
+     */
+    private fun observeHighlightSwatches() {
+        combine(
+            bibleHighlightsRepository.highlights,
+            _state.map { it.selectedVerses }.distinctUntilChanged(),
+        ) { _, _ -> highlightSwatches() }
+            .onEach { swatches -> _state.update { it.copy(highlightSwatches = swatches) } }
+            .launchIn(viewModelScope)
+    }
+
+    /**
      * Reapplies a highlight requested before a permission grant once that grant has landed. The request is persisted
      * by [BibleReaderRepository], so a reader recreated while the browser grant flow ran still completes it. Anything
      * that did not end in a grant is dropped rather than reprompted.
@@ -214,7 +209,7 @@ internal class BibleReaderViewModel(
      * lands — whether granted synchronously through data exchange or asynchronously through sign-in — so a request
      * that outlived the reader's recreation still completes. A no-op when nothing is held or access is still absent.
      */
-    fun applyHighlightRequestIfPermitted() {
+    private fun applyHighlightRequestIfPermitted() {
         val request = highlightRequest ?: return
         if (!hasHighlightsPermission()) {
             return
@@ -502,15 +497,35 @@ internal class BibleReaderViewModel(
             is Action.DataExchangeCompleted -> {
                 completeDataExchange(action.isHighlightsGranted)
             }
+
+            is Action.HighlightsPermissionGranted -> {
+                applyHighlightRequestIfPermitted()
+            }
+
+            is Action.WriteNotesPermissionGranted -> {
+                openPendingNoteIfPermitted()
+            }
+
+            is Action.SwitchToVersion -> {
+                switchToVersion(action.versionId)
+            }
+
+            is Action.SelectIntro -> {
+                onIntroSelected(action.bookUSFM, action.passageId)
+            }
+
+            is Action.SelectReference -> {
+                onHeaderSelectionChange(action.reference)
+            }
         }
     }
 
-    fun switchToVersion(versionId: Int) {
+    private fun switchToVersion(versionId: Int) {
         val newReference = bibleReference.withVersionId(versionId)
         onHeaderSelectionChange(newReference)
     }
 
-    fun onIntroSelected(
+    private fun onIntroSelected(
         bookUSFM: String,
         passageId: String,
     ) {
@@ -518,7 +533,7 @@ internal class BibleReaderViewModel(
         bibleReference = BibleReference(bibleReference.versionId, bookUSFM, chapter = 1)
     }
 
-    fun onHeaderSelectionChange(newReference: BibleReference) {
+    private fun onHeaderSelectionChange(newReference: BibleReference) {
         clearVerseSelection()
         viewModelScope.launch {
             if (bibleVersion?.id != newReference.versionId) {
@@ -671,7 +686,7 @@ internal class BibleReaderViewModel(
                 ?: NoteDraft(
                     references = references,
                     selection = selection,
-                    referenceTitle = noteReferenceTitle(references),
+                    referenceTitle = _state.value.noteReferenceTitle(references),
                     sessionId = currentSessionId(),
                 )
         if (canWriteNotes) {
@@ -695,7 +710,7 @@ internal class BibleReaderViewModel(
      * since the sign-in that grants it can finish its token exchange after the browser has already returned. A no-op
      * when nothing is held or the permission is still absent.
      */
-    fun openPendingNoteIfPermitted() {
+    private fun openPendingNoteIfPermitted() {
         if (pendingNoteDraft != null && isSignedIn() && hasWriteNotesPermission()) {
             continuePendingNote()
         }
@@ -762,18 +777,12 @@ internal class BibleReaderViewModel(
             NoteDraft(
                 references = references,
                 selection = setOf(reference),
-                referenceTitle = noteReferenceTitle(references),
+                referenceTitle = _state.value.noteReferenceTitle(references),
                 sessionId = currentSessionId(),
                 savedNotes = notes,
             )
         _state.update { it.copy(noteDraft = draft, showVerseActionSheet = false) }
     }
-
-    /** The passage [references] name in the reader's version, with gaps kept, such as `John 3:1-2, John 3:7`. */
-    fun noteReferenceTitle(references: List<BibleReference>): String =
-        references.joinToString(", ") { reference ->
-            bibleVersion?.displayTitle(reference, includesVersionAbbreviation = false) ?: reference.asUSFM
-        }
 
     /** Applies [change] to the open draft, unless there is none or a save or deletion is in flight. */
     private fun updateNoteDraft(change: (NoteDraft) -> NoteDraft) {
@@ -815,7 +824,7 @@ internal class BibleReaderViewModel(
                 val newNote =
                     draft.forgetting(editingNote).copy(
                         references = references,
-                        referenceTitle = noteReferenceTitle(references),
+                        referenceTitle = _state.value.noteReferenceTitle(references),
                         showsSaveError = true,
                     )
                 _state.update { it.copy(noteDraft = newNote) }
@@ -952,7 +961,7 @@ internal class BibleReaderViewModel(
      * palette in order and then each other color on the selection. A color is selected, and removed when tapped, when
      * it is on every selected verse or is outside the palette; a palette color on only some of them is added to all.
      */
-    fun highlightSwatches(): List<HighlightSwatch> {
+    private fun highlightSwatches(): List<HighlightSwatch> {
         val paletteHexColors = HighlightColor.entries.map { it.hexColor }
         val selectedHexColors =
             _state.value.selectedVerses
@@ -990,7 +999,7 @@ internal class BibleReaderViewModel(
      * Whether [hexColor] is already highlighted on every currently selected verse. Returns false when nothing is
      * selected. The color picker uses this to decide between an add and a remove affordance for the color.
      */
-    fun isColorPresentOnAllSelectedVerses(hexColor: String): Boolean {
+    private fun isColorPresentOnAllSelectedVerses(hexColor: String): Boolean {
         val selectedVerses = _state.value.selectedVerses
         return selectedVerses.isNotEmpty() && selectedVersesWithColor(hexColor).size == selectedVerses.size
     }
@@ -1190,6 +1199,11 @@ internal class BibleReaderViewModel(
         val scrollTargetReference: BibleReference? = null,
         /** The verse the reader is being pointed at, drawn at full strength while the rest of the chapter dims. */
         val focusedReference: BibleReference? = null,
+        /**
+         * The color picker's swatches for [selectedVerses]: the palette, then each other color on the selection, such
+         * as one the user created. Rebuilt when the selection or the cached highlights change.
+         */
+        val highlightSwatches: List<HighlightSwatch> = emptyList(),
     ) {
         val isViewingIntro: Boolean
             get() = introBookUSFM != null && introPassageId != null
@@ -1217,6 +1231,12 @@ internal class BibleReaderViewModel(
 
         val allFontDefinitions: List<FontDefinition>
             get() = defaultFontDefinitions + providedFontDefinitions
+
+        /** The passage [references] name in the reader's version, with gaps kept, such as `John 3:1-2, John 3:7`. */
+        fun noteReferenceTitle(references: List<BibleReference>): String =
+            references.joinToString(", ") { reference ->
+                bibleVersion?.displayTitle(reference, includesVersionAbbreviation = false) ?: reference.asUSFM
+            }
 
         /**
          * The reference label shown in the reader's passage picker, empty while the book name is unknown.
@@ -1391,6 +1411,28 @@ internal class BibleReaderViewModel(
          */
         data class DataExchangeCompleted(
             val isHighlightsGranted: Boolean,
+        ) : Action
+
+        /** Highlights access has landed; apply the highlight held for it, if any. */
+        data object HighlightsPermissionGranted : Action
+
+        /** The notes permission has landed; open the note draft held for it, if any. */
+        data object WriteNotesPermissionGranted : Action
+
+        /** Show the current passage in the version with [versionId]. */
+        data class SwitchToVersion(
+            val versionId: Int,
+        ) : Action
+
+        /** Show the introduction [passageId] of the book [bookUSFM]. */
+        data class SelectIntro(
+            val bookUSFM: String,
+            val passageId: String,
+        ) : Action
+
+        /** Show [reference], loading its version first when it differs from the current one. */
+        data class SelectReference(
+            val reference: BibleReference,
         ) : Action
     }
 }

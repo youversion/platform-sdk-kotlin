@@ -1,6 +1,5 @@
 package com.youversion.platform.reader
 
-import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
@@ -30,8 +29,17 @@ private const val SUGGESTION_DEBOUNCE_MILLIS = 300L
 
 private const val MAX_TRENDING_QUERIES = 3
 
-/** Owns everything about a search run from the reader, scoped to the reader composable that creates it. */
-internal class BibleReaderSearchViewModel : ViewModel() {
+/**
+ * Owns everything about a search run from the reader, scoped to the reader composable that creates it.
+ *
+ * @param bibleChapterRepository resolved on each text fetch rather than held as a value: the Koin graph it reads from
+ *   is not guaranteed to be configured when this view model is constructed.
+ * @param searchRepository resolved on each search for the same reason.
+ */
+internal class BibleReaderSearchViewModel(
+    private val bibleChapterRepository: () -> BibleChapterRepository = { PlatformKoinGraph.koinApplication.koin.get() },
+    private val searchRepository: () -> SearchRepository = { PlatformKoinGraph.koinApplication.koin.get() },
+) : ViewModel() {
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
 
@@ -40,20 +48,6 @@ internal class BibleReaderSearchViewModel : ViewModel() {
     private var nextPageJob: Job? = null
 
     private var suggestedQueriesJob: Job? = null
-
-    /**
-     * Resolved on each text fetch rather than held as a value: the Koin graph it reads from is not guaranteed to be
-     * configured when this view model is constructed.
-     */
-    @VisibleForTesting
-    internal var bibleChapterRepository: () -> BibleChapterRepository = {
-        PlatformKoinGraph.koinApplication.koin.get()
-    }
-
-    @VisibleForTesting
-    internal var searchRepository: () -> SearchRepository = {
-        PlatformKoinGraph.koinApplication.koin.get()
-    }
 
     fun onAction(action: Action) {
         when (action) {

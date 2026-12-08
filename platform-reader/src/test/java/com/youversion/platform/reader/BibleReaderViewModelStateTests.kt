@@ -3,16 +3,19 @@ package com.youversion.platform.reader
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
 import com.youversion.platform.core.bibles.domain.BibleReference
+import com.youversion.platform.core.bibles.domain.BibleVersionRepository
 import com.youversion.platform.core.bibles.models.BibleBook
 import com.youversion.platform.core.bibles.models.BibleBookIntro
 import com.youversion.platform.core.bibles.models.BibleChapter
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.reader.domain.BibleReaderRepository
 import com.youversion.platform.ui.theme.ui.BibleReaderTheme
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -27,6 +30,7 @@ import kotlin.test.assertTrue
 class BibleReaderViewModelStateTests {
     private val testDispatcher = UnconfinedTestDispatcher()
 
+    private val bibleVersionRepository = mockk<BibleVersionRepository>(relaxed = true)
     private lateinit var viewModel: BibleReaderViewModel
 
     private val defaultReference =
@@ -81,7 +85,7 @@ class BibleReaderViewModelStateTests {
             BibleReaderViewModel(
                 bibleReference = null,
                 fontDefinitionProvider = null,
-                bibleVersionRepository = mockk(relaxed = true),
+                bibleVersionRepository = bibleVersionRepository,
                 bibleReaderRepository = bibleReaderRepository,
                 userSettingsRepository =
                     mockk(relaxed = true) {
@@ -89,7 +93,11 @@ class BibleReaderViewModelStateTests {
                     },
                 bibleChapterRepository = mockk(relaxed = true),
                 languageRepository = mockk(relaxed = true),
-                bibleHighlightsRepository = mockk(relaxed = true),
+                bibleHighlightsRepository =
+                    mockk(relaxed = true) {
+                        every { highlights } returns
+                            MutableStateFlow(emptyList())
+                    },
                 copyManager = mockk(relaxed = true),
                 shareManager = mockk(relaxed = true),
             )
@@ -107,7 +115,7 @@ class BibleReaderViewModelStateTests {
     fun `isViewingIntro is true when both introBookUSFM and introPassageId are non-null`() {
         assertFalse(viewModel.state.value.isViewingIntro)
 
-        viewModel.onIntroSelected("GEN", "GEN.INTRO1")
+        viewModel.onAction(BibleReaderViewModel.Action.SelectIntro("GEN", "GEN.INTRO1"))
 
         assertTrue(viewModel.state.value.isViewingIntro)
     }
@@ -116,15 +124,15 @@ class BibleReaderViewModelStateTests {
 
     @Test
     fun `bookName returns book name from version when version exists`() {
-        viewModel.bibleVersion = multiBookVersion
+        showVersion(multiBookVersion)
 
         assertEquals("Genesis", viewModel.state.value.bookName)
     }
 
     @Test
     fun `bookName uses introBookUSFM when viewing intro`() {
-        viewModel.bibleVersion = multiBookVersion
-        viewModel.onIntroSelected("LEV", "LEV.INTRO1")
+        showVersion(multiBookVersion)
+        viewModel.onAction(BibleReaderViewModel.Action.SelectIntro("LEV", "LEV.INTRO1"))
 
         assertEquals("Leviticus", viewModel.state.value.bookName)
     }
@@ -138,15 +146,15 @@ class BibleReaderViewModelStateTests {
 
     @Test
     fun `bookAndChapter returns book name and chapter number`() {
-        viewModel.bibleVersion = multiBookVersion
+        showVersion(multiBookVersion)
 
         assertEquals("Genesis 1", viewModel.state.value.bookAndChapter("Intro"))
     }
 
     @Test
     fun `bookAndChapter returns book name with the provided intro label when viewing intro`() {
-        viewModel.bibleVersion = multiBookVersion
-        viewModel.onIntroSelected("LEV", "LEV.INTRO1")
+        showVersion(multiBookVersion)
+        viewModel.onAction(BibleReaderViewModel.Action.SelectIntro("LEV", "LEV.INTRO1"))
 
         assertEquals("Leviticus Introducción", viewModel.state.value.bookAndChapter("Introducción"))
     }
@@ -160,21 +168,21 @@ class BibleReaderViewModelStateTests {
 
     @Test
     fun `versionAbbreviation returns localizedAbbreviation when available`() {
-        viewModel.bibleVersion = BibleVersion(id = 1, abbreviation = "KJV", localizedAbbreviation = "KJV-Local")
+        showVersion(BibleVersion(id = 1, abbreviation = "KJV", localizedAbbreviation = "KJV-Local"))
 
         assertEquals("KJV-Local", viewModel.state.value.versionAbbreviation)
     }
 
     @Test
     fun `versionAbbreviation falls back to abbreviation`() {
-        viewModel.bibleVersion = BibleVersion(id = 1, abbreviation = "KJV")
+        showVersion(BibleVersion(id = 1, abbreviation = "KJV"))
 
         assertEquals("KJV", viewModel.state.value.versionAbbreviation)
     }
 
     @Test
     fun `versionAbbreviation falls back to id when no abbreviation`() {
-        viewModel.bibleVersion = BibleVersion(id = 42)
+        showVersion(BibleVersion(id = 42))
 
         assertEquals("42", viewModel.state.value.versionAbbreviation)
     }
@@ -200,5 +208,10 @@ class BibleReaderViewModelStateTests {
         viewModel.onAction(BibleReaderViewModel.Action.SetFontDefinition(monoFont))
 
         assertEquals(FontFamily.Monospace, viewModel.state.value.fontFamily)
+    }
+
+    private fun showVersion(version: BibleVersion) {
+        coEvery { bibleVersionRepository.version(id = version.id) } returns version
+        viewModel.onAction(BibleReaderViewModel.Action.SwitchToVersion(version.id))
     }
 }

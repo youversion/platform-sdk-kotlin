@@ -309,11 +309,11 @@ class LanguagesScreenTest {
 
         composeTestRule.onNodeWithContentDescription("Search Languages").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Close the search input").assertDoesNotExist()
-        verify { mockViewModel.onLanguageSearchQueryChange("") }
+        verify { mockViewModel.onAction(BibleVersionsViewModel.Action.LanguageSearchQueryChanged("")) }
     }
 
     @Test
-    fun `typing in search bar calls onLanguageSearchQueryChange`() {
+    fun `typing in search bar sends LanguageSearchQueryChanged`() {
         renderScreen()
 
         composeTestRule.onNodeWithContentDescription("Search Languages").performClick()
@@ -321,7 +321,7 @@ class LanguagesScreenTest {
         composeTestRule.onNode(hasSetTextAction()).performTextInput("e")
         composeTestRule.waitForIdle()
 
-        verify { mockViewModel.onLanguageSearchQueryChange("e") }
+        verify { mockViewModel.onAction(BibleVersionsViewModel.Action.LanguageSearchQueryChanged("e")) }
     }
 
     @Test
@@ -379,7 +379,7 @@ class LanguagesScreenTest {
         composeTestRule.onNodeWithContentDescription("Back").performClick()
         composeTestRule.waitForIdle()
 
-        verify { mockViewModel.onLanguageSearchQueryChange("") }
+        verify { mockViewModel.onAction(BibleVersionsViewModel.Action.LanguageSearchQueryChanged("")) }
         assertEquals(true, backInvoked)
     }
 
@@ -397,6 +397,6 @@ class LanguagesScreenTest {
 
         composeTestRule.onNodeWithContentDescription("Search Languages").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Close the search input").assertDoesNotExist()
-        verify { mockViewModel.onLanguageSearchQueryChange("") }
+        verify { mockViewModel.onAction(BibleVersionsViewModel.Action.LanguageSearchQueryChanged("")) }
     }
 }

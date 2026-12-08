@@ -43,6 +43,7 @@ class BibleReaderViewModelHighlightsTests {
     private val blue = "#0000ff"
 
     private val highlightsByReference = mutableMapOf<BibleReference, List<BibleHighlight>>()
+    private val cachedHighlights = MutableStateFlow(emptyList<BibleHighlight>())
 
     private val highlightRequestState = MutableStateFlow<HighlightRequest?>(null)
 
@@ -67,6 +68,7 @@ class BibleReaderViewModelHighlightsTests {
         every { bibleHighlightsRepository.highlights(overlapping = any()) } answers {
             highlightsByReference[firstArg<BibleReference>()] ?: emptyList()
         }
+        every { bibleHighlightsRepository.highlights } returns cachedHighlights
 
         viewModel =
             BibleReaderViewModel(
@@ -100,6 +102,7 @@ class BibleReaderViewModelHighlightsTests {
         hexColor: String,
     ) {
         highlightsByReference[reference] = listOf(BibleHighlight(bibleReference = reference, hexColor = hexColor))
+        cachedHighlights.value = highlightsByReference.values.flatten()
     }
 
     // ----- AddHighlight
@@ -284,7 +287,7 @@ class BibleReaderViewModelHighlightsTests {
         viewModel.onAction(BibleReaderViewModel.Action.AddHighlight(yellow))
 
         isHighlightsPermissionGranted = true
-        viewModel.applyHighlightRequestIfPermitted()
+        viewModel.onAction(BibleReaderViewModel.Action.HighlightsPermissionGranted)
 
         verify { bibleHighlightsRepository.addHighlights(match { it.toSet() == setOf(verseOne) }, yellow) }
     }
@@ -295,7 +298,7 @@ class BibleReaderViewModelHighlightsTests {
         selectVerses(verseOne)
         viewModel.onAction(BibleReaderViewModel.Action.AddHighlight(yellow))
 
-        viewModel.applyHighlightRequestIfPermitted()
+        viewModel.onAction(BibleReaderViewModel.Action.HighlightsPermissionGranted)
 
         verify(exactly = 0) { bibleHighlightsRepository.addHighlights(any(), any()) }
         assertTrue(viewModel.state.value.hasHighlightRequest)
@@ -422,7 +425,7 @@ class BibleReaderViewModelHighlightsTests {
 
         isUserSignedIn = true
         isHighlightsPermissionGranted = true
-        viewModel.applyHighlightRequestIfPermitted()
+        viewModel.onAction(BibleReaderViewModel.Action.HighlightsPermissionGranted)
 
         verify(exactly = 0) { bibleHighlightsRepository.addHighlights(any(), any()) }
     }
@@ -440,7 +443,7 @@ class BibleReaderViewModelHighlightsTests {
         assertTrue(viewModel.state.value.hasHighlightRequest)
 
         isHighlightsPermissionGranted = true
-        viewModel.applyHighlightRequestIfPermitted()
+        viewModel.onAction(BibleReaderViewModel.Action.HighlightsPermissionGranted)
 
         verify { bibleHighlightsRepository.addHighlights(match { it.toSet() == setOf(verseOne) }, yellow) }
     }
@@ -448,43 +451,41 @@ class BibleReaderViewModelHighlightsTests {
     // ----- Color presence
 
     @Test
-    fun `isColorPresentOnAllSelectedVerses is true only when every selected verse carries the color`() {
-        highlight(verseOne, yellow)
+    fun `a palette color is selected only once every selected verse carries it, without reselecting`() {
+        highlight(verseOne, HighlightColor.Yellow.hexColor)
         selectVerses(verseOne, verseTwo)
-        assertFalse(viewModel.isColorPresentOnAllSelectedVerses(yellow))
+        assertEquals(listOf("ffec5b", "b4ffc1", "bbf4ff", "ffdca7", "ffcff8", "dfdcff"), swatchSummary())
 
-        highlight(verseTwo, yellow)
-        assertTrue(viewModel.isColorPresentOnAllSelectedVerses(yellow))
+        highlight(verseTwo, HighlightColor.Yellow.hexColor)
+
+        assertEquals(listOf("ffec5b*", "b4ffc1", "bbf4ff", "ffdca7", "ffcff8", "dfdcff"), swatchSummary())
     }
 
     @Test
-    fun `isColorPresentOnAllSelectedVerses is false when nothing is selected`() {
-        assertFalse(viewModel.isColorPresentOnAllSelectedVerses(yellow))
+    fun `no swatch is selected when nothing is selected`() {
+        highlight(verseOne, HighlightColor.Yellow.hexColor)
+
+        assertEquals(listOf("ffec5b", "b4ffc1", "bbf4ff", "ffdca7", "ffcff8", "dfdcff"), swatchSummary())
     }
 
     @Test
-    fun `a color saved with alpha, in short form, or in another case counts as its palette color`() {
-        highlight(verseOne, "#80DFDCFF")
+    fun `a color saved in short form or another case counts as its palette color or its own color`() {
+        highlight(verseOne, "#FFEC5B")
         highlight(verseTwo, "#ff0")
-        highlight(verseThree, "#FFEC5B")
 
         selectVerses(verseOne)
-        assertTrue(viewModel.isColorPresentOnAllSelectedVerses("dfdcff"))
-        assertFalse(viewModel.isColorPresentOnAllSelectedVerses("80dfdc"))
+        assertEquals(listOf("#ffec5b*", "b4ffc1", "bbf4ff", "ffdca7", "ffcff8", "dfdcff"), swatchSummary())
         viewModel.onAction(BibleReaderViewModel.Action.ClearVerseSelection)
 
         selectVerses(verseTwo)
-        assertTrue(viewModel.isColorPresentOnAllSelectedVerses("ffff00"))
-        viewModel.onAction(BibleReaderViewModel.Action.ClearVerseSelection)
-
-        selectVerses(verseThree)
-        assertTrue(viewModel.isColorPresentOnAllSelectedVerses("ffec5b"))
+        assertEquals(listOf("ffec5b", "b4ffc1", "bbf4ff", "ffdca7", "ffcff8", "dfdcff", "#ff0*"), swatchSummary())
     }
 
     // ----- Swatches (Swift BibleReaderHighlightColors.swatches)
 
     private fun swatchSummary() =
-        viewModel.highlightSwatches().map { "${it.hexColor}${if (it.isSelected) "*" else ""}" }
+        viewModel.state.value.highlightSwatches
+            .map { "${it.hexColor}${if (it.isSelected) "*" else ""}" }
 
     @Test
     fun `swatches list the palette unselected when the selection has no highlight`() {

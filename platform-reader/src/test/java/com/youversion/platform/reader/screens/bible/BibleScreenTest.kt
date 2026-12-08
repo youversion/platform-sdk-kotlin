@@ -41,7 +41,6 @@ import com.youversion.platform.core.bibles.models.BibleBook
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.core.di.PlatformKoinGraph
 import com.youversion.platform.core.highlights.domain.BibleHighlightsRepository
-import com.youversion.platform.core.highlights.models.BibleHighlight
 import com.youversion.platform.core.users.api.UsersApi
 import com.youversion.platform.core.utilities.exceptions.BibleVersionApiException
 import com.youversion.platform.reader.BibleReaderVerseAction
@@ -63,6 +62,7 @@ import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -115,14 +115,11 @@ class BibleScreenTest {
             BibleReaderViewModel.State(bibleReference = defaultReference),
         )
 
-    private val highlightsFlow = MutableStateFlow(emptyList<BibleHighlight>())
+    private val paletteSwatches = HighlightColor.entries.map { HighlightSwatch(it.hexColor, it, isSelected = false) }
 
     private val mockViewModel =
         mockk<BibleReaderViewModel>(relaxed = true) {
             every { state } returns stateFlow
-            every { highlights } returns highlightsFlow
-            every { highlightSwatches() } returns
-                HighlightColor.entries.map { HighlightSwatch(it.hexColor, it, isSelected = false) }
         }
 
     @Before
@@ -1176,6 +1173,7 @@ class BibleScreenTest {
                 bibleVersion = testVersion,
                 showVerseActionSheet = true,
                 selectedVerses = setOf(defaultReference),
+                highlightSwatches = paletteSwatches,
             )
         stubSuccessfulTextLoad()
     }
@@ -1484,21 +1482,8 @@ class BibleScreenTest {
     }
 
     @Test
-    fun `highlight picker gains a remove affordance when highlights change without reselecting`() {
-        val selectedVerse = BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 1, verse = 1)
-        var presentColors = emptySet<String>()
-        every { mockViewModel.highlightSwatches() } answers {
-            HighlightColor.entries.map { HighlightSwatch(it.hexColor, it, it.hexColor in presentColors) }
-        }
-
-        stateFlow.value =
-            BibleReaderViewModel.State(
-                bibleReference = defaultReference,
-                bibleVersion = testVersion,
-                showVerseActionSheet = true,
-                selectedVerses = setOf(selectedVerse),
-            )
-        stubSuccessfulTextLoad()
+    fun `highlight picker gains a remove affordance when the swatches in state change`() {
+        showVerseActionSheet()
 
         composeTestRule.setContent {
             BibleScreen(
@@ -1517,9 +1502,17 @@ class BibleScreenTest {
         }
         composeTestRule.onNodeWithContentDescription("Remove yellow highlight").assertDoesNotExist()
 
-        presentColors = setOf(HighlightColor.Yellow.hexColor)
-        highlightsFlow.value =
-            listOf(BibleHighlight(bibleReference = selectedVerse, hexColor = HighlightColor.Yellow.hexColor))
+        stateFlow.update { state ->
+            state.copy(
+                highlightSwatches =
+                    paletteSwatches.map {
+                        it.copy(
+                            isSelected =
+                                it.highlightColor == HighlightColor.Yellow,
+                        )
+                    },
+            )
+        }
 
         composeTestRule.waitUntil {
             composeTestRule

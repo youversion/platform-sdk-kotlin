@@ -115,46 +115,46 @@ class ReferencesViewModelTest {
         assertEquals(0, viewModel.state.value.referenceRows.size)
     }
 
-    // ----- expandBook
+    // ----- ToggleBook
 
     @Test
-    fun `expandBook expands a book when it is not currently expanded`() {
+    fun `ToggleBook expands a book when it is not currently expanded`() {
         val viewModel = ReferencesViewModel(testVersion, defaultReference)
         assertEquals("GEN", viewModel.state.value.expandedBookCode)
 
-        viewModel.expandBook("EXO")
+        viewModel.onAction(ReferencesViewModel.Action.ToggleBook("EXO"))
 
         assertEquals("EXO", viewModel.state.value.expandedBookCode)
     }
 
     @Test
-    fun `expandBook collapses the book when the same book is tapped again`() {
+    fun `ToggleBook collapses the book when the same book is tapped again`() {
         val viewModel = ReferencesViewModel(testVersion, defaultReference)
         assertEquals("GEN", viewModel.state.value.expandedBookCode)
 
-        viewModel.expandBook("GEN")
+        viewModel.onAction(ReferencesViewModel.Action.ToggleBook("GEN"))
 
         assertNull(viewModel.state.value.expandedBookCode)
     }
 
     @Test
-    fun `expandBook expands a book when no book is currently expanded`() {
+    fun `ToggleBook expands a book when no book is currently expanded`() {
         val viewModel = ReferencesViewModel(testVersion, defaultReference)
-        viewModel.expandBook("GEN")
+        viewModel.onAction(ReferencesViewModel.Action.ToggleBook("GEN"))
         assertNull(viewModel.state.value.expandedBookCode)
 
-        viewModel.expandBook("GEN")
+        viewModel.onAction(ReferencesViewModel.Action.ToggleBook("GEN"))
 
         assertEquals("GEN", viewModel.state.value.expandedBookCode)
     }
 
-    // ----- onSearchQueryChange
+    // ----- SetSearchQuery
 
     @Test
-    fun `onSearchQueryChange updates searchQuery in state`() {
+    fun `SetSearchQuery updates searchQuery in state`() {
         val viewModel = ReferencesViewModel(testVersion, defaultReference)
 
-        viewModel.onSearchQueryChange("exodus")
+        viewModel.onAction(ReferencesViewModel.Action.SetSearchQuery("exodus"))
 
         assertEquals("exodus", viewModel.state.value.searchQuery)
     }
@@ -165,7 +165,7 @@ class ReferencesViewModelTest {
     fun `isSearchActive returns true when searchQuery is not blank`() {
         val viewModel = ReferencesViewModel(testVersion, defaultReference)
 
-        viewModel.onSearchQueryChange("gen")
+        viewModel.onAction(ReferencesViewModel.Action.SetSearchQuery("gen"))
 
         assertTrue(viewModel.state.value.isSearchActive)
     }
@@ -181,7 +181,7 @@ class ReferencesViewModelTest {
     fun `isSearchActive returns false when searchQuery is only whitespace`() {
         val viewModel = ReferencesViewModel(testVersion, defaultReference)
 
-        viewModel.onSearchQueryChange("   ")
+        viewModel.onAction(ReferencesViewModel.Action.SetSearchQuery("   "))
 
         assertFalse(viewModel.state.value.isSearchActive)
     }
@@ -199,7 +199,7 @@ class ReferencesViewModelTest {
     fun `filteredReferenceRows filters rows by bookName case insensitively`() {
         val viewModel = ReferencesViewModel(testVersion, defaultReference)
 
-        viewModel.onSearchQueryChange("exo")
+        viewModel.onAction(ReferencesViewModel.Action.SetSearchQuery("exo"))
 
         val filtered = viewModel.state.value.filteredReferenceRows
         assertEquals(1, filtered.size)
@@ -210,7 +210,7 @@ class ReferencesViewModelTest {
     fun `filteredReferenceRows returns multiple matches`() {
         val viewModel = ReferencesViewModel(testVersion, defaultReference)
 
-        viewModel.onSearchQueryChange("e")
+        viewModel.onAction(ReferencesViewModel.Action.SetSearchQuery("e"))
 
         val filtered = viewModel.state.value.filteredReferenceRows
         assertEquals(3, filtered.size)
@@ -223,7 +223,7 @@ class ReferencesViewModelTest {
     fun `filteredReferenceRows returns empty list when no books match`() {
         val viewModel = ReferencesViewModel(testVersion, defaultReference)
 
-        viewModel.onSearchQueryChange("zzz")
+        viewModel.onAction(ReferencesViewModel.Action.SetSearchQuery("zzz"))
 
         assertEquals(0, viewModel.state.value.filteredReferenceRows.size)
     }
@@ -240,7 +240,7 @@ class ReferencesViewModelTest {
         val viewModel = ReferencesViewModel(versionWithNullBookName, defaultReference)
         assertEquals(2, viewModel.state.value.referenceRows.size)
 
-        viewModel.onSearchQueryChange("gen")
+        viewModel.onAction(ReferencesViewModel.Action.SetSearchQuery("gen"))
 
         val filtered = viewModel.state.value.filteredReferenceRows
         assertEquals(1, filtered.size)

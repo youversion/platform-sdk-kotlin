@@ -31,8 +31,6 @@ internal class HardcodedUiStringsChecker(
             "joinToString(",
             "AnnotatedString(",
             "copyText(",
-            "onLanguageSearchQueryChange(",
-            "onVersionSearchQueryChange(",
         )
 
     private val branchingOperationPatterns =
