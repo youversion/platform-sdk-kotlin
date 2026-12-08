@@ -8,7 +8,9 @@ import com.youversion.platform.core.bibles.domain.BibleVersionRepository
 import com.youversion.platform.core.bibles.models.BibleVersion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -20,10 +22,10 @@ internal class BibleCardViewModel(
     private val bibleVersionRepository: BibleVersionRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(State(reference = reference, bibleVersion = bibleVersion))
-    val state = _state.asStateFlow()
+    val state: StateFlow<State> = _state.asStateFlow()
 
     private val _events = Channel<Event>()
-    val events = _events.receiveAsFlow()
+    val events: Flow<Event> = _events.receiveAsFlow()
 
     // ViewModel Behavior
     init {
@@ -48,7 +50,7 @@ internal class BibleCardViewModel(
         }
     }
 
-    fun switchToVersion(versionId: Int) {
+    private fun switchToVersion(versionId: Int) {
         viewModelScope.launch {
             try {
                 val newVersion = bibleVersionRepository.version(id = versionId)
@@ -71,6 +73,7 @@ internal class BibleCardViewModel(
         when (action) {
             is Action.OnViewCopyright -> _state.update { it.copy(showCopyright = true) }
             is Action.OnCloseCopyright -> _state.update { it.copy(showCopyright = false) }
+            is Action.SwitchToVersion -> switchToVersion(action.versionId)
         }
     }
 
@@ -94,5 +97,10 @@ internal class BibleCardViewModel(
         data object OnViewCopyright : Action
 
         data object OnCloseCopyright : Action
+
+        /** Show the passage in the version with [versionId], once that version has loaded. */
+        data class SwitchToVersion(
+            val versionId: Int,
+        ) : Action
     }
 }

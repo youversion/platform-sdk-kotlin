@@ -119,9 +119,6 @@ internal fun BibleScreen(
     onFontsClick: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val highlights by viewModel.highlights.collectAsStateWithLifecycle()
-
-    val highlightSwatches = remember(state.selectedVerses, highlights) { viewModel.highlightSwatches() }
 
     val signInViewModel = viewModel<SignInViewModel>()
     val signInState by signInViewModel.state.collectAsStateWithLifecycle()
@@ -217,7 +214,7 @@ internal fun BibleScreen(
 
     LaunchedEffect(isWriteNotesGranted) {
         if (isWriteNotesGranted) {
-            viewModel.openPendingNoteIfPermitted()
+            viewModel.onAction(BibleReaderViewModel.Action.WriteNotesPermissionGranted)
         }
     }
 
@@ -228,7 +225,7 @@ internal fun BibleScreen(
     }
     LaunchedEffect(isHighlightsGranted, state.hasHighlightRequest) {
         if (isHighlightsGranted && state.hasHighlightRequest) {
-            viewModel.applyHighlightRequestIfPermitted()
+            viewModel.onAction(BibleReaderViewModel.Action.HighlightsPermissionGranted)
         }
     }
 
@@ -402,7 +399,7 @@ internal fun BibleScreen(
                     )
                     BibleReaderVerseActionSheet(
                         actions = shownVerseActions,
-                        highlightSwatches = highlightSwatches,
+                        highlightSwatches = state.highlightSwatches,
                         showsHighlightColors = showsHighlightColors,
                         onAddHighlight = {
                             requestHighlight(BibleReaderViewModel.Action.AddHighlight(it))
@@ -682,7 +679,7 @@ internal fun BibleScreen(
                         state.noteDraft?.let { draft ->
                             BibleReaderNoteComposerSheet(
                                 draft = draft,
-                                noteReferenceTitle = viewModel::noteReferenceTitle,
+                                noteReferenceTitle = state::noteReferenceTitle,
                                 onUpdate = { content, isPublic, hexColor ->
                                     viewModel.onAction(
                                         BibleReaderViewModel.Action.UpdateNote(content, isPublic, hexColor),

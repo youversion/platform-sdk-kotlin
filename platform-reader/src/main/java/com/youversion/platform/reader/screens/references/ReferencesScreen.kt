@@ -103,7 +103,7 @@ internal fun ReferencesScreen(
         Column(modifier = Modifier.padding(innerPadding)) {
             SearchBar(
                 query = state.searchQuery,
-                onQueryChange = viewModel::onSearchQueryChange,
+                onQueryChange = { viewModel.onAction(ReferencesViewModel.Action.SetSearchQuery(it)) },
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
 
@@ -113,7 +113,7 @@ internal fun ReferencesScreen(
                         RowHeader(
                             bookName = row.bookName ?: row.bookCode,
                             isExpanded = state.expandedBookCode == row.bookCode,
-                            onClick = { viewModel.expandBook(row.bookCode) },
+                            onClick = { viewModel.onAction(ReferencesViewModel.Action.ToggleBook(row.bookCode)) },
                         )
                     }
 

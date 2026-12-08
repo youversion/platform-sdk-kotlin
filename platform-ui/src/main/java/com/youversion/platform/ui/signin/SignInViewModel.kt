@@ -3,7 +3,6 @@ package com.youversion.platform.ui.signin
 import android.app.Application
 import android.content.Intent
 import androidx.annotation.StringRes
-import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.application
@@ -27,26 +26,30 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-public class SignInViewModel(
+/**
+ * @param hasUnsyncedHighlights whether any highlight change has yet to reach the server, which decides which sign-out
+ *   confirmation is shown. Evaluated on each sign-out request rather than held as a value: the answer changes as the
+ *   user highlights, and the Koin graph it reads from is not guaranteed to be configured when this view model is
+ *   constructed.
+ */
+public class SignInViewModel internal constructor(
     application: Application,
+    private val hasUnsyncedHighlights: () -> Boolean,
 ) : AndroidViewModel(application) {
-    /**
-     * Whether any highlight change has yet to reach the server, which decides which sign-out confirmation is shown.
-     *
-     * Evaluated on each sign-out request rather than held as a value: the answer changes as the user highlights, and the
-     * Koin graph it reads from is not guaranteed to be configured when this view model is constructed.
-     */
-    @VisibleForTesting
-    internal var hasUnsyncedHighlights: () -> Boolean = {
-        PlatformKoinGraph.koinApplication.koin
-            .get<BibleHighlightsRepository>()
-            .hasPendingOperations()
-    }
     private val _state = MutableStateFlow(SignInViewState())
     public val state: StateFlow<SignInViewState> by lazy { _state.asStateFlow() }
 
     private val _events = Channel<Event>()
     public val events: Flow<Event> = _events.receiveAsFlow()
+
+    public constructor(application: Application) : this(
+        application = application,
+        hasUnsyncedHighlights = {
+            PlatformKoinGraph.koinApplication.koin
+                .get<BibleHighlightsRepository>()
+                .hasPendingOperations()
+        },
+    )
 
     init {
         YouVersionPlatformConfiguration.configState

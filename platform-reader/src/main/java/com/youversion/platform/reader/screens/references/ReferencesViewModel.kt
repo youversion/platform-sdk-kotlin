@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.bibles.models.BibleVersion
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -15,7 +16,7 @@ internal class ReferencesViewModel(
     bibleReference: BibleReference,
 ) : ViewModel() {
     private val _state: MutableStateFlow<State>
-    val state by lazy { _state.asStateFlow() }
+    val state: StateFlow<State> by lazy { _state.asStateFlow() }
 
     init {
         val rows =
@@ -37,13 +38,17 @@ internal class ReferencesViewModel(
         _state = MutableStateFlow(initialState)
     }
 
-    fun expandBook(bookCode: String) {
-        val expanded = if (_state.value.expandedBookCode == bookCode) null else bookCode
-        _state.update { it.copy(expandedBookCode = expanded) }
-    }
+    fun onAction(action: Action) {
+        when (action) {
+            is Action.ToggleBook -> {
+                val expanded = if (_state.value.expandedBookCode == action.bookCode) null else action.bookCode
+                _state.update { it.copy(expandedBookCode = expanded) }
+            }
 
-    fun onSearchQueryChange(query: String) {
-        _state.update { it.copy(searchQuery = query) }
+            is Action.SetSearchQuery -> {
+                _state.update { it.copy(searchQuery = action.query) }
+            }
+        }
     }
 
     // ----- State
@@ -64,6 +69,18 @@ internal class ReferencesViewModel(
                         it.bookName?.contains(searchQuery, ignoreCase = true) == true
                     }
                 }
+    }
+
+    sealed interface Action {
+        /** Expand the book with [bookCode] to show its chapters, or collapse it when it is already expanded. */
+        data class ToggleBook(
+            val bookCode: String,
+        ) : Action
+
+        /** Show only the books whose names contain [query]. */
+        data class SetSearchQuery(
+            val query: String,
+        ) : Action
     }
 
     // ----- Injection

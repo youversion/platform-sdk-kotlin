@@ -19,6 +19,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -126,7 +127,11 @@ class BibleReaderViewModelActionTests {
                 userSettingsRepository = userSettingsRepository,
                 bibleChapterRepository = mockk(relaxed = true),
                 languageRepository = mockk(relaxed = true),
-                bibleHighlightsRepository = mockk(relaxed = true),
+                bibleHighlightsRepository =
+                    mockk(relaxed = true) {
+                        every { highlights } returns
+                            MutableStateFlow(emptyList())
+                    },
                 copyManager = mockk(relaxed = true),
                 shareManager = mockk(relaxed = true),
             )
@@ -396,14 +401,16 @@ class BibleReaderViewModelActionTests {
     fun `a scroll target that never landed is dropped when the reader moves on`() {
         viewModel.onAction(BibleReaderViewModel.Action.ScrollToReference(verseReference(12)))
 
-        viewModel.onHeaderSelectionChange(BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 2))
+        viewModel.onAction(
+            BibleReaderViewModel.Action.SelectReference(BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 2)),
+        )
 
         assertNull(viewModel.state.value.scrollTargetReference)
     }
 
     @Test
     fun `a scroll target does not survive a trip through the book intro`() {
-        viewModel.bibleVersion = versionWithGenesisIntro
+        showVersion(versionWithGenesisIntro)
         viewModel.onAction(BibleReaderViewModel.Action.ScrollToReference(verseReference(12)))
 
         viewModel.onAction(BibleReaderViewModel.Action.GoToPreviousChapter)
@@ -415,7 +422,7 @@ class BibleReaderViewModelActionTests {
 
     @Test
     fun `a scroll target does not survive a trip through the next book's intro`() {
-        viewModel.bibleVersion = versionWithExodusIntro
+        showVersion(versionWithExodusIntro)
         every { bibleReaderRepository.nextChapter(any(), any()) } returns
             BibleReference(versionId = 1, bookUSFM = "EXO", chapter = 1)
         viewModel.onAction(BibleReaderViewModel.Action.ScrollToReference(verseReference(12)))
@@ -456,7 +463,7 @@ class BibleReaderViewModelActionTests {
 
     @Test
     fun `FocusReference ignores a verse outside the chapter on display`() {
-        val otherChapterVerse = verseReference(5, chapter = viewModel.bibleReference.chapter + 1)
+        val otherChapterVerse = verseReference(5, chapter = viewModel.state.value.bibleReference.chapter + 1)
 
         viewModel.onAction(BibleReaderViewModel.Action.FocusReference(otherChapterVerse))
 
@@ -520,7 +527,7 @@ class BibleReaderViewModelActionTests {
     fun `navigating to another chapter lifts the focus`() {
         viewModel.onAction(BibleReaderViewModel.Action.FocusReference(verseReference(12)))
 
-        viewModel.bibleReference = verseReference(3, chapter = 2)
+        showReference(verseReference(3, chapter = 2))
 
         assertNull(viewModel.state.value.focusedReference)
     }
@@ -530,7 +537,7 @@ class BibleReaderViewModelActionTests {
         val verse = verseReference(12)
         viewModel.onAction(BibleReaderViewModel.Action.FocusReference(verse))
 
-        viewModel.bibleReference = viewModel.bibleReference
+        showReference(viewModel.state.value.bibleReference)
 
         assertEquals(verse, viewModel.state.value.focusedReference)
     }
@@ -547,7 +554,7 @@ class BibleReaderViewModelActionTests {
 
     @Test
     fun `entering a book intro lifts the focus`() {
-        viewModel.bibleVersion = versionWithGenesisIntro
+        showVersion(versionWithGenesisIntro)
         viewModel.onAction(BibleReaderViewModel.Action.FocusReference(verseReference(12)))
 
         viewModel.onAction(BibleReaderViewModel.Action.GoToPreviousChapter)
@@ -564,7 +571,10 @@ class BibleReaderViewModelActionTests {
 
         viewModel.onAction(BibleReaderViewModel.Action.GoToSearchResult(verse))
 
-        assertEquals(BibleReference(verse.versionId, verse.bookUSFM, verse.chapter), viewModel.bibleReference)
+        assertEquals(
+            BibleReference(verse.versionId, verse.bookUSFM, verse.chapter),
+            viewModel.state.value.bibleReference,
+        )
     }
 
     @Test
@@ -653,8 +663,8 @@ class BibleReaderViewModelActionTests {
         viewModel.onAction(BibleReaderViewModel.Action.GoToSearchResult(verse))
         viewModel.onAction(BibleReaderViewModel.Action.CloseSearch)
 
-        assertEquals(BibleReference(versionId = 2, bookUSFM = "JHN", chapter = 3), viewModel.bibleReference)
-        assertEquals(otherVersion, viewModel.bibleVersion)
+        assertEquals(BibleReference(versionId = 2, bookUSFM = "JHN", chapter = 3), viewModel.state.value.bibleReference)
+        assertEquals(otherVersion, viewModel.state.value.bibleVersion)
         assertEquals(verse, viewModel.state.value.focusedReference)
     }
 
@@ -672,7 +682,7 @@ class BibleReaderViewModelActionTests {
     fun `a staged focus does not follow the reader into an unrelated chapter`() {
         viewModel.onAction(BibleReaderViewModel.Action.GoToSearchResult(verseReference(12, chapter = 3)))
 
-        viewModel.bibleReference = BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 9)
+        showReference(BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 9))
         viewModel.onAction(BibleReaderViewModel.Action.CloseSearch)
 
         assertNull(viewModel.state.value.focusedReference)
@@ -681,11 +691,11 @@ class BibleReaderViewModelActionTests {
     @Test
     fun `closing search without a result leaves the reader alone`() {
         viewModel.onAction(BibleReaderViewModel.Action.OpenSearch)
-        val readerReference = viewModel.bibleReference
+        val readerReference = viewModel.state.value.bibleReference
 
         viewModel.onAction(BibleReaderViewModel.Action.CloseSearch)
 
-        assertEquals(readerReference, viewModel.bibleReference)
+        assertEquals(readerReference, viewModel.state.value.bibleReference)
         assertNull(viewModel.state.value.scrollTargetReference)
         assertNull(viewModel.state.value.focusedReference)
     }
@@ -693,5 +703,14 @@ class BibleReaderViewModelActionTests {
     @Test
     fun `no reference is focused by default`() {
         assertNull(viewModel.state.value.focusedReference)
+    }
+
+    private fun showVersion(version: BibleVersion) {
+        coEvery { bibleVersionRepository.version(id = version.id) } returns version
+        viewModel.onAction(BibleReaderViewModel.Action.SwitchToVersion(version.id))
+    }
+
+    private fun showReference(reference: BibleReference) {
+        viewModel.onAction(BibleReaderViewModel.Action.SelectReference(reference))
     }
 }

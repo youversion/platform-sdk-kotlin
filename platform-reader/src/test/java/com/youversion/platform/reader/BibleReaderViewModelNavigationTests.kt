@@ -1,16 +1,19 @@
 package com.youversion.platform.reader
 
 import com.youversion.platform.core.bibles.domain.BibleReference
+import com.youversion.platform.core.bibles.domain.BibleVersionRepository
 import com.youversion.platform.core.bibles.models.BibleBook
 import com.youversion.platform.core.bibles.models.BibleBookIntro
 import com.youversion.platform.core.bibles.models.BibleChapter
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.reader.domain.BibleReaderRepository
 import com.youversion.platform.ui.theme.ui.BibleReaderTheme
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -26,6 +29,7 @@ class BibleReaderViewModelNavigationTests {
     private val testDispatcher = UnconfinedTestDispatcher()
 
     private lateinit var bibleReaderRepository: BibleReaderRepository
+    private val bibleVersionRepository = mockk<BibleVersionRepository>(relaxed = true)
     private lateinit var viewModel: BibleReaderViewModel
 
     private val defaultReference =
@@ -89,12 +93,16 @@ class BibleReaderViewModelNavigationTests {
             BibleReaderViewModel(
                 bibleReference = null,
                 fontDefinitionProvider = null,
-                bibleVersionRepository = mockk(relaxed = true),
+                bibleVersionRepository = bibleVersionRepository,
                 bibleReaderRepository = bibleReaderRepository,
                 userSettingsRepository = mockk(relaxed = true),
                 bibleChapterRepository = mockk(relaxed = true),
                 languageRepository = mockk(relaxed = true),
-                bibleHighlightsRepository = mockk(relaxed = true),
+                bibleHighlightsRepository =
+                    mockk(relaxed = true) {
+                        every { highlights } returns
+                            MutableStateFlow(emptyList())
+                    },
                 copyManager = mockk(relaxed = true),
                 shareManager = mockk(relaxed = true),
             )
@@ -110,8 +118,8 @@ class BibleReaderViewModelNavigationTests {
 
     @Test
     fun `GoToNextChapter when viewing intro navigates to chapter 1 of intro book`() {
-        viewModel.bibleVersion = multiBookVersion
-        viewModel.onIntroSelected("LEV", "LEV.INTRO1")
+        showVersion(multiBookVersion)
+        viewModel.onAction(BibleReaderViewModel.Action.SelectIntro("LEV", "LEV.INTRO1"))
 
         assertTrue(viewModel.state.value.isViewingIntro)
 
@@ -124,8 +132,8 @@ class BibleReaderViewModelNavigationTests {
 
     @Test
     fun `GoToNextChapter increments chapter when next chapter exists in same book`() {
-        viewModel.bibleVersion = multiBookVersion
-        viewModel.bibleReference = BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 5)
+        showVersion(multiBookVersion)
+        showReference(BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 5))
 
         val nextRef = BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 6)
         every { bibleReaderRepository.nextChapter(multiBookVersion, any()) } returns nextRef
@@ -138,8 +146,8 @@ class BibleReaderViewModelNavigationTests {
 
     @Test
     fun `GoToNextChapter when next book has intro sets intro state instead of navigating`() {
-        viewModel.bibleVersion = multiBookVersion
-        viewModel.bibleReference = BibleReference(versionId = 1, bookUSFM = "EXO", chapter = 40)
+        showVersion(multiBookVersion)
+        showReference(BibleReference(versionId = 1, bookUSFM = "EXO", chapter = 40))
 
         val nextRef = BibleReference(versionId = 1, bookUSFM = "LEV", chapter = 1)
         every { bibleReaderRepository.nextChapter(multiBookVersion, any()) } returns nextRef
@@ -155,8 +163,8 @@ class BibleReaderViewModelNavigationTests {
 
     @Test
     fun `GoToNextChapter when next book has no intro navigates to next book chapter 1`() {
-        viewModel.bibleVersion = multiBookVersion
-        viewModel.bibleReference = BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 50)
+        showVersion(multiBookVersion)
+        showReference(BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 50))
 
         val nextRef = BibleReference(versionId = 1, bookUSFM = "EXO", chapter = 1)
         every { bibleReaderRepository.nextChapter(multiBookVersion, any()) } returns nextRef
@@ -170,8 +178,8 @@ class BibleReaderViewModelNavigationTests {
 
     @Test
     fun `GoToNextChapter at end of last book does not navigate`() {
-        viewModel.bibleVersion = multiBookVersion
-        viewModel.bibleReference = BibleReference(versionId = 1, bookUSFM = "LEV", chapter = 27)
+        showVersion(multiBookVersion)
+        showReference(BibleReference(versionId = 1, bookUSFM = "LEV", chapter = 27))
 
         every { bibleReaderRepository.nextChapter(multiBookVersion, any()) } returns null
 
@@ -183,8 +191,8 @@ class BibleReaderViewModelNavigationTests {
 
     @Test
     fun `GoToNextChapter clears verse selection when navigation succeeds`() {
-        viewModel.bibleVersion = multiBookVersion
-        viewModel.bibleReference = BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 5)
+        showVersion(multiBookVersion)
+        showReference(BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 5))
 
         val verseRef = BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 1, verse = 1)
         viewModel.onAction(BibleReaderViewModel.Action.OnVerseTap(verseRef))
@@ -203,9 +211,9 @@ class BibleReaderViewModelNavigationTests {
 
     @Test
     fun `GoToPreviousChapter when viewing intro navigates to last chapter of previous book`() {
-        viewModel.bibleVersion = multiBookVersion
-        viewModel.bibleReference = BibleReference(versionId = 1, bookUSFM = "LEV", chapter = 1)
-        viewModel.onIntroSelected("LEV", "LEV.INTRO1")
+        showVersion(multiBookVersion)
+        showReference(BibleReference(versionId = 1, bookUSFM = "LEV", chapter = 1))
+        viewModel.onAction(BibleReaderViewModel.Action.SelectIntro("LEV", "LEV.INTRO1"))
 
         assertTrue(viewModel.state.value.isViewingIntro)
 
@@ -240,8 +248,8 @@ class BibleReaderViewModelNavigationTests {
                         ),
                     ),
             )
-        viewModel.bibleVersion = versionWithIntroOnFirst
-        viewModel.onIntroSelected("GEN", "GEN.INTRO1")
+        showVersion(versionWithIntroOnFirst)
+        viewModel.onAction(BibleReaderViewModel.Action.SelectIntro("GEN", "GEN.INTRO1"))
         assertTrue(viewModel.state.value.isViewingIntro)
 
         viewModel.onAction(BibleReaderViewModel.Action.GoToPreviousChapter)
@@ -253,8 +261,8 @@ class BibleReaderViewModelNavigationTests {
 
     @Test
     fun `GoToPreviousChapter at chapter 1 when current book has intro sets intro state`() {
-        viewModel.bibleVersion = multiBookVersion
-        viewModel.bibleReference = BibleReference(versionId = 1, bookUSFM = "LEV", chapter = 1)
+        showVersion(multiBookVersion)
+        showReference(BibleReference(versionId = 1, bookUSFM = "LEV", chapter = 1))
 
         viewModel.onAction(BibleReaderViewModel.Action.GoToPreviousChapter)
 
@@ -265,8 +273,8 @@ class BibleReaderViewModelNavigationTests {
 
     @Test
     fun `GoToPreviousChapter at chapter 1 without intro delegates to previousChapter`() {
-        viewModel.bibleVersion = multiBookVersion
-        viewModel.bibleReference = BibleReference(versionId = 1, bookUSFM = "EXO", chapter = 1)
+        showVersion(multiBookVersion)
+        showReference(BibleReference(versionId = 1, bookUSFM = "EXO", chapter = 1))
 
         val prevRef = BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 50)
         every { bibleReaderRepository.previousChapter(multiBookVersion, any()) } returns prevRef
@@ -279,8 +287,8 @@ class BibleReaderViewModelNavigationTests {
 
     @Test
     fun `GoToPreviousChapter at chapter 1 of first book without intro does not navigate`() {
-        viewModel.bibleVersion = multiBookVersion
-        viewModel.bibleReference = BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 1)
+        showVersion(multiBookVersion)
+        showReference(BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 1))
 
         every { bibleReaderRepository.previousChapter(multiBookVersion, any()) } returns null
 
@@ -292,8 +300,8 @@ class BibleReaderViewModelNavigationTests {
 
     @Test
     fun `GoToPreviousChapter clears verse selection when navigation succeeds`() {
-        viewModel.bibleVersion = multiBookVersion
-        viewModel.bibleReference = BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 10)
+        showVersion(multiBookVersion)
+        showReference(BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 10))
 
         val verseRef = BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 1, verse = 1)
         viewModel.onAction(BibleReaderViewModel.Action.OnVerseTap(verseRef))
@@ -311,31 +319,27 @@ class BibleReaderViewModelNavigationTests {
     // ----- Verse range is dropped
 
     @Test
-    fun `onIntroSelected drops the verse range`() {
-        viewModel.bibleReference =
-            BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 3, verseStart = 2, verseEnd = 4)
+    fun `SelectIntro drops the verse range`() {
+        showReference(BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 3, verseStart = 2, verseEnd = 4))
 
-        viewModel.onIntroSelected("LEV", "LEV.INTRO1")
+        viewModel.onAction(BibleReaderViewModel.Action.SelectIntro("LEV", "LEV.INTRO1"))
 
         assertEquals(BibleReference(versionId = 1, bookUSFM = "LEV", chapter = 1), viewModel.state.value.bibleReference)
     }
 
     @Test
-    fun `onIntroSelected keeps the verse selection`() {
+    fun `SelectIntro keeps the verse selection`() {
         val verseRef = BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 1, verse = 1)
         viewModel.onAction(BibleReaderViewModel.Action.OnVerseTap(verseRef))
 
-        viewModel.onIntroSelected("LEV", "LEV.INTRO1")
+        viewModel.onAction(BibleReaderViewModel.Action.SelectIntro("LEV", "LEV.INTRO1"))
 
         assertEquals(setOf(verseRef), viewModel.state.value.selectedVerses)
     }
 
     @Test
     fun `GoToPreviousChapter from intro drops the verse range`() {
-        viewModel.bibleVersion = multiBookVersion
-        viewModel.onIntroSelected("LEV", "LEV.INTRO1")
-        viewModel.bibleReference =
-            BibleReference(versionId = 1, bookUSFM = "LEV", chapter = 1, verseStart = 2, verseEnd = 4)
+        enterLeviticusIntroFromVerseRange()
 
         viewModel.onAction(BibleReaderViewModel.Action.GoToPreviousChapter)
 
@@ -347,13 +351,29 @@ class BibleReaderViewModelNavigationTests {
 
     @Test
     fun `GoToNextChapter from intro drops the verse range`() {
-        viewModel.bibleVersion = multiBookVersion
-        viewModel.onIntroSelected("LEV", "LEV.INTRO1")
-        viewModel.bibleReference =
-            BibleReference(versionId = 1, bookUSFM = "LEV", chapter = 1, verseStart = 2, verseEnd = 4)
+        enterLeviticusIntroFromVerseRange()
 
         viewModel.onAction(BibleReaderViewModel.Action.GoToNextChapter)
 
         assertEquals(BibleReference(versionId = 1, bookUSFM = "LEV", chapter = 1), viewModel.state.value.bibleReference)
+    }
+
+    private fun enterLeviticusIntroFromVerseRange() {
+        showVersion(multiBookVersion)
+        showReference(BibleReference(versionId = 1, bookUSFM = "EXO", chapter = 40, verseStart = 2, verseEnd = 4))
+        every { bibleReaderRepository.nextChapter(multiBookVersion, any()) } returns
+            BibleReference(versionId = 1, bookUSFM = "LEV", chapter = 1)
+        viewModel.onAction(BibleReaderViewModel.Action.GoToNextChapter)
+        assertTrue(viewModel.state.value.isViewingIntro)
+        assertEquals(2, viewModel.state.value.bibleReference.verseStart)
+    }
+
+    private fun showVersion(version: BibleVersion) {
+        coEvery { bibleVersionRepository.version(id = version.id) } returns version
+        viewModel.onAction(BibleReaderViewModel.Action.SwitchToVersion(version.id))
+    }
+
+    private fun showReference(reference: BibleReference) {
+        viewModel.onAction(BibleReaderViewModel.Action.SelectReference(reference))
     }
 }

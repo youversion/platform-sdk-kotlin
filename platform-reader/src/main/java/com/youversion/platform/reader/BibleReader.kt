@@ -12,12 +12,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.youversion.platform.core.YouVersionPlatformConfiguration
 import com.youversion.platform.core.bibles.domain.BibleReference
+import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.core.di.PlatformKoinGraph
 import com.youversion.platform.reader.di.PlatformReaderKoinModule
 import com.youversion.platform.reader.screens.bible.BibleScreen
 import com.youversion.platform.reader.screens.fonts.FontsScreen
 import com.youversion.platform.reader.screens.references.ReferencesScreen
 import com.youversion.platform.ui.theme.BibleReaderMaterialTheme
+import com.youversion.platform.ui.views.versions.BibleVersionsViewModel
 import com.youversion.platform.ui.views.versions.LanguagesScreen
 import com.youversion.platform.ui.views.versions.VersionsScreen
 import org.koin.androidx.compose.koinViewModel
@@ -59,7 +61,15 @@ public fun BibleReader(
 
         val bibleReaderViewModel: BibleReaderViewModel =
             koinViewModel { parametersOf(bibleReference, fontDefinitionProvider) }
-        val versionViewModel = bibleReaderViewModel.bibleVersionsViewModel
+        val versionViewModel: BibleVersionsViewModel =
+            koinViewModel {
+                parametersOf(
+                    bibleReaderViewModel.state.value.bibleReference.versionId,
+                    { version: BibleVersion ->
+                        bibleReaderViewModel.onAction(BibleReaderViewModel.Action.SwitchToVersion(version.id))
+                    },
+                )
+            }
 
         val navController = rememberNavController()
         val onDestinationClick: (BibleReaderDestination) -> Unit = { destination ->
@@ -100,7 +110,9 @@ public fun BibleReader(
                         onLanguagesClick = { onDestinationClick(BibleReaderDestination.Languages) },
                         onVersionSelect = { selectedVersion ->
                             navController.popBackStack()
-                            bibleReaderViewModel.switchToVersion(selectedVersion.id)
+                            bibleReaderViewModel.onAction(
+                                BibleReaderViewModel.Action.SwitchToVersion(selectedVersion.id),
+                            )
                         },
                     )
                 }
@@ -112,7 +124,7 @@ public fun BibleReader(
                         viewModel = versionViewModel,
                         onBackClick = navController::popBackStack,
                         onLanguageTagSelected = { languageTag ->
-                            versionViewModel.loadVersionsForLanguage(languageTag)
+                            versionViewModel.onAction(BibleVersionsViewModel.Action.LanguageSelected(languageTag))
                             navController.popBackStack()
                         },
                     )
@@ -130,13 +142,19 @@ public fun BibleReader(
                             onSelectionClick = { versionId, bookCode, chapter ->
                                 val chapterNumber = chapter.toIntOrNull()
                                 if (chapterNumber == null) {
-                                    bibleReaderViewModel.onIntroSelected(bookCode, chapter)
+                                    bibleReaderViewModel.onAction(
+                                        BibleReaderViewModel.Action.SelectIntro(bookCode, chapter),
+                                    )
                                 } else {
                                     BibleReference(
                                         versionId = versionId,
                                         bookUSFM = bookCode,
                                         chapter = chapter.toInt(),
-                                    ).also { bibleReaderViewModel.onHeaderSelectionChange(it) }
+                                    ).also {
+                                        bibleReaderViewModel.onAction(
+                                            BibleReaderViewModel.Action.SelectReference(it),
+                                        )
+                                    }
                                 }
                                 navController.popBackStack()
                             },

@@ -62,7 +62,7 @@ public fun LanguagesScreen(
     var isSearchVisible by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        viewModel.loadLanguages()
+        viewModel.onAction(BibleVersionsViewModel.Action.LanguagesOpened)
     }
 
     val pagerState =
@@ -71,13 +71,13 @@ public fun LanguagesScreen(
 
     val handleBack = {
         isSearchVisible = false
-        viewModel.onLanguageSearchQueryChange("")
+        viewModel.onAction(BibleVersionsViewModel.Action.LanguageSearchQueryChanged(""))
         onBackClick()
     }
 
     BackHandler(enabled = isSearchVisible) {
         isSearchVisible = false
-        viewModel.onLanguageSearchQueryChange("")
+        viewModel.onAction(BibleVersionsViewModel.Action.LanguageSearchQueryChanged(""))
     }
 
     Scaffold(
@@ -89,7 +89,11 @@ public fun LanguagesScreen(
                     IconButton(
                         onClick = {
                             isSearchVisible = !isSearchVisible
-                            if (!isSearchVisible) viewModel.onLanguageSearchQueryChange("")
+                            if (!isSearchVisible) {
+                                viewModel.onAction(
+                                    BibleVersionsViewModel.Action.LanguageSearchQueryChanged(""),
+                                )
+                            }
                         },
                     ) {
                         Icon(
@@ -112,7 +116,11 @@ public fun LanguagesScreen(
             if (isSearchVisible) {
                 SearchBar(
                     query = state.languageSearchQuery,
-                    onQueryChange = viewModel::onLanguageSearchQueryChange,
+                    onQueryChange = {
+                        viewModel.onAction(
+                            BibleVersionsViewModel.Action.LanguageSearchQueryChanged(it),
+                        )
+                    },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
                 LanguagesTab(

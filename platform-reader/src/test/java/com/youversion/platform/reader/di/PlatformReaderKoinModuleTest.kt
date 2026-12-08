@@ -18,6 +18,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -52,7 +53,12 @@ class PlatformReaderKoinModuleTest {
             single<BibleVersionRepository> { mockk(relaxed = true) }
             single<BibleChapterRepository> { mockk(relaxed = true) }
             single<LanguageRepository> { mockk(relaxed = true) }
-            single<BibleHighlightsRepository> { mockk(relaxed = true) }
+            single<BibleHighlightsRepository> {
+                mockk(relaxed = true) {
+                    every { highlights } returns
+                        MutableStateFlow(emptyList())
+                }
+            }
             single<Context> { mockContext }
         }
 
