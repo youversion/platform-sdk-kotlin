@@ -27,7 +27,7 @@ internal class ModuleBoundariesChecker(
                 paths = { listOf(it.resolve("platform-core/build.gradle.kts")) },
                 pattern =
                     Regex(
-                        """[.:-]compose(\b|(?-i:(?=[A-Z])))|(?-i:[a-z]Compose(\b|(?=[A-Z])))""" +
+                        """[.:-]compose(?!\s*=)(\b|(?-i:(?=[A-Z])))|(?-i:[a-z]Compose(\b|(?=[A-Z])))""" +
                             """|\bcompose\s*=\s*true\b""" +
                             """|projects\.platform(Ui|Reader)\b""" +
                             """|project\([^)]*":platform-(ui|reader)"""",

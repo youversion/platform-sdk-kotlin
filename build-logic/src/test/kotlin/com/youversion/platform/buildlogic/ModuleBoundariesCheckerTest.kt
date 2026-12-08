@@ -31,7 +31,8 @@ class ModuleBoundariesCheckerTest {
                 "    implementation(libs.androidx.activityCompose)\n" +
                 "    implementation(libs.activityComposeUi)\n" +
                 "    implementation(libs.composeMaterial3)\n}\n" +
-                "android { buildFeatures { compose = true } }\n",
+                "android { buildFeatures { compose = true } }\n" +
+                "android { buildFeatures.compose = true }\n",
         )
 
         val violations = ModuleBoundariesChecker(root).violations()
@@ -44,6 +45,7 @@ class ModuleBoundariesCheckerTest {
                 "platform-core/build.gradle.kts:5",
                 "platform-core/build.gradle.kts:6",
                 "platform-core/build.gradle.kts:8",
+                "platform-core/build.gradle.kts:9",
             ),
             violations.map { "${it.relativePath}:${it.lineNumber}" },
         )
@@ -310,6 +312,7 @@ class ModuleBoundariesCheckerTest {
             "description = \"Bible data for apps with or without Jetpack Compose.\"\n" +
                 "tasks.register(\"checkNoRecompose\") { group = \"composer\" }\n" +
                 "android { buildFeatures { compose = false } }\n" +
+                "android { buildFeatures.compose = false }\n" +
                 "dependencies {\n    api(libs.kotlin.coroutines)\n}\n",
         )
         root.write(
