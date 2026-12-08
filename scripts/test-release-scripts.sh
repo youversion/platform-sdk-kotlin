@@ -336,6 +336,63 @@ assert_exit 1 "feat title over a feat! commit → fails" pt_check breaking-bang 
 assert_exit 0 "feat! title over a feat! commit → passes" pt_check breaking-bang "feat!: remove the old entry point"
 assert_exit 0 "fix title over a BREAKING CHANGE footer → passes, the footer survives the squash" \
   pt_check breaking-footer "fix(core): drop the old call"
+assert_exit 1 "chore title over a BREAKING CHANGE footer on SDK code → fails" \
+  pt_check breaking-footer "chore: drop the old call"
+assert_stderr_contains "titles are for changes outside the SDK" "…without claiming it ships no release" \
+  pt_check breaking-footer "chore: drop the old call"
+assert_exit 0 "chore! title on SDK code → passes, it releases a major" pt_check sdk-refactor "chore!: rename a helper"
+assert_exit 0 "docs! title on an .api dump change → passes, it releases a major" pt_check api-refactor "docs!: move a type"
+
+pt_branch breaking-dash-footer "refactor(core): drop the old call
+
+BREAKING-CHANGE: the old call is gone." platform-core/src/main/java/D.kt
+pt_branch breaking-lowercase-footer "refactor(core): drop the old call
+
+breaking change: the old call is gone." platform-core/src/main/java/E.kt
+assert_exit 0 "refactor title over a BREAKING-CHANGE footer → passes, the analyzer reads it as breaking" \
+  pt_check breaking-dash-footer "refactor(core): drop the old call"
+assert_exit 0 "refactor title over a lowercase breaking change footer → passes, the analyzer reads it as breaking" \
+  pt_check breaking-lowercase-footer "refactor(core): drop the old call"
+
+pt_branch revert-own "feat: add a guide page" docs/guide.md
+git -C "$PT" revert --no-edit HEAD >/dev/null
+assert_exit 0 "chore title over a feat and its revert → passes, the pair cancels out" \
+  pt_check revert-own "chore: add and remove a guide page"
+git -C "$PT" checkout -q -b reapply revert-own
+git -C "$PT" revert --no-edit HEAD >/dev/null
+assert_stderr_contains "release a minor" "chore title over a feat reverted then reapplied → fails, the feat counts again" \
+  pt_check reapply "chore: add a guide page"
+git -C "$PT" checkout -q -b reapply-reverted reapply
+git -C "$PT" revert --no-edit HEAD >/dev/null
+assert_exit 0 "chore title over a reapplied feat reverted again → passes, nothing ships" \
+  pt_check reapply-reverted "chore: add and remove a guide page"
+git -C "$PT" checkout -q -b reapply-twice reapply-reverted
+git -C "$PT" revert --no-edit HEAD >/dev/null
+assert_stderr_contains "release a minor" "chore title over that revert reapplied → fails, the feat counts again" \
+  pt_check reapply-twice "chore: add a guide page"
+git -C "$PT" checkout -q -b revert-revert revert-own
+git -C "$PT" revert --no-edit HEAD >/dev/null
+git -C "$PT" commit -q --amend --no-verify -m "Revert \"Revert \"feat: add a guide page\"\"
+
+This reverts commit $(git -C "$PT" rev-parse revert-own)."
+assert_exit 1 "chore title over a feat reverted then reverted back → fails, the feat counts again" \
+  pt_check revert-revert "chore: add a guide page"
+
+pt_branch separator "feat(core): keep an odd $(printf '\x1e')byte in a message" platform-core/src/main/java/F.kt
+assert_exit 0 "feat title over a message holding a record separator byte → passes" \
+  pt_check separator "feat(core): keep an odd byte in a message"
+assert_stderr_contains "release a minor" "fix title over that message → fails on its release" \
+  pt_check separator "fix(core): keep an odd byte in a message"
+
+git -C "$PT" checkout -q main
+echo main > "$PT/docs-main.md"
+git -C "$PT" add -A && git -C "$PT" commit -q --no-verify -m "feat: add a main page"
+git -C "$PT" checkout -q -b revert-main main
+git -C "$PT" revert --no-edit HEAD >/dev/null
+assert_exit 1 "chore title over a revert of a commit on main → fails, that revert still releases a patch" \
+  pt_check revert-main "chore: remove the main page"
+assert_exit 0 "fix title over a revert of a commit on main → passes" \
+  pt_check revert-main "fix: remove the main page"
 
 echo
 echo "release.sh wiring:"

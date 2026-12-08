@@ -9,10 +9,11 @@
 //
 // Fails (exit 1) when:
 //   1. the title is not a conventional commit under commitlint.config.js;
-//   2. the title is `chore`, `docs` or `ci` while the PR changes SDK code
-//      (`platform-*/src/main`) or a public API dump (`*.api`);
-//   3. the title's release type is lower than the highest one among the
-//      branch's commits, so squashing would drop a bump.
+//   2. the title is `chore`, `docs` or `ci` without `!` while the PR changes
+//      SDK code (`platform-*/src/main`) or a public API dump (`*.api`);
+//   3. the squash commit (the title over the branch's commit messages) releases
+//      less than the branch's commits, so squashing would drop a bump. A
+//      commit reverted on the branch counts for nothing, as in the release.
 //
 // Usage:
 //   check-pr-title.mjs --title <title> --base <ref> --head <ref> [--repo <dir>]
@@ -52,10 +53,22 @@ function analyzerConfig() {
   return Array.isArray(entry) ? entry[1] : {};
 }
 
+function reapplyAsRevert(message) {
+  const [header, ...body] = message.split("\n");
+  const chain = header.match(/^(?:(?:Revert|Reapply) ")+/)?.[0] ?? "";
+  const reapplyCount = chain.split('Reapply "').length - 1;
+  if (reapplyCount === 0) {
+    return message;
+  }
+  const rewrittenHeader =
+    chain.replaceAll('Reapply "', 'Revert "Revert "') + header.slice(chain.length).trimEnd() + '"'.repeat(reapplyCount);
+  return [rewrittenHeader, ...body].join("\n");
+}
+
 const quiet = { log() {}, info() {}, warn() {}, error() {}, success() {} };
-const releaseType = (messages) =>
+const releaseType = (commits) =>
   analyzeCommits(analyzerConfig(), {
-    commits: messages.map((message, i) => ({ hash: String(i), message })),
+    commits,
     logger: quiet,
     cwd: REPO_ROOT,
   });
@@ -85,26 +98,31 @@ async function main() {
   const sdkFiles = git(repo, ["diff", "--name-only", `${base}...${head}`])
     .split("\n")
     .filter((path) => SDK_PATH.test(path));
-  if (NON_RELEASE_TYPES.has(titleType) && sdkFiles.length > 0) {
+  const titleRelease = await releaseType([{ hash: "title", message: title }]);
+  if (NON_RELEASE_TYPES.has(titleType) && titleRelease !== "major" && sdkFiles.length > 0) {
     errors.push(
-      `A \`${titleType}\` title ships no release, but this PR changes SDK code or an API dump:\n` +
+      `\`${titleType}\` titles are for changes outside the SDK, but this PR changes SDK code or an API dump:\n` +
         sdkFiles.slice(0, 10).map((path) => `  - ${path}`).join("\n")
     );
   }
 
-  const commits = git(repo, ["log", "--format=%B%x1e", `${base}..${head}`])
-    .split("\x1e")
-    .map((message) => message.trim())
-    .filter(Boolean);
-  const [titleRelease, commitsRelease] = [await releaseType([title]), await releaseType(commits)];
-  // A column-0 footer survives into the squash body (CONTRIBUTING.md), so the squash is a major whatever the title says.
-  const hasBreakingFooter = commits.some((message) => /^BREAKING CHANGE:/m.test(message));
-  const keptRelease = hasBreakingFooter ? null : commitsRelease;
-  if (RANK[titleRelease] < RANK[keptRelease]) {
+  const commits = git(repo, ["log", "-z", "--format=%H%n%B", `${base}..${head}`])
+    .split("\0")
+    .filter(Boolean)
+    .map((entry) => {
+      const hashEnd = entry.indexOf("\n");
+      return { hash: entry.slice(0, hashEnd), message: reapplyAsRevert(entry.slice(hashEnd + 1).trim()) };
+    });
+  const squashMessage = [title, ...commits.map(({ message }) => message)].join("\n\n");
+  const [squashRelease, commitsRelease] = [
+    await releaseType([{ hash: "squash", message: squashMessage }]),
+    await releaseType(commits),
+  ];
+  if (RANK[squashRelease] < RANK[commitsRelease]) {
     errors.push(
-      `The title releases ${titleRelease ?? "nothing"}, but the branch's commits release a ${keptRelease}. ` +
-        `The squash commit's subject is the title, so retitle it with a type that releases a ${keptRelease}` +
-        (keptRelease === "major" ? " (`feat!:` or `fix!:`)." : ".")
+      `The title releases ${squashRelease ?? "nothing"}, but the branch's commits release a ${commitsRelease}. ` +
+        `The squash commit's subject is the title, so retitle it with a type that releases a ${commitsRelease}` +
+        (commitsRelease === "major" ? " (`feat!:` or `fix!:`)." : ".")
     );
   }
 
@@ -112,7 +130,7 @@ async function main() {
     console.error(`PR title: ${title}\n\n${errors.join("\n\n")}`);
     process.exit(1);
   }
-  console.log(`PR title OK (${titleRelease ?? "no"} release): ${title}`);
+  console.log(`PR title OK (${squashRelease ?? "no"} release): ${title}`);
 }
 
 main().catch((err) => {
