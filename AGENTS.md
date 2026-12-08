@@ -28,6 +28,7 @@ Consumer docs: README.md and https://developers.youversion.com/sdks/kotlin.
 - `platform-core` has no Compose or Android UI. `platform-ui` never depends on `platform-reader`.
 - `platform-reader`'s public API names no `platform-ui` types. A composable that takes a `platform-ui` type and must be public belongs in `platform-ui`.
 - `examples/sample-android` compiles against the public API only. Only its tests may opt in to `PlatformInternalApi`.
+- `./gradlew verifyModuleBoundaries`, part of every SDK module's `check`, enforces the three rules above and `platform-reader`'s `api()` and `implementation` rules in Modules.
 - Account and session guards go in the Reader layer, because only the caller knows who wrote a draft.
 - Screens use MVI, shaped like `BibleReaderSearchViewModel`: one `StateFlow<State>`, user input only through `onAction(action: Action)` with a sealed `Action`, and one-off effects, when needed, through a `Channel<Event>`, all nested in the ViewModel. A value derived from state is a computed property on `State`, not a ViewModel function. When you touch a ViewModel that breaks this, move what you touch into the pattern.
 
