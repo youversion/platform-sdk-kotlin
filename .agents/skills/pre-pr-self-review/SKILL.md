@@ -1,11 +1,11 @@
 ---
 name: pre-pr-self-review
-description: "Reviews your own change in platform-sdk-kotlin before you open a pull request or push to one: runs the local checks CI runs, reviews the whole diff against the PR template's must-fix list, checks every KDoc and PR-body claim, fills in Swift parity, and proves each test fails without its change. Use before opening a PR, before every push to an open PR, and after fixing review comments. Not for reviewing someone else's PR."
+description: "Self-reviews your own platform-sdk-kotlin change before you open a pull request and before every push to one. Not for reviewing someone else's PR."
 ---
 
 # Pre-PR self-review
 
-Run this before you open a pull request and again before every push to one. A review finds problems in the diff it reads, so the last diff you push must be one that was reviewed. Reviewers on #242–#271 kept finding what this skill checks: claims in the PR body the diff did not support, KDoc that described different behavior, tests that passed with the change removed, and fixes that opened a new hole next to the one they closed.
+A review finds problems in the diff it reads, so the last diff you push must be one that was reviewed.
 
 ## 1. Run the local checks
 
@@ -17,11 +17,9 @@ When `apiCheck` fails, read its diff before running `apiDump`. A removal or sign
 
 ## 2. Prove every test
 
-For each behavior change and bug fix, undo the change in the source file, keeping the test, run the test, watch it fail, then restore the change and watch it pass. A test that passes with the change undone does not test the change; fix the test.
+Follow the Tests section of AGENTS.md, including a test for each side of every branch and fallback. Prove each test: it goes red with the change undone and green with it restored. A test that stays green with the change undone does not test the change; fix the test.
 
 Undo only the change under test, by editing the source file, and leave the rest of the branch in place. For a new class or function, keep it and change its body back to the old behavior. The test must compile and then fail when it runs; a compile error proves nothing. Do not use `git stash`: the user may keep their own stashes, and popping the wrong one loses work.
-
-Apply the Tests rules in AGENTS.md, including each side of every branch and fallback.
 
 ### Test what a narrowing lets through
 
@@ -53,11 +51,10 @@ Check it against every must-fix item in `.github/pull_request_template.md` and a
 - Read every KDoc you added or changed, and every KDoc on a declaration whose behavior you changed. Each must state what the code does now.
 - Read every sentence of the PR body. Each claim must match the diff. Remove or fix any claim you cannot point to in the diff.
 - Read the matching Swift code in https://github.com/youversion/platform-sdk-swift and fill in the PR template's Swift parity line. When the behavior differs, apply the parity order in AGENTS.md and name the level that wins.
-- Fill in every line of the PR template, including Ticket, Design, and Tests.
 
-## 4. Get a second review when your tool can run one
+## 4. Get a second-model review when your tool can run one
 
-When your tool can start a different model, have it review the same diff on its own against the same must-fix list and AGENTS.md, without your findings or conclusions. When it cannot, say so in the PR's Tests line, so reviewers know one model reviewed the change.
+When your tool can start a second model, have it review the same diff on its own against the same must-fix list and AGENTS.md, without your findings or conclusions. When it cannot, say so in the PR's Tests line, so reviewers know only one model reviewed the change.
 
 ## 5. Check each finding before you fix it
 
