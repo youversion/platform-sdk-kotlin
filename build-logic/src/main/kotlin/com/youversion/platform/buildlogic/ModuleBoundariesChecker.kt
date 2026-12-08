@@ -62,12 +62,14 @@ internal class ModuleBoundariesChecker(
             Check(
                 rule = "the sample app compiles against the public API, without opting in to PlatformInternalApi",
                 paths = { root ->
+                    val sourceSetsDirectory = root.resolve("examples/sample-android/src")
                     listOf(root.resolve("examples/sample-android/build.gradle.kts")) +
-                        root
-                            .resolve("examples/sample-android/src")
+                        sourceSetsDirectory
                             .walkTopDown()
-                            .onEnter { !it.name.startsWith("test") && !it.name.startsWith("androidTest") }
-                            .filter { it.isFile && it.extension == "kt" }
+                            .onEnter { directory ->
+                                directory.parentFile != sourceSetsDirectory ||
+                                    !(directory.name.startsWith("test") || directory.name.startsWith("androidTest"))
+                            }.filter { it.isFile && it.extension == "kt" }
                 },
                 pattern = Regex("""PlatformInternalApi"""),
             ),

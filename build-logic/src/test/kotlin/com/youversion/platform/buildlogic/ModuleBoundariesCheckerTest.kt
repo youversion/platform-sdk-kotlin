@@ -116,21 +116,21 @@ class ModuleBoundariesCheckerTest {
     }
 
     @Test
-    fun sampleMainAndDebugSourcesOptingInToInternalApi_areFlagged() {
+    fun sampleMainAndDebugSourcesOptingInToInternalApi_areFlaggedInTestNamedPackages() {
         val root = cleanProject()
         root.write(
-            "examples/sample-android/src/main/java/com/example/Screen.kt",
+            "examples/sample-android/src/main/java/com/example/testing/Screen.kt",
             "@OptIn(PlatformInternalApi::class)\nfun Screen() {}\n",
         )
         root.write(
-            "examples/sample-android/src/debug/java/com/example/DebugScreen.kt",
+            "examples/sample-android/src/debug/java/com/example/androidTestTools/DebugScreen.kt",
             "@OptIn(PlatformInternalApi::class)\nfun DebugScreen() {}\n",
         )
 
         assertEquals(
             listOf(
-                "examples/sample-android/src/debug/java/com/example/DebugScreen.kt",
-                "examples/sample-android/src/main/java/com/example/Screen.kt",
+                "examples/sample-android/src/debug/java/com/example/androidTestTools/DebugScreen.kt",
+                "examples/sample-android/src/main/java/com/example/testing/Screen.kt",
             ),
             ModuleBoundariesChecker(root).violations().map { it.relativePath },
         )
