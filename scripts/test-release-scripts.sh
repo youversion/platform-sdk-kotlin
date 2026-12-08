@@ -394,6 +394,18 @@ assert_exit 1 "chore title over a revert of a commit on main → fails, that rev
 assert_exit 0 "fix title over a revert of a commit on main → passes" \
   pt_check revert-main "fix: remove the main page"
 
+git -C "$PT" checkout -q main
+mkdir -p "$PT/platform-ui/src/main/res/drawable" && echo '<vector />' > "$PT/platform-ui/src/main/res/drawable/icon.xml"
+git -C "$PT" add -A && git -C "$PT" commit -q --no-verify -m "feat(ui): add an icon"
+git -C "$PT" checkout -q -b move-out main
+mkdir -p "$PT/examples/sample-android/src/main/res/drawable"
+git -C "$PT" mv platform-ui/src/main/res/drawable/icon.xml examples/sample-android/src/main/res/drawable/icon.xml
+git -C "$PT" commit -q --no-verify -m "chore(sample): move the icon"
+assert_exit 1 "chore title on a move out of SDK code → fails, the old path still counts" \
+  pt_check move-out "chore(sample): move the icon"
+pt_branch non-ascii "refactor(core): add a résumé helper" "platform-core/src/main/java/Résumé.kt"
+assert_exit 1 "chore title on a non-ASCII SDK path → fails" pt_check non-ascii "chore: add a résumé helper"
+
 echo
 echo "release.sh wiring:"
 # The validation logic used to live as inline `node -e` inside release.sh,

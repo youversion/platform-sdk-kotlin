@@ -95,8 +95,8 @@ async function main() {
   }
 
   const titleType = title.match(/^(\w+)/)?.[1];
-  const sdkFiles = git(repo, ["diff", "--name-only", `${base}...${head}`])
-    .split("\n")
+  const sdkFiles = git(repo, ["diff", "--no-renames", "--name-only", "-z", `${base}...${head}`])
+    .split("\0")
     .filter((path) => SDK_PATH.test(path));
   const titleRelease = await releaseType([{ hash: "title", message: title }]);
   if (NON_RELEASE_TYPES.has(titleType) && titleRelease !== "major" && sdkFiles.length > 0) {
