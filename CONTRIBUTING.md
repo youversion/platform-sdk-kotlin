@@ -257,6 +257,12 @@ and coverage reported with:
 
 `koverHtmlReport` is the local HTML review. `koverXmlReport` and `koverVerify` are the CI-style report and the per-module threshold check. Reports are under `build/reports/kover/`.
 
+CI also fails a PR when under 85% of the lines it changes in `platform-*/src/main` are covered. After `koverXmlReport`, check your branch and list its uncovered lines with:
+
+```bash
+node scripts/check-diff-coverage.mjs --base origin/main
+```
+
 ### Public API
 
 The published modules (`platform-core`, `platform-ui`, `platform-reader`) have their public API recorded in

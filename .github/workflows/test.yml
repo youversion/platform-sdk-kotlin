@@ -8,8 +8,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # Depth 2 brings the merge commit's base parent, which the diff coverage step compares against.
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - name: Set up JDK
         uses: actions/setup-java@v4
@@ -46,6 +49,12 @@ jobs:
 
       - name: Verify per-module coverage thresholds
         run: ./gradlew koverVerify --continue
+
+      # The module floor averages over a whole module, so this also fails when the lines the PR
+      # changes in platform-*/src/main are under 85% covered. HEAD^1 is the base the PR merges into.
+      - name: Verify diff coverage on changed SDK lines
+        if: ${{ !cancelled() && steps.tests.outcome == 'success' }}
+        run: node scripts/check-diff-coverage.mjs --base HEAD^1
 
       - name: Save PR number
         if: ${{ !cancelled() && steps.tests.outcome == 'success' }}
