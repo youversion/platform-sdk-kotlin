@@ -80,6 +80,10 @@ gradlePlugin {
             id = "youversion.hardcoded-ui-strings"
             implementationClass = "com.youversion.platform.buildlogic.HardcodedUiStringsConventionPlugin"
         }
+        register("moduleBoundaries") {
+            id = "youversion.module-boundaries"
+            implementationClass = "com.youversion.platform.buildlogic.ModuleBoundariesConventionPlugin"
+        }
         register("spotless") {
             id = "youversion.spotless"
             implementationClass = "com.youversion.platform.buildlogic.SpotlessConventionPlugin"

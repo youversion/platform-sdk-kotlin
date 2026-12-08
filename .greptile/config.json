@@ -32,15 +32,6 @@
       "enabled": true
     },
     {
-      "id": "reader-core-api-ui-implementation",
-      "rule": "platform-reader declares api(projects.platformCore) because BibleReader takes a BibleReference, and implementation(projects.platformUi) because platform-ui does not appear in public signatures. Flag a change that uses implementation for platform-core or api for platform-ui.",
-      "scope": [
-        "platform-reader/build.gradle.kts"
-      ],
-      "severity": "low",
-      "enabled": true
-    },
-    {
       "id": "permission-grant-not-revoked",
       "rule": "A grant cannot be revoked while the same user stays signed in. Flag a new clear of grantedPermissionValues outside the three existing sites: configure when !keepsStoredSession, saveAuthData when the tokens name a different session, and clearAuthData on sign-out.",
       "scope": [
