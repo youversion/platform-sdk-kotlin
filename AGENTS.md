@@ -89,6 +89,7 @@ Consumer docs: README.md and https://developers.youversion.com/sdks/kotlin.
 
 ## Pull requests
 
+- Before opening a PR and before every push to one, follow `.agents/skills/pre-pr-self-review/SKILL.md`.
 - Fill in every line of `.github/pull_request_template.md`. Each claim in the PR body must match the diff.
 - The PR title becomes the squash commit subject. It is a conventional commit whose type is at least the highest `feat`, `fix`, `perf`, or `!` in the branch's commits. A revert of a commit outside the branch counts as a `fix`, and a commit the branch reverts and does not re-apply does not count. The Check PR Title job enforces this. Never title SDK code changes `chore`, `docs`, or `ci` unless the title is breaking, as in `chore!:`.
 - Design: Tim Watson approves a new UI surface, or a variant Figma does not show, before merge. Brenden approves smaller deviations from Figma. The sample app is exempt.
