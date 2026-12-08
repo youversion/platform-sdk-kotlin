@@ -9,21 +9,9 @@ Run this before you open a pull request and again before every push to one. A re
 
 ## 1. Run the local checks
 
-Run every check CI runs. Each must pass before you push:
+The workflows in the `.github/workflows` directory that run on `pull_request` are the list of checks; CONTRIBUTING.md explains each one and its local command. Read them, then run every Gradle task and script they use to check code, such as tests, detekt, formatting, the public API, module boundaries, coverage, and localization. Each must pass before you push. Skip only the steps CI alone can run, such as BrowserStack builds, commit-message and PR-title linting, and release signoff, and still run the other steps in the same workflow, such as `bash scripts/test-release-scripts.sh` next to the commit lint. Run a workflow that filters on paths only when the PR changes one of those paths.
 
-```bash
-./gradlew spotlessCheck
-./gradlew -p build-logic spotlessCheck
-./gradlew apiCheck
-./gradlew verifyModuleBoundaries
-bash scripts/check-no-public-data-classes.sh
-./gradlew verifyNoHardcodedUiStrings
-./gradlew testDebugUnitTest
-./gradlew -p build-logic test
-./gradlew koverVerify
-```
-
-Also run `./gradlew detekt` when `./gradlew tasks --all` lists it. When the `.github/workflows` directory runs a check this list does not name, run that check too.
+CI runs the diff-coverage script on its merge commit with `--base HEAD^1`. Locally, run `./gradlew koverXmlReport` first, then `node scripts/check-diff-coverage.mjs --base origin/<base>`, where `<base>` is the branch the PR targets, as in step 3.
 
 When `apiCheck` fails, read its diff before running `apiDump`. A removal or signature change you did not intend is a break.
 
@@ -33,7 +21,7 @@ For each behavior change and bug fix, undo the change in the source file, keepin
 
 Undo only the change under test, by editing the source file, and leave the rest of the branch in place. For a new class or function, keep it and change its body back to the old behavior. The test must compile and then fail when it runs; a compile error proves nothing. Do not use `git stash`: the user may keep their own stashes, and popping the wrong one loses work.
 
-Test each side of every branch and fallback: `?:`, `else`, `catch`, empty, and null and blank as separate cases.
+Apply the Tests rules in AGENTS.md, including each side of every branch and fallback.
 
 ### Test what a narrowing lets through
 
