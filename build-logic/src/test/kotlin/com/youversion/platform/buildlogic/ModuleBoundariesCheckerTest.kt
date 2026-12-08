@@ -26,14 +26,15 @@ class ModuleBoundariesCheckerTest {
         val root = cleanProject()
         root.write(
             "platform-core/build.gradle.kts",
-            "dependencies {\n    implementation(libs.androidx.compose.ui)\n}\n",
+            "dependencies {\n    implementation(libs.androidx.compose.ui)\n}\nandroid { buildFeatures { compose = true } }\n",
         )
 
         val violations = ModuleBoundariesChecker(root).violations()
 
-        assertEquals(1, violations.size)
-        assertEquals("platform-core/build.gradle.kts", violations.first().relativePath)
-        assertEquals(2, violations.first().lineNumber)
+        assertEquals(
+            listOf("platform-core/build.gradle.kts:2", "platform-core/build.gradle.kts:4"),
+            violations.map { "${it.relativePath}:${it.lineNumber}" },
+        )
     }
 
     @Test
@@ -62,16 +63,16 @@ class ModuleBoundariesCheckerTest {
         val root = cleanProject()
         root.write(
             "platform-reader/build.gradle.kts",
-            "dependencies {\n    api(projects.platformCore)\n    api(projects.platformUi)\n}\n",
+            "dependencies {\n    api(projects.platformCore)\n    api(projects.platformUi)\n    debugApi(projects.platformUi)\n}\n",
         )
 
         val violations = ModuleBoundariesChecker(root).violations()
 
-        assertEquals(listOf(3), violations.map { it.lineNumber })
+        assertEquals(listOf(3, 4), violations.map { it.lineNumber })
     }
 
     @Test
-    fun readerHidingPlatformCoreWithImplementation_isFlagged() {
+    fun readerHidingPlatformCoreWithImplementation_isFlaggedAsMissingApi() {
         val root = cleanProject()
         root.write(
             "platform-reader/build.gradle.kts",
@@ -80,7 +81,10 @@ class ModuleBoundariesCheckerTest {
 
         val violations = ModuleBoundariesChecker(root).violations()
 
-        assertEquals(listOf(2), violations.map { it.lineNumber })
+        assertEquals(
+            listOf("1: platform-reader declares api(projects.platformCore)"),
+            violations.map { "${it.lineNumber}: ${it.rule}" },
+        )
     }
 
     @Test
@@ -147,14 +151,14 @@ class ModuleBoundariesCheckerTest {
     }
 
     @Test
-    fun readerMultilineImplementationOfPlatformCore_isFlaggedAtItsFirstLine() {
+    fun readerMultilineApiOfPlatformUi_isFlaggedAtItsFirstLine() {
         val root = cleanProject()
         root.write(
             "platform-reader/build.gradle.kts",
-            "dependencies {\n    implementation(\n        projects.platformCore,\n    )\n    implementation(projects.platformUi)\n}\n",
+            "dependencies {\n    api(\n        projects.platformCore,\n    )\n    api(\n        projects.platformUi,\n    )\n}\n",
         )
 
-        assertEquals(listOf(2), ModuleBoundariesChecker(root).violations().map { it.lineNumber })
+        assertEquals(listOf(5), ModuleBoundariesChecker(root).violations().map { it.lineNumber })
     }
 
     @Test
@@ -162,7 +166,11 @@ class ModuleBoundariesCheckerTest {
         val root = cleanProject()
         root.write(
             "platform-reader/build.gradle.kts",
-            "dependencies {\n    api(project(\":platform-core\"))\n    api(project(\":platform-ui\"))\n}\n",
+            "dependencies {\n    api(project(\":platform-core\"))\n    api(project(path = \":platform-ui\"))\n}\n",
+        )
+        root.write(
+            "platform-core/build.gradle.kts",
+            "dependencies {\n    implementation(project(\":platform-ui\"))\n}\n",
         )
         root.write(
             "platform-ui/build.gradle.kts",
@@ -170,7 +178,11 @@ class ModuleBoundariesCheckerTest {
         )
 
         assertEquals(
-            listOf("platform-reader/build.gradle.kts:3", "platform-ui/build.gradle.kts:2"),
+            listOf(
+                "platform-core/build.gradle.kts:2",
+                "platform-reader/build.gradle.kts:3",
+                "platform-ui/build.gradle.kts:2",
+            ),
             ModuleBoundariesChecker(root).violations().map { "${it.relativePath}:${it.lineNumber}" },
         )
     }
@@ -214,7 +226,11 @@ class ModuleBoundariesCheckerTest {
 
     private fun cleanProject(): File {
         val root = createTempDirectory("module-boundaries").toFile().also(tempRoots::add)
-        root.write("platform-core/build.gradle.kts", "dependencies {\n    api(libs.kotlin.coroutines)\n}\n")
+        root.write(
+            "platform-core/build.gradle.kts",
+            "description = \"Bible data for apps with or without Jetpack Compose.\"\n" +
+                "dependencies {\n    api(libs.kotlin.coroutines)\n}\n",
+        )
         root.write(
             "platform-ui/build.gradle.kts",
             "dependencies {\n    api(projects.platformCore)\n    api(libs.androidx.compose.ui)\n}\n",

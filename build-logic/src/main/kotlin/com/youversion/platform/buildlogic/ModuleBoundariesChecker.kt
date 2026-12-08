@@ -26,7 +26,7 @@ internal class ModuleBoundariesChecker(
                 paths = { listOf(it.resolve("platform-core/build.gradle.kts")) },
                 pattern =
                     Regex(
-                        """compose|projects\.platform(Ui|Reader)\b|":platform-(ui|reader)"""",
+                        """[.:]compose\b|\bcompose\s*=|projects\.platform(Ui|Reader)\b|":platform-(ui|reader)"""",
                         RegexOption.IGNORE_CASE,
                     ),
             ),
@@ -36,12 +36,18 @@ internal class ModuleBoundariesChecker(
                 pattern = Regex("""projects\.platformReader\b|":platform-reader""""),
             ),
             Check(
-                rule = "platform-reader uses api() for platform-core and implementation for platform-ui",
+                rule = "platform-reader declares api(projects.platformCore)",
+                paths = { listOf(it.resolve("platform-reader/build.gradle.kts")) },
+                pattern = Regex("""\bapi\(\s*(projects\.platformCore\b|project\([^)]*":platform-core")"""),
+                isRequired = true,
+            ),
+            Check(
+                rule = "platform-reader uses implementation, not api(), for platform-ui",
                 paths = { listOf(it.resolve("platform-reader/build.gradle.kts")) },
                 pattern =
                     Regex(
-                        """\bapi\(\s*(projects\.platformUi\b|project\(\s*":platform-ui"\s*\))""" +
-                            """|\bimplementation\(\s*(projects\.platformCore\b|project\(\s*":platform-core"\s*\))""",
+                        """\b\w*api\(\s*(projects\.platformUi\b|project\([^)]*":platform-ui")""",
+                        RegexOption.IGNORE_CASE,
                     ),
             ),
             Check(
@@ -67,6 +73,7 @@ internal class ModuleBoundariesChecker(
     /**
      * Returns every line where a declaration that breaks a module rule starts, sorted by file and line.
      * A declaration may span several lines. Line and block comments are skipped; string literals are not.
+     * A required declaration that is missing is reported at line 1 of its file.
      */
     fun violations(): List<ModuleBoundaryViolation> =
         checks
@@ -78,18 +85,26 @@ internal class ModuleBoundariesChecker(
                         stringOrComment.replace(text) { match ->
                             if (match.value.startsWith("\"")) match.value else match.value.replace(Regex("[^\n]"), " ")
                         }
-                    check.pattern
-                        .findAll(code)
-                        .map { code.substring(0, it.range.first).count { char -> char == '\n' } }
-                        .distinct()
-                        .map { index ->
-                            ModuleBoundaryViolation(
-                                relativePath = file.relativeTo(projectRoot).invariantSeparatorsPath,
-                                lineNumber = index + 1,
-                                lineContent = lines[index].trim(),
-                                rule = check.rule,
-                            )
-                        }.toList()
+                    val startIndexes =
+                        check.pattern
+                            .findAll(code)
+                            .map { code.substring(0, it.range.first).count { char -> char == '\n' } }
+                            .distinct()
+                            .toList()
+                    val violationIndexes =
+                        when {
+                            !check.isRequired -> startIndexes
+                            startIndexes.isEmpty() -> listOf(0)
+                            else -> emptyList()
+                        }
+                    violationIndexes.map { index ->
+                        ModuleBoundaryViolation(
+                            relativePath = file.relativeTo(projectRoot).invariantSeparatorsPath,
+                            lineNumber = index + 1,
+                            lineContent = lines[index].trim(),
+                            rule = check.rule,
+                        )
+                    }
                 }
             }.sortedWith(compareBy({ it.relativePath }, { it.lineNumber }))
 
@@ -97,5 +112,6 @@ internal class ModuleBoundariesChecker(
         val rule: String,
         val paths: (File) -> List<File>,
         val pattern: Regex,
+        val isRequired: Boolean = false,
     )
 }
