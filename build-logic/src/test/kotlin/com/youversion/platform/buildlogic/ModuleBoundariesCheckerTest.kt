@@ -146,6 +146,72 @@ class ModuleBoundariesCheckerTest {
         assertTrue(ModuleBoundariesChecker(root).violations().isEmpty())
     }
 
+    @Test
+    fun readerMultilineImplementationOfPlatformCore_isFlaggedAtItsFirstLine() {
+        val root = cleanProject()
+        root.write(
+            "platform-reader/build.gradle.kts",
+            "dependencies {\n    implementation(\n        projects.platformCore,\n    )\n    implementation(projects.platformUi)\n}\n",
+        )
+
+        assertEquals(listOf(2), ModuleBoundariesChecker(root).violations().map { it.lineNumber })
+    }
+
+    @Test
+    fun projectPathNotation_isFlagged() {
+        val root = cleanProject()
+        root.write(
+            "platform-reader/build.gradle.kts",
+            "dependencies {\n    api(project(\":platform-core\"))\n    api(project(\":platform-ui\"))\n}\n",
+        )
+        root.write(
+            "platform-ui/build.gradle.kts",
+            "dependencies {\n    implementation(project(\":platform-reader\"))\n}\n",
+        )
+
+        assertEquals(
+            listOf("platform-reader/build.gradle.kts:3", "platform-ui/build.gradle.kts:2"),
+            ModuleBoundariesChecker(root).violations().map { "${it.relativePath}:${it.lineNumber}" },
+        )
+    }
+
+    @Test
+    fun ruleNamedOnlyInBlockComments_isNotFlagged() {
+        val root = cleanProject()
+        root.write(
+            "platform-core/build.gradle.kts",
+            "/* No Compose dependencies here. */\ndependencies {\n    /*\n    No Compose either.\n    */\n" +
+                "    api(libs.kotlin.coroutines)\n}\n",
+        )
+
+        assertTrue(ModuleBoundariesChecker(root).violations().isEmpty())
+    }
+
+    @Test
+    fun violationBetweenTwoGlobStrings_isFlagged() {
+        val root = cleanProject()
+        root.write(
+            "platform-core/build.gradle.kts",
+            "tasks.test { exclude(\"**/*Test*\") }\n" +
+                "dependencies {\n    implementation(libs.androidx.compose.ui)\n}\n" +
+                "kover { filters { excludes { classes(\"**/BuildConfig*\") } } }\n",
+        )
+
+        assertEquals(listOf(3), ModuleBoundariesChecker(root).violations().map { it.lineNumber })
+    }
+
+    @Test
+    fun violationAfterBlockCommentAndGlobString_keepsItsLineNumber() {
+        val root = cleanProject()
+        root.write(
+            "platform-core/build.gradle.kts",
+            "/* Core only. */\nkover { excludes(\"**/*Test*\") }\ndependencies {\n" +
+                "    implementation(projects.platformUi)\n}\n/* End. */\n",
+        )
+
+        assertEquals(listOf(4), ModuleBoundariesChecker(root).violations().map { it.lineNumber })
+    }
+
     private fun cleanProject(): File {
         val root = createTempDirectory("module-boundaries").toFile().also(tempRoots::add)
         root.write("platform-core/build.gradle.kts", "dependencies {\n    api(libs.kotlin.coroutines)\n}\n")
