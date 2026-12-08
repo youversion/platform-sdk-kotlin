@@ -26,19 +26,20 @@ internal class ModuleBoundariesChecker(
                 paths = { listOf(it.resolve("platform-core/build.gradle.kts")) },
                 pattern =
                     Regex(
-                        """[.:]compose\b|\bcompose\s*=|projects\.platform(Ui|Reader)\b|":platform-(ui|reader)"""",
+                        """[.:-]compose\b|\bcompose\s*=\s*true\b|projects\.platform(Ui|Reader)\b""" +
+                            """|project\([^)]*":platform-(ui|reader)"""",
                         RegexOption.IGNORE_CASE,
                     ),
             ),
             Check(
                 rule = "platform-ui never depends on platform-reader",
                 paths = { listOf(it.resolve("platform-ui/build.gradle.kts")) },
-                pattern = Regex("""projects\.platformReader\b|":platform-reader""""),
+                pattern = Regex("""projects\.platformReader\b|project\([^)]*":platform-reader""""),
             ),
             Check(
                 rule = "platform-reader declares api(projects.platformCore)",
                 paths = { listOf(it.resolve("platform-reader/build.gradle.kts")) },
-                pattern = Regex("""\bapi\(\s*(projects\.platformCore\b|project\([^)]*":platform-core")"""),
+                pattern = Regex("""\bapi"?\s*[(,]\s*(projects\.platformCore\b|project\([^)]*":platform-core")"""),
                 isRequired = true,
             ),
             Check(
@@ -46,7 +47,7 @@ internal class ModuleBoundariesChecker(
                 paths = { listOf(it.resolve("platform-reader/build.gradle.kts")) },
                 pattern =
                     Regex(
-                        """\b\w*api\(\s*(projects\.platformUi\b|project\([^)]*":platform-ui")""",
+                        """\b\w*api"?\s*[(,]\s*(projects\.platformUi\b|project\([^)]*":platform-ui")""",
                         RegexOption.IGNORE_CASE,
                     ),
             ),
@@ -68,22 +69,32 @@ internal class ModuleBoundariesChecker(
             ),
         )
 
-    private val stringOrComment = Regex(""""(\\.|[^"\\\n])*"|//[^\n]*|/\*[\s\S]*?\*/""")
+    private val stringOrCommentPattern =
+        Regex("\"\"\"[\\s\\S]*?\"\"\"|\"(\\\\.|[^\"\\\\\\n])*\"|//[^\\n]*|/\\*[\\s\\S]*?\\*/")
 
     /**
      * Returns every line where a declaration that breaks a module rule starts, sorted by file and line.
-     * A declaration may span several lines. Line and block comments are skipped; string literals are not.
-     * A required declaration that is missing is reported at line 1 of its file.
+     * A declaration may span several lines. Comments and triple-quoted strings, such as a pom description,
+     * are skipped; other string literals are not, so `project(":platform-ui")` still counts.
+     * A required declaration that is missing is reported at line 1 of its file, and a checked file that
+     * is missing is reported at line 1 of its expected path.
      */
     fun violations(): List<ModuleBoundaryViolation> =
         checks
             .flatMap { check ->
-                check.paths(projectRoot).filter { it.isFile }.flatMap { file ->
+                check.paths(projectRoot).flatMap { file ->
+                    val relativePath = file.relativeTo(projectRoot).invariantSeparatorsPath
+                    if (!file.isFile) {
+                        return@flatMap listOf(
+                            ModuleBoundaryViolation(relativePath, 1, "", "${check.rule}; the file is missing"),
+                        )
+                    }
                     val text = file.readText()
                     val lines = text.lines()
                     val code =
-                        stringOrComment.replace(text) { match ->
-                            if (match.value.startsWith("\"")) match.value else match.value.replace(Regex("[^\n]"), " ")
+                        stringOrCommentPattern.replace(text) { match ->
+                            val isSingleLineString = match.value.startsWith("\"") && !match.value.startsWith("\"\"\"")
+                            if (isSingleLineString) match.value else match.value.replace(Regex("[^\n]"), " ")
                         }
                     val startIndexes =
                         check.pattern
@@ -99,7 +110,7 @@ internal class ModuleBoundariesChecker(
                         }
                     violationIndexes.map { index ->
                         ModuleBoundaryViolation(
-                            relativePath = file.relativeTo(projectRoot).invariantSeparatorsPath,
+                            relativePath = relativePath,
                             lineNumber = index + 1,
                             lineContent = lines[index].trim(),
                             rule = check.rule,

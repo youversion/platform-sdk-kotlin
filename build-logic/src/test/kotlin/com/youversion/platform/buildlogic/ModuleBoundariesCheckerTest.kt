@@ -26,13 +26,19 @@ class ModuleBoundariesCheckerTest {
         val root = cleanProject()
         root.write(
             "platform-core/build.gradle.kts",
-            "dependencies {\n    implementation(libs.androidx.compose.ui)\n}\nandroid { buildFeatures { compose = true } }\n",
+            "dependencies {\n    implementation(libs.androidx.compose.ui)\n" +
+                "    implementation(\"androidx.activity:activity-compose:1.13.0\")\n}\n" +
+                "android { buildFeatures { compose = true } }\n",
         )
 
         val violations = ModuleBoundariesChecker(root).violations()
 
         assertEquals(
-            listOf("platform-core/build.gradle.kts:2", "platform-core/build.gradle.kts:4"),
+            listOf(
+                "platform-core/build.gradle.kts:2",
+                "platform-core/build.gradle.kts:3",
+                "platform-core/build.gradle.kts:5",
+            ),
             violations.map { "${it.relativePath}:${it.lineNumber}" },
         )
     }
@@ -63,12 +69,13 @@ class ModuleBoundariesCheckerTest {
         val root = cleanProject()
         root.write(
             "platform-reader/build.gradle.kts",
-            "dependencies {\n    api(projects.platformCore)\n    api(projects.platformUi)\n    debugApi(projects.platformUi)\n}\n",
+            "dependencies {\n    add(\"api\", projects.platformCore)\n    api(projects.platformUi)\n" +
+                "    debugApi(projects.platformUi)\n    add(\"api\", projects.platformUi)\n    \"api\"(projects.platformUi)\n}\n",
         )
 
         val violations = ModuleBoundariesChecker(root).violations()
 
-        assertEquals(listOf(3, 4), violations.map { it.lineNumber })
+        assertEquals(listOf(3, 4, 5, 6), violations.map { it.lineNumber })
     }
 
     @Test
@@ -224,11 +231,43 @@ class ModuleBoundariesCheckerTest {
         assertEquals(listOf(4), ModuleBoundariesChecker(root).violations().map { it.lineNumber })
     }
 
+    @Test
+    fun proseInTripleQuotedPomDescriptions_isIgnored() {
+        val root = cleanProject()
+        root.write(
+            "platform-core/build.gradle.kts",
+            "evaluationDependsOn(\":platform-ui\")\npom {\n    description =\n        \"\"\"\n" +
+                "        Contains no androidx.compose dependency; platform-ui owns Compose.\n        \"\"\".trimIndent()\n}\n",
+        )
+        root.write(
+            "platform-reader/build.gradle.kts",
+            "dependencies {\n    implementation(projects.platformCore)\n    implementation(projects.platformUi)\n}\n" +
+                "pom {\n    description = \"\"\"Declares api(projects.platformCore).\"\"\"\n}\n",
+        )
+
+        assertEquals(
+            listOf("platform-reader/build.gradle.kts:1: platform-reader declares api(projects.platformCore)"),
+            ModuleBoundariesChecker(root).violations().map { "${it.relativePath}:${it.lineNumber}: ${it.rule}" },
+        )
+    }
+
+    @Test
+    fun missingCheckedFile_isFlagged() {
+        val root = cleanProject()
+        root.resolve("examples/sample-android/build.gradle.kts").delete()
+
+        assertEquals(
+            listOf("examples/sample-android/build.gradle.kts:1"),
+            ModuleBoundariesChecker(root).violations().map { "${it.relativePath}:${it.lineNumber}" },
+        )
+    }
+
     private fun cleanProject(): File {
         val root = createTempDirectory("module-boundaries").toFile().also(tempRoots::add)
         root.write(
             "platform-core/build.gradle.kts",
             "description = \"Bible data for apps with or without Jetpack Compose.\"\n" +
+                "android { buildFeatures { compose = false } }\n" +
                 "dependencies {\n    api(libs.kotlin.coroutines)\n}\n",
         )
         root.write(
