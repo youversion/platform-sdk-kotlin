@@ -2,6 +2,7 @@
 <!-- Synced from platform-localization dist/android — do not edit manually -->
 <resources>
     <string name="yv_active_language_versions_header">%1$s Versiuni (%2$s)</string>
+    <string name="yv_add_highlight_aria_label">Adaugă evidențiere %1$s</string>
     <string name="yv_agree_and_download">Acceptați și descărcați</string>
     <string name="yv_all">Toate</string>
     <string name="yv_all_languages_heading">Toate limbile</string>
@@ -23,7 +24,7 @@
     <string name="yv_bible_version_load_error">Eroare la încărcarea versiunii Bibliei</string>
     <string name="yv_bible_versions_heading">Versiuni ale Bibliei</string>
     <string name="yv_books_heading">Cărți</string>
-    <string name="yv_cancel">Anulare</string>
+    <string name="yv_cancel">Anulați</string>
     <string name="yv_change_line_spacing_aria_label">Schimbați spațierea dintre rânduri</string>
     <string name="yv_clear_search">Șterge căutarea</string>
     <string name="yv_close">Închide</string>
@@ -40,9 +41,15 @@
     <string name="yv_footnote_aria_label">Notă de subsol</string>
     <string name="yv_full_chapter">Capitol Complet</string>
     <string name="yv_generic_request_error_body">Această solicitare nu poate fi finalizată în acest moment.</string>
+    <string name="yv_highlight_blue">albastru</string>
+    <string name="yv_highlight_green">verde</string>
+    <string name="yv_highlight_orange">portocaliu</string>
+    <string name="yv_highlight_pink">roz</string>
+    <string name="yv_highlight_purple">mov</string>
+    <string name="yv_highlight_yellow">galben</string>
     <string name="yv_increase_font_size_aria_label">Măriți dimensiunea fontului</string>
     <string name="yv_inter_font_name">Inter</string>
-    <string name="yv_language">Language</string>
+    <string name="yv_language">Limbă</string>
     <string name="yv_learn_more">Află mai multe</string>
     <string name="yv_loading">Se încarcă</string>
     <string name="yv_maybe_later">Poate mai târziu</string>
@@ -64,6 +71,7 @@
     <string name="yv_previous_chapter_aria_label">Capitolul anterior</string>
     <string name="yv_recently_used_versions_heading">Versiuni recente</string>
     <string name="yv_regional">Regional</string>
+    <string name="yv_remove_highlight_aria_label">Elimină evidențierea %1$s</string>
     <string name="yv_retry">Reîncearcă</string>
     <string name="yv_search">Căutare</string>
     <string name="yv_search_bible_versions">Caută versiuni</string>
@@ -71,6 +79,7 @@
     <string name="yv_search_versions">Caută versiuni</string>
     <string name="yv_select_language">Selectați o Limbă</string>
     <string name="yv_share">Distribuie</string>
+    <string name="yv_show_more">Mai multe</string>
     <string name="yv_sign_in">Conectare</string>
     <string name="yv_sign_in_button_full">Conectează-te cu</string>
     <string name="yv_sign_in_error_message">Nu am putut să vă conectăm în acest moment. Vă rugăm să încercați din nou.</string>

@@ -9,7 +9,6 @@
     <string name="yv_highlight_color_purple">pers</string>
     <string name="yv_highlight_color_yellow">geel</string>
     <string name="yv_intro_chapter_label">Inleiding</string>
-    <string name="yv_line_spacing_label">Reëlspasiëring</string>
     <string name="yv_reader_menu_font_settings">Lettertipe &amp; instellings</string>
     <string name="yv_theme_selected">Gekies</string>
     <string name="yv_verse_action_add_highlight">Voeg %1$s kleurmerk by</string>

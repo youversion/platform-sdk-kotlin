@@ -9,6 +9,9 @@
     <string name="yv_all_languages_tab">All (%1$s)</string>
     <string name="yv_all_versions_heading">All Versions</string>
     <string name="yv_alphabetical">Alphabetical</string>
+    <string name="yv_audio_sleep_timer">Sleep Timer</string>
+    <string name="yv_audio_sleep_timer_off">Off</string>
+    <string name="yv_audio_switch_narrator">Switch Narrator</string>
     <string name="yv_back">Back</string>
     <string name="yv_back_to_bible_versions_aria_label">Back to Bible versions</string>
     <string name="yv_bible_app">Bible App</string>
@@ -96,6 +99,8 @@
     <string name="yv_search_versions">Search Versions</string>
     <string name="yv_select_language">Select a Language</string>
     <string name="yv_share">Share</string>
+    <string name="yv_show_less">Less</string>
+    <string name="yv_show_more">More</string>
     <string name="yv_sign_in">Sign in</string>
     <string name="yv_sign_in_button_full">Sign in with</string>
     <string name="yv_sign_in_error_message">We were unable to sign you in at this time. Please try again.</string>

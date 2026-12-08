@@ -2,6 +2,7 @@
 <!-- Synced from platform-localization dist/android — do not edit manually -->
 <resources>
     <string name="yv_active_language_versions_header">%1$s utgaver (%2$s)</string>
+    <string name="yv_add_highlight_aria_label">Legg til %1$s utheving</string>
     <string name="yv_agree_and_download">Godta og last ned</string>
     <string name="yv_all">Alle</string>
     <string name="yv_all_languages_heading">Alle språk</string>
@@ -29,9 +30,9 @@
     <string name="yv_close">Lukk</string>
     <string name="yv_close_search_bar">Lukk søkefeltet</string>
     <string name="yv_copy">Kopier</string>
-    <string name="yv_data_exchange_continue">Continue</string>
-    <string name="yv_data_exchange_highlights_explanation">YouVersion will ask you to grant access before highlights can be saved.</string>
-    <string name="yv_data_exchange_highlights_question">Tillat denne appen å lagre markeringer hos YouVersion?</string>
+    <string name="yv_data_exchange_continue">Fortsett</string>
+    <string name="yv_data_exchange_highlights_explanation">YouVersion vil be deg om å gi tilgang før markeringer kan lagres.</string>
+    <string name="yv_data_exchange_highlights_question">Vil du tillate at denne appen lagrer markeringer i YouVersion?</string>
     <string name="yv_decrease_font_size_aria_label">Reduser skriftstørrelse</string>
     <string name="yv_done">Ferdig</string>
     <string name="yv_error">Feil</string>
@@ -40,6 +41,12 @@
     <string name="yv_footnote_aria_label">Fotnote</string>
     <string name="yv_full_chapter">Les hele kapittelet</string>
     <string name="yv_generic_request_error_body">Denne forespørselen kan ikke fullføres akkurat nå.</string>
+    <string name="yv_highlight_blue">blå</string>
+    <string name="yv_highlight_green">grønn</string>
+    <string name="yv_highlight_orange">oransje</string>
+    <string name="yv_highlight_pink">rosa</string>
+    <string name="yv_highlight_purple">lilla</string>
+    <string name="yv_highlight_yellow">gul</string>
     <string name="yv_increase_font_size_aria_label">Øk skriftstørrelse</string>
     <string name="yv_inter_font_name">Inter</string>
     <string name="yv_language">Språk</string>
@@ -64,6 +71,7 @@
     <string name="yv_previous_chapter_aria_label">Forrige kapittel</string>
     <string name="yv_recently_used_versions_heading">Nylige utgaver</string>
     <string name="yv_regional">Regional</string>
+    <string name="yv_remove_highlight_aria_label">Fjern %1$s markering</string>
     <string name="yv_retry">Prøv igjen</string>
     <string name="yv_search">Søk</string>
     <string name="yv_search_bible_versions">Søk i utgaver</string>
@@ -71,21 +79,21 @@
     <string name="yv_search_versions">Søk i utgaver</string>
     <string name="yv_select_language">Velg et språk</string>
     <string name="yv_share">Del</string>
+    <string name="yv_show_more">Mer</string>
     <string name="yv_sign_in">Logg inn</string>
     <string name="yv_sign_in_button_full">Logg inn med</string>
     <string name="yv_sign_in_error_message">Du kunne ikke logge inn akkurat nå. Prøv på nytt.</string>
     <string name="yv_sign_in_error_title">Innlogging mislyktes</string>
-    <string name="yv_sign_in_introducing">INTRODUCING</string>
-    <string name="yv_sign_in_no_button">No Thanks</string>
+    <string name="yv_sign_in_introducing">VI PRESENTERER</string>
+    <string name="yv_sign_in_no_button">Nei takk</string>
     <string name="yv_sign_in_prompt_paragraph">**%1$s** ønsker å koble til YouVersion **Bibelappen✱-kontoen din. Dette lar dem se og samhandle med aktiviteten din i Bibelappen. Vil du fortsette?</string>
-    <string name="yv_sign_in_yes_button">Yes Please</string>
+    <string name="yv_sign_in_yes_button">Ja, gjerne</string>
     <string name="yv_sign_out">Logg ut</string>
     <string name="yv_sign_out_confirmation_message">Er du sikker på at du vil logge ut av YouVersion? Du må logge inn igjen for å få tilgang til markeringene dine.</string>
-    <string name="yv_sign_out_explanation">You\'ll need to sign in again to access your highlights.</string>
-    <string name="yv_sign_out_pending_highlights_confirm">Sign out anyway</string>
-    <string name="yv_sign_out_pending_highlights_explanation">Some of your highlights haven\'t been saved yet, and they will be lost if you sign out. Do you want to sign out anyway?</string>
-    <string name="yv_sign_out_pending_highlights_question">Save your highlights?</string>
-    <string name="yv_sign_out_question">Are you sure you want to sign out from YouVersion?</string>
+    <string name="yv_sign_out_pending_highlights_confirm">Logg ut likevel</string>
+    <string name="yv_sign_out_pending_highlights_explanation">Du har markeringer som ikke er lagret ennå. De vil gå tapt hvis du logger ut. Vil du logge ut likevel?</string>
+    <string name="yv_sign_out_pending_highlights_question">Lagre markeringene dine?</string>
+    <string name="yv_sign_out_question">Er du sikker på at du vil logge ut fra YouVersion?</string>
     <string name="yv_suggested">Foreslått</string>
     <string name="yv_traditional">Tradisjonell</string>
     <string name="yv_untitled_serif_font_name">Untitled Serif</string>

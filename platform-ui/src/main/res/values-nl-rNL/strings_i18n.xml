@@ -2,6 +2,7 @@
 <!-- Synced from platform-localization dist/android — do not edit manually -->
 <resources>
     <string name="yv_active_language_versions_header">%1$s vertalingen (%2$s)</string>
+    <string name="yv_add_highlight_aria_label">%1$s markering toevoegen</string>
     <string name="yv_agree_and_download">Akkoord en downloaden</string>
     <string name="yv_all">Alle</string>
     <string name="yv_all_languages_heading">Alle talen</string>
@@ -28,10 +29,8 @@
     <string name="yv_clear_search">Zoekopdracht wissen</string>
     <string name="yv_close">Sluiten</string>
     <string name="yv_close_search_bar">Sluit de zoekinvoer</string>
-    <string name="yv_copy">Copy</string>
-    <string name="yv_data_exchange_continue">Continue</string>
-    <string name="yv_data_exchange_highlights_explanation">YouVersion will ask you to grant access before highlights can be saved.</string>
-    <string name="yv_data_exchange_highlights_question">Allow this app to save highlights with YouVersion?</string>
+    <string name="yv_copy">Kopiëren</string>
+    <string name="yv_data_exchange_continue">Doorgaan</string>
     <string name="yv_decrease_font_size_aria_label">Lettergrootte verkleinen</string>
     <string name="yv_done">Gereed</string>
     <string name="yv_error">Fout</string>
@@ -40,9 +39,15 @@
     <string name="yv_footnote_aria_label">Voetnoot</string>
     <string name="yv_full_chapter">Volledig hoofdstuk</string>
     <string name="yv_generic_request_error_body">Dit verzoek kan nu niet worden voltooid.</string>
+    <string name="yv_highlight_blue">blauw</string>
+    <string name="yv_highlight_green">groen</string>
+    <string name="yv_highlight_orange">oranje</string>
+    <string name="yv_highlight_pink">roze</string>
+    <string name="yv_highlight_purple">paars</string>
+    <string name="yv_highlight_yellow">geel</string>
     <string name="yv_increase_font_size_aria_label">Lettergrootte vergroten</string>
     <string name="yv_inter_font_name">Inter</string>
-    <string name="yv_language">Language</string>
+    <string name="yv_language">Taal</string>
     <string name="yv_learn_more">Meer informatie</string>
     <string name="yv_loading">Laden</string>
     <string name="yv_maybe_later">Misschien later</string>
@@ -64,6 +69,7 @@
     <string name="yv_previous_chapter_aria_label">Vorig hoofdstuk</string>
     <string name="yv_recently_used_versions_heading">Recente vertalingen</string>
     <string name="yv_regional">Regionaal</string>
+    <string name="yv_remove_highlight_aria_label">%1$s markering verwijderen</string>
     <string name="yv_retry">Opnieuw proberen</string>
     <string name="yv_search">Zoeken</string>
     <string name="yv_search_bible_versions">Vertalingen zoeken</string>
@@ -71,21 +77,19 @@
     <string name="yv_search_versions">Vertalingen zoeken</string>
     <string name="yv_select_language">Selecteer een taal</string>
     <string name="yv_share">Delen</string>
-    <string name="yv_sign_in">Aanmelden</string>
+    <string name="yv_show_more">Meer</string>
+    <string name="yv_sign_in">Inloggen</string>
     <string name="yv_sign_in_button_full">Aanmelden met</string>
     <string name="yv_sign_in_error_message">We konden je op dit moment niet inloggen. Probeer het nog eens.</string>
     <string name="yv_sign_in_error_title">Aanmelden mislukt</string>
-    <string name="yv_sign_in_introducing">INTRODUCING</string>
-    <string name="yv_sign_in_no_button">No Thanks</string>
+    <string name="yv_sign_in_introducing">Introductie</string>
+    <string name="yv_sign_in_no_button">Nee, bedankt</string>
     <string name="yv_sign_in_prompt_paragraph">**%1$s** wil verbinding maken met je YouVersion **Bijbel App**-account. Hierdoor kan hij of zij je activiteiten in de Bijbel App bekijken en erop reageren. Wil je doorgaan?</string>
-    <string name="yv_sign_in_yes_button">Yes Please</string>
+    <string name="yv_sign_in_yes_button">Ja, graag</string>
     <string name="yv_sign_out">Afmelden</string>
     <string name="yv_sign_out_confirmation_message">Weet je zeker dat je je wilt afmelden bij YouVersion? Je moet je dan opnieuw aanmelden om je markeringen te kunnen bekijken.</string>
-    <string name="yv_sign_out_explanation">You\'ll need to sign in again to access your highlights.</string>
-    <string name="yv_sign_out_pending_highlights_confirm">Sign out anyway</string>
-    <string name="yv_sign_out_pending_highlights_explanation">Some of your highlights haven\'t been saved yet, and they will be lost if you sign out. Do you want to sign out anyway?</string>
-    <string name="yv_sign_out_pending_highlights_question">Save your highlights?</string>
-    <string name="yv_sign_out_question">Are you sure you want to sign out from YouVersion?</string>
+    <string name="yv_sign_out_explanation">Je moet je opnieuw aanmelden om je markeringen te kunnen bekijken.</string>
+    <string name="yv_sign_out_question">Weet je zeker dat je je wilt afmelden bij YouVersion?</string>
     <string name="yv_suggested">Voorgesteld</string>
     <string name="yv_traditional">Traditioneel</string>
     <string name="yv_untitled_serif_font_name">Untitled Serif</string>

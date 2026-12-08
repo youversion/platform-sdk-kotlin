@@ -31,7 +31,7 @@
     <string name="yv_close_search_bar">Cerrar el campo de búsqueda</string>
     <string name="yv_copy">Copiar</string>
     <string name="yv_data_exchange_continue">Continuar</string>
-    <string name="yv_data_exchange_highlights_explanation">YouVersion te pedirá que otorgues acceso antes de que se puedan guardar los resaltados.</string>
+    <string name="yv_data_exchange_highlights_explanation">YouVersion te pedirá que otorgues acceso antes de guardar los resaltados.</string>
     <string name="yv_data_exchange_highlights_question">¿Permitir que esta aplicación guarde resaltados en YouVersion?</string>
     <string name="yv_decrease_font_size_aria_label">Disminuir tamaño de letra</string>
     <string name="yv_done">Listo</string>
@@ -61,6 +61,7 @@
     <string name="yv_no_regional_languages_available">No hay idiomas regionales disponibles</string>
     <string name="yv_no_versions_found">No se encontraron versiones</string>
     <string name="yv_notes_added_note_on">Agregaste una nota el %1$s</string>
+    <string name="yv_notes_added_note_on_passage">Agregaste una nota el %1$s</string>
     <string name="yv_notes_delete">Eliminar</string>
     <string name="yv_notes_delete_message">Esta nota se eliminará de forma permanente. El texto de tu nota sin guardar se conservará.</string>
     <string name="yv_notes_delete_title">¿Eliminar la nota guardada?</string>
@@ -95,6 +96,8 @@
     <string name="yv_search_versions">Buscar Versiones</string>
     <string name="yv_select_language">Seleccionar un idioma</string>
     <string name="yv_share">Compartir</string>
+    <string name="yv_show_less">Menos</string>
+    <string name="yv_show_more">Más</string>
     <string name="yv_sign_in">Iniciar sesión</string>
     <string name="yv_sign_in_button_full">Iniciar sesión con</string>
     <string name="yv_sign_in_error_message">No pudimos iniciar tu sesión en este momento. Por favor, inténtalo de nuevo.</string>

@@ -2,6 +2,7 @@
 <!-- Synced from platform-localization dist/android — do not edit manually -->
 <resources>
     <string name="yv_active_language_versions_header">%1$s Versões (%2$s)</string>
+    <string name="yv_add_highlight_aria_label">Adicionar destaque de %1$s</string>
     <string name="yv_agree_and_download">Concordar e Baixar</string>
     <string name="yv_all">Todos</string>
     <string name="yv_all_languages_heading">Todos os Idiomas</string>
@@ -40,6 +41,12 @@
     <string name="yv_footnote_aria_label">Nota de rodapé</string>
     <string name="yv_full_chapter">Capítulo Completo</string>
     <string name="yv_generic_request_error_body">Esta solicitação não pode ser concluída agora.</string>
+    <string name="yv_highlight_blue">azul</string>
+    <string name="yv_highlight_green">verde</string>
+    <string name="yv_highlight_orange">laranja</string>
+    <string name="yv_highlight_pink">rosa</string>
+    <string name="yv_highlight_purple">roxo</string>
+    <string name="yv_highlight_yellow">amarelo</string>
     <string name="yv_increase_font_size_aria_label">Aumentar tamanho da fonte</string>
     <string name="yv_inter_font_name">Inter</string>
     <string name="yv_language">Idioma</string>
@@ -64,6 +71,7 @@
     <string name="yv_previous_chapter_aria_label">Capítulo anterior</string>
     <string name="yv_recently_used_versions_heading">Versões recentes</string>
     <string name="yv_regional">Regional</string>
+    <string name="yv_remove_highlight_aria_label">Remover destaque de %1$s</string>
     <string name="yv_retry">Tentar novamente</string>
     <string name="yv_search">Pesquisar</string>
     <string name="yv_search_bible_versions">Pesquisar versões</string>
@@ -71,6 +79,7 @@
     <string name="yv_search_versions">Pesquisar versões</string>
     <string name="yv_select_language">Selecionar um Idioma</string>
     <string name="yv_share">Compartilhar</string>
+    <string name="yv_show_more">Mais</string>
     <string name="yv_sign_in">Entrar</string>
     <string name="yv_sign_in_button_full">Entrar com</string>
     <string name="yv_sign_in_error_message">Não foi possível entrar no momento. Tente novamente.</string>
@@ -84,7 +93,7 @@
     <string name="yv_sign_out_explanation">Você precisará entrar novamente para acessar seus destaques.</string>
     <string name="yv_sign_out_pending_highlights_confirm">Sair mesmo assim</string>
     <string name="yv_sign_out_pending_highlights_explanation">Alguns dos seus destaques ainda não foram salvos e serão perdidos se você sair. Deseja sair mesmo assim?</string>
-    <string name="yv_sign_out_pending_highlights_question">Salvar seus destaques?</string>
+    <string name="yv_sign_out_pending_highlights_question">Salvar destaques?</string>
     <string name="yv_sign_out_question">Você tem certeza de que deseja sair da YouVersion?</string>
     <string name="yv_suggested">Sugerido</string>
     <string name="yv_traditional">Tradicional</string>
