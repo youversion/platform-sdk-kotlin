@@ -11,6 +11,10 @@
     {
       "path": "AGENTS.md",
       "description": "Agent index for this SDK. Localization policy lives in docs/localization-guardrails.md."
+    },
+    {
+      "path": ".agents/skills/pre-pr-self-review/SKILL.md",
+      "description": "Pre-PR self-review agents run before opening or pushing to a PR: local checks, revert-proven tests, tests for what a narrowing lets through, KDoc and PR-body claims checked against the diff, Swift parity, a second-model review when available, findings checked before fixing, and re-review of every edit made after a review."
     }
   ]
 }
