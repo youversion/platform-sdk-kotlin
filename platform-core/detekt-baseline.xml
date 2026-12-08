@@ -135,7 +135,6 @@
     <ID>SuspendApiKDocTags:UsersApi.kt:UsersApi$public suspend fun userInfo: YouVersionUserInfo</ID>
     <ID>SuspendApiKDocTags:VotdApi.kt:VotdApi$public suspend fun verseOfTheDays: List&lt;YouVersionVerseOfTheDay&gt;</ID>
     <ID>SuspendApiKDocTags:YouVersionApi.kt:YouVersionApi$public suspend fun hasValidToken: Boolean</ID>
-    <ID>SwallowedCancellation:InFlightTasks.kt:InFlightTasks$catch (_: CancellationException) { currentCoroutineContext().ensureActive() }</ID>
     <ID>UndocumentedPublicClass:ApiResponse.kt:PaginatedResponse&lt;T&gt;</ID>
     <ID>UndocumentedPublicClass:BibleBook.kt:BibleBook</ID>
     <ID>UndocumentedPublicClass:BibleBook.kt:BibleBook$CodingKey</ID>
