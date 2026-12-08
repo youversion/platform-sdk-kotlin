@@ -865,6 +865,19 @@ dc_branch test-package platform-reader/src/main/java/com/yv/reader/test/T.kt "pa
 val t = 1"
 dc_branch sample-package platform-reader/src/main/java/com/yv/reader/sample/S.kt "package com.yv.reader.sample
 val s = 1"
+# A package line inside a comment is not the file's package, and the real one
+# still counts after a comment on its line. Kotlin comments nest; Java's don't.
+dc_branch commented-package platform-reader/src/main/java/com/yv/reader/C.kt "@file:JvmName(\"C\") /*
+package com.yv.reader.fake
+*/ package com.yv.reader.c
+val c = 1"
+dc_branch nested-comment platform-reader/src/main/java/com/yv/reader/N.kt "/* outer /* inner */
+package com.yv.reader.fake
+*/
+package com.yv.reader.nested
+val n = 1"
+dc_branch java-comment platform-reader/src/main/java/com/yv/reader/J.java "/* a /* b */ package com.yv.reader.j;
+class J { int j = 1; }"
 dc_branch exempt examples/sample-android/src/main/java/com/yv/sample/S.kt "package com.yv.sample
 val s = 1"
 dc_branch sdk-test platform-core/src/test/java/com/yv/core/ATest.kt "package com.yv.core
@@ -883,6 +896,9 @@ cat > "$DC/platform-reader/build/reports/kover/report.xml" <<'XML'
 <report name="platform-reader">
 <package name="com/yv/reader/test"><sourcefile name="T.kt"><line nr="2" mi="1" ci="0" mb="0" cb="0"/></sourcefile></package>
 <package name="com/yv/reader/sample"><sourcefile name="S.kt"><line nr="2" mi="1" ci="0" mb="0" cb="0"/></sourcefile></package>
+<package name="com/yv/reader/c"><sourcefile name="C.kt"><line nr="4" mi="1" ci="0" mb="0" cb="0"/></sourcefile></package>
+<package name="com/yv/reader/nested"><sourcefile name="N.kt"><line nr="5" mi="1" ci="0" mb="0" cb="0"/></sourcefile></package>
+<package name="com/yv/reader/j"><sourcefile name="J.java"><line nr="2" mi="1" ci="0" mb="0" cb="0"/></sourcefile></package>
 </report>
 XML
 
@@ -895,6 +911,9 @@ assert_exit 0 "…and names the uncovered line" dc_names under "$DC_A:7"
 assert_exit 1 "uncovered file whose package is not its directory → fails" dc_check package-not-dir
 assert_exit 1 "uncovered production package named test → fails" dc_check test-package
 assert_exit 1 "uncovered production package named sample → fails" dc_check sample-package
+assert_exit 1 "package line inside a block comment is skipped, the real one read → fails" dc_check commented-package
+assert_exit 1 "package line inside a nested Kotlin comment is skipped → fails" dc_check nested-comment
+assert_exit 1 "Java comments don't nest, so the package after one is read → fails" dc_check java-comment
 assert_exit 0 "sample app change without a report → exempt" dc_check exempt
 assert_exit 0 "SDK test source change → not counted" dc_check sdk-test
 assert_exit 2 "changed SDK module without a report → exit 2, never a silent pass" dc_check no-report

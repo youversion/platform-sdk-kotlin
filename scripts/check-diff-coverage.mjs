@@ -82,9 +82,30 @@ function readReport(file) {
   return lines;
 }
 
+function withoutComments(source, isNesting) {
+  let code = "";
+  let depth = 0;
+  for (let i = 0; i < source.length; i++) {
+    if ((depth === 0 || isNesting) && source.startsWith("/*", i)) {
+      depth++;
+      i++;
+    } else if (depth > 0 && source.startsWith("*/", i)) {
+      depth--;
+      i++;
+    } else if (depth === 0 && source.startsWith("//", i)) {
+      const end = source.indexOf("\n", i);
+      if (end === -1) break;
+      i = end - 1;
+    } else if (depth === 0 || source[i] === "\n") {
+      code += source[i];
+    }
+  }
+  return code;
+}
+
 // The report keys files by their Kotlin package, which need not match the directory.
 function reportKey(repo, head, path) {
-  const source = git(repo, ["show", `${head}:${path}`]);
+  const source = withoutComments(git(repo, ["show", `${head}:${path}`]), path.endsWith(".kt"));
   const pkg = source.match(/^\s*package\s+([\w.`]+)/m)?.[1].replaceAll("`", "") ?? "";
   const name = path.slice(path.lastIndexOf("/") + 1);
   return pkg ? `${pkg.replaceAll(".", "/")}/${name}` : name;
