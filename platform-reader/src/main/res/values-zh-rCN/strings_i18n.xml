@@ -2,15 +2,7 @@
 <!-- Synced from platform-localization dist/android — do not edit manually -->
 <resources>
     <string name="yv_font_selected_check">字体已选中标记</string>
-    <string name="yv_highlight_color_blue">蓝色</string>
-    <string name="yv_highlight_color_green">绿色</string>
-    <string name="yv_highlight_color_orange">橙色</string>
-    <string name="yv_highlight_color_pink">粉红色</string>
-    <string name="yv_highlight_color_purple">紫色</string>
-    <string name="yv_highlight_color_yellow">黄色</string>
     <string name="yv_intro_chapter_label">简介</string>
     <string name="yv_reader_menu_font_settings">字体 &amp; 设置</string>
     <string name="yv_theme_selected">已选择</string>
-    <string name="yv_verse_action_add_highlight">添加 %1$s 高亮</string>
-    <string name="yv_verse_action_remove_highlight">移除 %1$s 高亮</string>
 </resources>

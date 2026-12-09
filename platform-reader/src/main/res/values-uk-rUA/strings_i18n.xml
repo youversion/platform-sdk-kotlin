@@ -2,15 +2,7 @@
 <!-- Synced from platform-localization dist/android — do not edit manually -->
 <resources>
     <string name="yv_font_selected_check">Позначка вибраного шрифту</string>
-    <string name="yv_highlight_color_blue">синій</string>
-    <string name="yv_highlight_color_green">зелений</string>
-    <string name="yv_highlight_color_orange">помаранчевий</string>
-    <string name="yv_highlight_color_pink">рожевий</string>
-    <string name="yv_highlight_color_purple">фіолетовий</string>
-    <string name="yv_highlight_color_yellow">жовтий</string>
     <string name="yv_intro_chapter_label">Вступ</string>
     <string name="yv_reader_menu_font_settings">Шрифт і налаштування</string>
     <string name="yv_theme_selected">Вибрано</string>
-    <string name="yv_verse_action_add_highlight">Додати позначення %1$s</string>
-    <string name="yv_verse_action_remove_highlight">Видалити позначення %1$s</string>
 </resources>

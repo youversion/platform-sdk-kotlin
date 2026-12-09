@@ -2,15 +2,7 @@
 <!-- Synced from platform-localization dist/android — do not edit manually -->
 <resources>
     <string name="yv_font_selected_check">글꼴 선택 체크</string>
-    <string name="yv_highlight_color_blue">파랑</string>
-    <string name="yv_highlight_color_green">초록</string>
-    <string name="yv_highlight_color_orange">주황</string>
-    <string name="yv_highlight_color_pink">분홍</string>
-    <string name="yv_highlight_color_purple">보라</string>
-    <string name="yv_highlight_color_yellow">노랑</string>
     <string name="yv_intro_chapter_label">소개</string>
     <string name="yv_reader_menu_font_settings">글꼴 &amp; 설정</string>
     <string name="yv_theme_selected">선택됨</string>
-    <string name="yv_verse_action_add_highlight">%1$s 하이라이트 추가</string>
-    <string name="yv_verse_action_remove_highlight">%1$s 하이라이트 삭제</string>
 </resources>

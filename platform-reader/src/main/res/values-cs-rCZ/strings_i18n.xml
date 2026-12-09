@@ -2,15 +2,7 @@
 <!-- Synced from platform-localization dist/android — do not edit manually -->
 <resources>
     <string name="yv_font_selected_check">Zaškrtnutí vybraného písma</string>
-    <string name="yv_highlight_color_blue">modrá</string>
-    <string name="yv_highlight_color_green">zelená</string>
-    <string name="yv_highlight_color_orange">oranžová</string>
-    <string name="yv_highlight_color_pink">růžová</string>
-    <string name="yv_highlight_color_purple">fialová</string>
-    <string name="yv_highlight_color_yellow">žlutá</string>
     <string name="yv_intro_chapter_label">Úvod</string>
     <string name="yv_reader_menu_font_settings">Písmo &amp; Nastavení</string>
     <string name="yv_theme_selected">Vybráno</string>
-    <string name="yv_verse_action_add_highlight">Přidat %1$s zvýraznění</string>
-    <string name="yv_verse_action_remove_highlight">Odebrat %1$s zvýraznění</string>
 </resources>

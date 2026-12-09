@@ -2,15 +2,7 @@
 <!-- Synced from platform-localization dist/android — do not edit manually -->
 <resources>
     <string name="yv_font_selected_check">Ihe-eji-àmá fọntù ahọrọlà</string>
-    <string name="yv_highlight_color_blue">anụnụ-anụnụ</string>
-    <string name="yv_highlight_color_green">akwụkwọ-ndụ</string>
-    <string name="yv_highlight_color_orange">òròmá</string>
-    <string name="yv_highlight_color_pink">pink</string>
-    <string name="yv_highlight_color_purple">pọpụl</string>
-    <string name="yv_highlight_color_yellow">odo odo </string>
     <string name="yv_intro_chapter_label">Mmalite</string>
     <string name="yv_reader_menu_font_settings">Mkpụrụedemede &amp; Ntọala-Gasị</string>
     <string name="yv_theme_selected">Ahọpụtarà</string>
-    <string name="yv_verse_action_add_highlight">Tinye %1$s ihe emerè ka ọ pụta ìhè</string>
-    <string name="yv_verse_action_remove_highlight">Wepụ %1$s ihe emerè ka ọ pụta ìhè</string>
 </resources>
