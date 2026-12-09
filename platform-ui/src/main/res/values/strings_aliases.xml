@@ -9,9 +9,14 @@
     <string name="all_languages_tab">@string/yv_all_languages_tab</string>
     <string name="all_versions_heading">@string/yv_all_versions_heading</string>
     <string name="alphabetical">@string/yv_alphabetical</string>
+    <string name="audio_collapse_controls">@string/yv_audio_collapse_controls</string>
+    <string name="audio_dramatized_narrator">@string/yv_audio_dramatized_narrator</string>
+    <string name="audio_expand_controls">@string/yv_audio_expand_controls</string>
     <string name="audio_sleep_timer">@string/yv_audio_sleep_timer</string>
     <string name="audio_sleep_timer_off">@string/yv_audio_sleep_timer_off</string>
     <string name="audio_switch_narrator">@string/yv_audio_switch_narrator</string>
+    <string name="audio_verse_indicator">@string/yv_audio_verse_indicator</string>
+    <string name="audio_verses_indicator">@string/yv_audio_verses_indicator</string>
     <string name="back">@string/yv_back</string>
     <string name="back_to_bible_versions_aria_label">@string/yv_back_to_bible_versions_aria_label</string>
     <string name="bible_app">@string/yv_bible_app</string>

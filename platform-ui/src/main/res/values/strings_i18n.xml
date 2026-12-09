@@ -9,9 +9,14 @@
     <string name="yv_all_languages_tab">All (%1$s)</string>
     <string name="yv_all_versions_heading">All Versions</string>
     <string name="yv_alphabetical">Alphabetical</string>
+    <string name="yv_audio_collapse_controls">Collapse audio controls</string>
+    <string name="yv_audio_dramatized_narrator">%1$s (Dramatized)</string>
+    <string name="yv_audio_expand_controls">Expand audio controls</string>
     <string name="yv_audio_sleep_timer">Sleep Timer</string>
     <string name="yv_audio_sleep_timer_off">Off</string>
     <string name="yv_audio_switch_narrator">Switch Narrator</string>
+    <string name="yv_audio_verse_indicator">Verse %1$s</string>
+    <string name="yv_audio_verses_indicator">Verses %1$s</string>
     <string name="yv_back">Back</string>
     <string name="yv_back_to_bible_versions_aria_label">Back to Bible versions</string>
     <string name="yv_bible_app">Bible App</string>
