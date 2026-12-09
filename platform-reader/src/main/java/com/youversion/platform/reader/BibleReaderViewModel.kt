@@ -823,7 +823,8 @@ internal class BibleReaderViewModel(
      * lands. A failure keeps the draft, request id included, so retrying cannot create the note twice. Success closes
      * the composer; the note indicators then reload the chapter's notes and highlights. An edited note the server no
      * longer has, such as one deleted on another device, leaves the list and its edit becomes a new note on the same
-     * passage, listing only the saved notes on that passage, with the error shown, so saving again creates it instead of failing forever.
+     * passage, listing only the saved notes on that passage, with the error shown, so saving again creates it instead
+     * of failing forever.
      */
     private fun saveNote() {
         val draft = _state.value.noteDraft ?: return
@@ -873,9 +874,9 @@ internal class BibleReaderViewModel(
 
     /**
      * Deletes the open draft's saved note with [note]'s id, even when a refresh has since replaced it, keeping the
-     * composer and anything the reader typed. Nothing happens when no listed note has that id. It
-     * needs the write permission as saving does, and a failure leaves the note listed. A note the server no longer
-     * has counts as deleted, so retrying a delete whose response was lost does not fail forever.
+     * composer and anything the reader typed. Nothing happens when no listed note has that id. It needs the write
+     * permission as saving does, and a failure leaves the note listed. A note the server no longer has counts as
+     * deleted, so retrying a delete whose response was lost does not fail forever.
      */
     private fun deleteSavedNote(note: Note) {
         val draft = _state.value.noteDraft ?: return

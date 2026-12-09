@@ -34,6 +34,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import com.youversion.platform.ui.R as UiR
@@ -226,13 +227,37 @@ class BibleReaderVerseActionSheetTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `the saved note badge stays inside Save at double font size`() {
         assertBadgeInsideSaveAtDoubleFontSize(LayoutDirection.Ltr)
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `the saved note badge stays inside Save at double font size in right-to-left layouts`() {
         assertBadgeInsideSaveAtDoubleFontSize(LayoutDirection.Rtl)
+    }
+
+    private fun assertSaveIconCenteredOverItsLabelWithWideBadge(direction: LayoutDirection) {
+        renderSheet(savedNoteCount = 1234, layoutDirection = direction)
+
+        val icon = composeTestRule.onNodeWithContentDescription("Save", useUnmergedTree = true).getBoundsInRoot()
+        val label = composeTestRule.onNodeWithText("Save", useUnmergedTree = true).getBoundsInRoot()
+        val iconCenter = (icon.left + icon.right) / 2
+        val labelCenter = (label.left + label.right) / 2
+        assertTrue(abs((iconCenter - labelCenter).value) <= 1f, "icon $icon off its label $label")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a wide saved note count leaves the Save icon centered over its label`() {
+        assertSaveIconCenteredOverItsLabelWithWideBadge(LayoutDirection.Ltr)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a wide saved note count leaves the Save icon centered over its label in right-to-left layouts`() {
+        assertSaveIconCenteredOverItsLabelWithWideBadge(LayoutDirection.Rtl)
     }
 
     @Test

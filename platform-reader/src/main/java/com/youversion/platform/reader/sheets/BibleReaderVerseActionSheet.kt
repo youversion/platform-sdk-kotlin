@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -32,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -248,18 +248,26 @@ private fun VerseActionButton(
                     onClick = onClick,
                 ).padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        Box {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-            )
-            if (savedNoteCount > 0) {
-                SavedNoteCountBadge(
-                    savedNoteCount = savedNoteCount,
-                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-6).dp),
+        Layout(
+            content = {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
                 )
+                if (savedNoteCount > 0) {
+                    SavedNoteCountBadge(savedNoteCount = savedNoteCount)
+                }
+            },
+        ) { measurables, constraints ->
+            val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+            val iconPlaceable = measurables.first().measure(looseConstraints)
+            val badgePlaceable = measurables.getOrNull(1)?.measure(looseConstraints)
+            val width = maxOf(iconPlaceable.width, 2 * (badgePlaceable?.width ?: 0))
+            layout(width, iconPlaceable.height) {
+                iconPlaceable.placeRelative((width - iconPlaceable.width) / 2, 0)
+                badgePlaceable?.placeRelative(width / 2, (-6).dp.roundToPx())
             }
         }
         Spacer(modifier = Modifier.height(4.dp))
@@ -275,20 +283,17 @@ private fun VerseActionButton(
 
 /**
  * A pill with [savedNoteCount] formatted for the locale, in the sheet's inverted colors, announced as "Previously Saved"
- * and the count. A wider count grows toward the start, so the badge stays inside its button.
+ * and the count.
  */
 @Composable
-private fun SavedNoteCountBadge(
-    savedNoteCount: Int,
-    modifier: Modifier = Modifier,
-) {
+private fun SavedNoteCountBadge(savedNoteCount: Int) {
     val locale = ConfigurationCompat.getLocales(LocalConfiguration.current)[0] ?: Locale.getDefault()
     val countText = remember(locale, savedNoteCount) { NumberFormat.getIntegerInstance(locale).format(savedNoteCount) }
     val spokenCount = stringResource(UiR.string.notes_previously_saved) + " " + countText
     Box(
         contentAlignment = Alignment.Center,
         modifier =
-            modifier
+            Modifier
                 .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
                 .background(MaterialTheme.colorScheme.onSurface, CircleShape)
                 .padding(horizontal = 4.dp)
