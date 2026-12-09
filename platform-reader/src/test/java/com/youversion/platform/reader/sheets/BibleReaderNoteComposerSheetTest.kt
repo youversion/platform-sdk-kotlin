@@ -1,12 +1,16 @@
 package com.youversion.platform.reader.sheets
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -16,15 +20,18 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.di.PlatformInternalApi
@@ -36,6 +43,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -70,6 +78,48 @@ class BibleReaderNoteComposerSheetTest {
             savedNotes = listOf(savedNote),
         ),
     )
+
+    private fun Note.withContent(content: String): Note =
+        Note(id, title, content, color, references, languageTag, tags, status, createdTime, updatedTime)
+
+    private fun SemanticsNodeInteraction.assertTextLayoutLineCount(expectedLineCount: Int) {
+        assertEquals(expectedLineCount, textLayoutLineCount())
+    }
+
+    private fun SemanticsNodeInteraction.textLayoutLineCount(): Int {
+        val layoutResults = mutableListOf<TextLayoutResult>()
+        fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layoutResults)
+        return layoutResults.single().lineCount
+    }
+
+    private fun sevenLineNoteText(): SemanticsNodeInteraction =
+        composeTestRule.onNodeWithText("Line 7", substring = true, useUnmergedTree = true)
+
+    private fun renderSevenLineNoteText() {
+        composeTestRule.setContent {
+            BibleReaderMaterialTheme {
+                SavedNoteText(text = (1..7).joinToString("\n") { "Line $it" }, isEnabled = true)
+            }
+        }
+    }
+
+    private fun <T> framesAfterTapping(
+        buttonText: String,
+        measure: () -> T,
+    ): List<T> {
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.onNodeWithText(buttonText).performClick()
+        val frames =
+            List(60) {
+                composeTestRule.mainClock.advanceTimeByFrame()
+                composeTestRule.waitForIdle()
+                measure()
+            }
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+        return frames + measure()
+    }
 
     private fun renderComposer() {
         composeTestRule.setContent {
@@ -230,6 +280,126 @@ class BibleReaderNoteComposerSheetTest {
         composeTestRule.onNode(hasText("Delete") and hasAnySibling(hasText("Cancel"))).performClick()
 
         assertEquals(listOf(savedNote), deletedNotes)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a saved note longer than six lines expands and collapses without opening the editor`() {
+        draft = draft?.copy(savedNotes = listOf(savedNote.withContent((1..7).joinToString("\n") { "Line $it" })))
+        renderComposer()
+        composeTestRule.onNodeWithText("Line 7", substring = true, useUnmergedTree = true).assertTextLayoutLineCount(6)
+        val moreButton = composeTestRule.onNodeWithText("More").performScrollTo()
+        moreButton.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        val buttonSize = moreButton.fetchSemanticsNode().size
+        val minimumTouchPx = with(composeTestRule.density) { 48.dp.roundToPx() }
+        assertTrue(buttonSize.width >= minimumTouchPx, "button width ${buttonSize.width}")
+        assertTrue(buttonSize.height >= minimumTouchPx, "button height ${buttonSize.height}")
+
+        moreButton.performClick()
+        composeTestRule.onNodeWithText("Line 7", substring = true, useUnmergedTree = true).assertTextLayoutLineCount(7)
+        composeTestRule.onNodeWithText("More").assertDoesNotExist()
+
+        composeTestRule.onNodeWithText("Less").performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Line 7", substring = true, useUnmergedTree = true).assertTextLayoutLineCount(6)
+        composeTestRule.onNodeWithText("More").assertIsDisplayed()
+        assertNull(assertNotNull(draft).editingNote)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `an expanded saved note keeps its Less button after recreation`() {
+        val restorationTester = StateRestorationTester(composeTestRule)
+        restorationTester.setContent {
+            BibleReaderMaterialTheme {
+                SavedNoteText(text = (1..7).joinToString("\n") { "Line $it" }, isEnabled = true)
+            }
+        }
+        composeTestRule.onNodeWithText("More").performClick()
+
+        restorationTester.emulateSavedInstanceStateRestore()
+
+        composeTestRule.onNodeWithText("Line 7", substring = true, useUnmergedTree = true).assertTextLayoutLineCount(7)
+        composeTestRule.onNodeWithText("Less").performClick()
+        composeTestRule.onNodeWithText("Line 7", substring = true, useUnmergedTree = true).assertTextLayoutLineCount(6)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `More grows the note gradually rather than in one frame`() {
+        renderSevenLineNoteText()
+        val collapsedHeight = sevenLineNoteText().fetchSemanticsNode().boundsInRoot.height
+
+        val heights = framesAfterTapping("More") { sevenLineNoteText().fetchSemanticsNode().boundsInRoot.height }
+        val expandedHeight = heights.last()
+
+        assertTrue(heights.any { it > collapsedHeight && it < expandedHeight }, "$collapsedHeight $heights")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `Less shrinks the whole note gradually and ellipsizes it once collapsed`() {
+        renderSevenLineNoteText()
+        composeTestRule.onNodeWithText("More").performClick()
+        val expandedHeight = sevenLineNoteText().fetchSemanticsNode().boundsInRoot.height
+
+        val frames =
+            framesAfterTapping("Less") {
+                sevenLineNoteText().fetchSemanticsNode().boundsInRoot.height to
+                    sevenLineNoteText().textLayoutLineCount()
+            }
+        val (collapsedHeight, collapsedLineCount) = frames.last()
+        val shrinkingFrames = frames.filter { (height, _) -> height > collapsedHeight && height < expandedHeight }
+
+        assertTrue(shrinkingFrames.isNotEmpty(), "$expandedHeight $frames")
+        assertTrue(shrinkingFrames.all { (_, lineCount) -> lineCount == 7 }, "$frames")
+        assertEquals(6, collapsedLineCount)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `an expanded note that widens to fit six lines collapses and clamps again when narrowed`() {
+        var noteWidth by mutableStateOf(120.dp)
+        val text = (1..30).joinToString(" ") { "word$it" }
+        composeTestRule.setContent {
+            BibleReaderMaterialTheme {
+                Box(Modifier.requiredWidth(noteWidth)) { SavedNoteText(text = text, isEnabled = true) }
+            }
+        }
+        composeTestRule.onNodeWithText("More").performClick()
+
+        noteWidth = 1000.dp
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Less").assertDoesNotExist()
+        composeTestRule.onNodeWithText("More").assertDoesNotExist()
+
+        noteWidth = 120.dp
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("word30", substring = true, useUnmergedTree = true).assertTextLayoutLineCount(6)
+        composeTestRule.onNodeWithText("More").assertIsDisplayed()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `More is disabled while a save is in flight`() {
+        draft =
+            draft?.copy(
+                savedNotes = listOf(savedNote.withContent((1..7).joinToString("\n") { "Line $it" })),
+                isSaving = true,
+            )
+        renderComposer()
+
+        composeTestRule.onNodeWithText("More").performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a saved note of exactly six lines shows no More button`() {
+        draft = draft?.copy(savedNotes = listOf(savedNote.withContent((1..6).joinToString("\n") { "Line $it" })))
+        renderComposer()
+
+        composeTestRule.onNodeWithText("Line 6", substring = true, useUnmergedTree = true).assertTextLayoutLineCount(6)
+        composeTestRule.onNodeWithText("More").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Less").assertDoesNotExist()
     }
 
     @Test

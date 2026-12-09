@@ -1,6 +1,7 @@
 package com.youversion.platform.reader.sheets
 
 import android.text.format.DateUtils
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -48,11 +50,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +66,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -70,6 +75,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.youversion.platform.core.bibles.domain.BibleReference
@@ -83,7 +89,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.TimeZone
+import kotlin.math.roundToInt
 import com.youversion.platform.ui.R as UiR
+
+private const val SAVED_NOTE_COLLAPSED_MAX_LINES = 6
 
 /**
  * The notes composer for [draft]: its passage, a text field, a Private/Public control, the highlight colors in palette
@@ -538,16 +547,7 @@ private fun SavedNoteCard(
                 }
             }
             if (note.content.isNotEmpty()) {
-                Text(
-                    text = note.content,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                            .padding(12.dp),
-                )
+                SavedNoteText(text = note.content, isEnabled = isEnabled)
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -566,6 +566,85 @@ private fun SavedNoteCard(
                     )
                 }
                 note.createdTime?.let(::noteTimeMillis)?.let { createdMillis -> NoteAge(createdMillis) }
+            }
+        }
+    }
+}
+
+/**
+ * A saved note's [text], cut off at six lines. When it runs past six lines, a More button expands it in place and
+ * becomes Less, which collapses it again, without opening the note for editing. The text's height animates between
+ * the two, carrying the button with it; while collapsing, the full text stays visible behind the shrinking edge and
+ * the ellipsis appears once the animation ends. A note that stops running past six lines, such as when the drawer
+ * widens, returns to collapsed with no button. The button works only while [isEnabled], and both states survive
+ * activity recreation.
+ */
+@Composable
+internal fun SavedNoteText(
+    text: String,
+    isEnabled: Boolean,
+) {
+    var isExpanded by rememberSaveable(text) { mutableStateOf(false) }
+    var isOverflowing by rememberSaveable(text) { mutableStateOf(false) }
+    var isClamped by remember(text) { mutableStateOf(!isExpanded) }
+    var collapsedHeightPx by remember(text) { mutableIntStateOf(0) }
+    val collapsingHeightModifier =
+        if (!isExpanded && !isClamped) {
+            Modifier.layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                layout(placeable.width, minOf(placeable.height, collapsedHeightPx)) { placeable.place(0, 0) }
+            }
+        } else {
+            Modifier
+        }
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                .padding(12.dp),
+    ) {
+        Text(
+            text = text,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = if (isClamped) SAVED_NOTE_COLLAPSED_MAX_LINES else Int.MAX_VALUE,
+            overflow = if (isClamped) TextOverflow.Ellipsis else TextOverflow.Clip,
+            modifier =
+                Modifier
+                    .animateContentSize { _, _ -> isClamped = !isExpanded }
+                    .then(collapsingHeightModifier),
+            onTextLayout = { layout ->
+                if (layout.lineCount >= SAVED_NOTE_COLLAPSED_MAX_LINES) {
+                    collapsedHeightPx = layout.getLineBottom(SAVED_NOTE_COLLAPSED_MAX_LINES - 1).roundToInt()
+                }
+                if (isClamped) {
+                    isOverflowing = layout.hasVisualOverflow
+                } else if (layout.lineCount <= SAVED_NOTE_COLLAPSED_MAX_LINES) {
+                    isExpanded = false
+                    isClamped = true
+                    isOverflowing = false
+                }
+            },
+        )
+        if (isOverflowing) {
+            Box(
+                contentAlignment = Alignment.CenterStart,
+                modifier =
+                    Modifier
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        .clickable(enabled = isEnabled, role = Role.Button) {
+                            isExpanded = !isExpanded
+                            if (isExpanded) {
+                                isClamped = false
+                            }
+                        },
+            ) {
+                Text(
+                    text = stringResource(if (isExpanded) UiR.string.show_less else UiR.string.show_more),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
     }
