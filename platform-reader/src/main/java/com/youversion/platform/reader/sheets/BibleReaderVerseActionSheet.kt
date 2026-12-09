@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.youversion.platform.core.highlights.models.highlightRgbOrNull
 import com.youversion.platform.reader.BibleReaderVerseAction
-import com.youversion.platform.reader.R
 import com.youversion.platform.reader.icons.BookmarkIcon
 import com.youversion.platform.reader.icons.CopyIcon
 import com.youversion.platform.ui.theme.ReaderColorScheme
@@ -175,9 +174,9 @@ internal fun HighlightColorButton(
     val spokenDescription =
         contentDescription ?: stringResource(
             if (isSelected) {
-                R.string.verse_action_remove_highlight
+                UiR.string.remove_highlight_aria_label
             } else {
-                R.string.verse_action_add_highlight
+                UiR.string.add_highlight_aria_label
             },
             colorName,
         )

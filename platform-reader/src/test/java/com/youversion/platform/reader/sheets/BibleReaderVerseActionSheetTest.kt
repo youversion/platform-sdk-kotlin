@@ -24,11 +24,22 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import com.youversion.platform.ui.R as UiR
 
 @RunWith(RobolectricTestRunner::class)
 class BibleReaderVerseActionSheetTest {
     @get:Rule
     val composeTestRule = createComposeRule()
+
+    private val spokenColorNames =
+        mapOf(
+            HighlightColor.Yellow to "yellow",
+            HighlightColor.Green to "green",
+            HighlightColor.Blue to "blue",
+            HighlightColor.Orange to "orange",
+            HighlightColor.Pink to "pink",
+            HighlightColor.Purple to "purple",
+        )
 
     private fun renderSheet(
         actions: List<BibleReaderVerseAction> = BibleReaderVerseAction.defaults,
@@ -214,6 +225,28 @@ class BibleReaderVerseActionSheetTest {
     }
 
     @Test
+    fun `every palette color announces an add highlight label`() {
+        renderSheet(
+            highlightSwatches = HighlightColor.entries.map { HighlightSwatch(it.hexColor, it, false) },
+        )
+
+        spokenColorNames.values.forEach { name ->
+            composeTestRule.onNodeWithContentDescription("Add $name highlight").assertExists()
+        }
+    }
+
+    @Test
+    fun `every palette color announces a remove highlight label`() {
+        renderSheet(
+            highlightSwatches = HighlightColor.entries.map { HighlightSwatch(it.hexColor, it, true) },
+        )
+
+        spokenColorNames.values.forEach { name ->
+            composeTestRule.onNodeWithContentDescription("Remove $name highlight").assertExists()
+        }
+    }
+
+    @Test
     fun `clicking a color to add calls onAddHighlight with its hex`() {
         var addedHex: String? = null
 
@@ -288,6 +321,22 @@ class BibleReaderVerseActionSheetTest {
             listOf("ffec5b", "b4ffc1", "bbf4ff", "ffdca7", "ffcff8", "dfdcff"),
             HighlightColor.entries.map { it.hexColor },
         )
+    }
+
+    @Test
+    fun `each palette entry is named by the shared highlight color label`() {
+        assertEquals(
+            listOf(
+                UiR.string.highlight_yellow,
+                UiR.string.highlight_green,
+                UiR.string.highlight_blue,
+                UiR.string.highlight_orange,
+                UiR.string.highlight_pink,
+                UiR.string.highlight_purple,
+            ),
+            HighlightColor.entries.map { it.nameResId },
+        )
+        assertEquals(HighlightColor.entries, spokenColorNames.keys.toList())
     }
 
     @Test

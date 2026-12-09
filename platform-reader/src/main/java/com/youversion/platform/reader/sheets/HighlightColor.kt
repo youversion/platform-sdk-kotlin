@@ -2,7 +2,7 @@ package com.youversion.platform.reader.sheets
 
 import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
-import com.youversion.platform.reader.R
+import com.youversion.platform.ui.R as UiR
 
 /**
  * The highlight colors offered by the verse action sheet color picker.
@@ -17,12 +17,12 @@ internal enum class HighlightColor(
     val hexColor: String,
     @StringRes val nameResId: Int,
 ) {
-    Yellow(Color(0xFFFFEC5B), "ffec5b", R.string.highlight_color_yellow),
-    Green(Color(0xFFB4FFC1), "b4ffc1", R.string.highlight_color_green),
-    Blue(Color(0xFFBBF4FF), "bbf4ff", R.string.highlight_color_blue),
-    Orange(Color(0xFFFFDCA7), "ffdca7", R.string.highlight_color_orange),
-    Pink(Color(0xFFFFCFF8), "ffcff8", R.string.highlight_color_pink),
-    Purple(Color(0xFFDFDCFF), "dfdcff", R.string.highlight_color_purple),
+    Yellow(Color(0xFFFFEC5B), "ffec5b", UiR.string.highlight_yellow),
+    Green(Color(0xFFB4FFC1), "b4ffc1", UiR.string.highlight_green),
+    Blue(Color(0xFFBBF4FF), "bbf4ff", UiR.string.highlight_blue),
+    Orange(Color(0xFFFFDCA7), "ffdca7", UiR.string.highlight_orange),
+    Pink(Color(0xFFFFCFF8), "ffcff8", UiR.string.highlight_pink),
+    Purple(Color(0xFFDFDCFF), "dfdcff", UiR.string.highlight_purple),
 }
 
 /**
