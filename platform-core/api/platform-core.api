@@ -96,6 +96,7 @@ public final class com/youversion/platform/core/api/PaginatedResponse$Companion 
 
 public final class com/youversion/platform/core/api/YouVersionApi {
 	public static final field INSTANCE Lcom/youversion/platform/core/api/YouVersionApi;
+	public final fun getAudioBibles ()Lcom/youversion/platform/core/audiobibles/api/AudioBiblesApi;
 	public final fun getBible ()Lcom/youversion/platform/core/bibles/api/BiblesApi;
 	public final fun getCurrentSessionId ()Ljava/lang/String;
 	public final fun getDataExchange ()Lcom/youversion/platform/core/dataexchange/api/DataExchangeApi;
@@ -146,6 +147,127 @@ public final class com/youversion/platform/core/api/YouVersionNetworkException$V
 	public final fun getMessage ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/youversion/platform/core/audiobibles/api/AudioBiblesApi {
+	public abstract fun audioBible (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun audioBibles (Ljava/lang/Integer;Ljava/util/List;Ljava/lang/Integer;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun audioBibles$default (Lcom/youversion/platform/core/audiobibles/api/AudioBiblesApi;Ljava/lang/Integer;Ljava/util/List;Ljava/lang/Integer;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun book (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun books (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun chapter (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun chapters (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun index (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/youversion/platform/core/audiobibles/api/AudioBiblesApi$DefaultImpls {
+	public static synthetic fun audioBibles$default (Lcom/youversion/platform/core/audiobibles/api/AudioBiblesApi;Ljava/lang/Integer;Ljava/util/List;Ljava/lang/Integer;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class com/youversion/platform/core/audiobibles/models/AudioBible {
+	public static final field Companion Lcom/youversion/platform/core/audiobibles/models/AudioBible$Companion;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBibleIds ()Ljava/util/List;
+	public final fun getCopyright ()Ljava/lang/String;
+	public final fun getHasTimings ()Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getLanguageTag ()Ljava/lang/String;
+	public final fun getOrganizationId ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isDramatized ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/youversion/platform/core/audiobibles/models/AudioBible$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/youversion/platform/core/audiobibles/models/AudioBible$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/youversion/platform/core/audiobibles/models/AudioBible;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/youversion/platform/core/audiobibles/models/AudioBible;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/youversion/platform/core/audiobibles/models/AudioBible$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/youversion/platform/core/audiobibles/models/AudioBibleChapter {
+	public static final field Companion Lcom/youversion/platform/core/audiobibles/models/AudioBibleChapter$Companion;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDurationMilliseconds ()I
+	public final fun getId ()Ljava/lang/String;
+	public final fun getPassageId ()Ljava/lang/String;
+	public final fun getPlaybackSources ()Ljava/util/List;
+	public final fun getTimings ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/youversion/platform/core/audiobibles/models/AudioBibleChapter$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/youversion/platform/core/audiobibles/models/AudioBibleChapter$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/youversion/platform/core/audiobibles/models/AudioBibleChapter;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/youversion/platform/core/audiobibles/models/AudioBibleChapter;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/youversion/platform/core/audiobibles/models/AudioBibleChapter$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/youversion/platform/core/audiobibles/models/AudioBiblePlaybackSource {
+	public static final field Companion Lcom/youversion/platform/core/audiobibles/models/AudioBiblePlaybackSource$Companion;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFormat ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/youversion/platform/core/audiobibles/models/AudioBiblePlaybackSource$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/youversion/platform/core/audiobibles/models/AudioBiblePlaybackSource$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/youversion/platform/core/audiobibles/models/AudioBiblePlaybackSource;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/youversion/platform/core/audiobibles/models/AudioBiblePlaybackSource;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/youversion/platform/core/audiobibles/models/AudioBiblePlaybackSource$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/youversion/platform/core/audiobibles/models/AudioBibleTiming {
+	public static final field Companion Lcom/youversion/platform/core/audiobibles/models/AudioBibleTiming$Companion;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEndMilliseconds ()I
+	public final fun getPassageId ()Ljava/lang/String;
+	public final fun getStartMilliseconds ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/youversion/platform/core/audiobibles/models/AudioBibleTiming$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/youversion/platform/core/audiobibles/models/AudioBibleTiming$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/youversion/platform/core/audiobibles/models/AudioBibleTiming;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/youversion/platform/core/audiobibles/models/AudioBibleTiming;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/youversion/platform/core/audiobibles/models/AudioBibleTiming$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
 public abstract interface class com/youversion/platform/core/bibles/api/BiblesApi {

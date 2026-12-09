@@ -3,6 +3,7 @@ package com.youversion.platform.core.utilities.koin
 import android.content.Context
 import com.youversion.platform.core.BuildConfig
 import com.youversion.platform.core.YouVersionPlatformConfiguration
+import com.youversion.platform.core.api.redactAudioBibleRecordingIds
 import com.youversion.platform.core.bibles.data.BibleVersionCache
 import com.youversion.platform.core.bibles.data.BibleVersionMemoryCache
 import com.youversion.platform.core.bibles.data.BibleVersionPersistentCache
@@ -123,6 +124,6 @@ private fun logger(): Logger =
     object : Logger {
         override fun log(message: String) {
             co.touchlab.kermit.Logger
-                .i(message)
+                .i(redactAudioBibleRecordingIds(message))
         }
     }

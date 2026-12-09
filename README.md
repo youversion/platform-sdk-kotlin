@@ -47,6 +47,7 @@ currently not available.
 - 🔍 **Search** - Built-in search in `BibleReader`, plus API access to verse, topic, image, and video search, unified search (verses, topics, images, and videos in one request), and suggested and trending queries
 - 🖼️ **Verse Images** - API access to verse art, filtered by passage and language
 - 🎬 **Videos** - API access to an organization's playlists and to video metadata, thumbnails, and playback streams
+- 🎧 **Audio Bibles** - API access to the Audio Bible catalog, each recording's indexed books and chapters, and a chapter's playback sources and verse timings
 - 📝 **Notes** - API access to list, create, update, and delete the signed-in user's notes, attached to verses
 - 🖍️ **Highlights** - The signed-in user's YouVersion highlights are rendered in `BibleText` and can be created, recolored, and removed from the reader
 - 🔐 **User Authentication** - Seamless "Sign In with YouVersion" integration using `SignInWithYouVersionButton`, with a top-level toggle to disable all sign-in UI
