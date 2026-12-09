@@ -498,6 +498,30 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
         }
 
     @Test
+    fun `test a short recording id stays in the bible id query`() =
+        runTest {
+            val writer = CollectingLogWriter()
+            Logger.setLogWriters(writer)
+            try {
+                start { request ->
+                    when (request.url.encodedPath) {
+                        "/v1-beta/audio-bibles" -> respondJson("""{"data":[]}""")
+                        else -> respondJson(recordingJson)
+                    }
+                }
+                YouVersionApi.audioBibles.audioBible(audioBibleId = "111")
+                YouVersionApi.audioBibles.audioBibles(bibleId = 111)
+            } finally {
+                Logger.setLogWriters(platformLogWriter())
+            }
+
+            val logged = writer.messages.joinToString("\n")
+            assertTrue(logged.contains("%5Bredacted%5D"), logged)
+            assertTrue(logged.contains("bible_id=111"), logged)
+            assertTrue(logged.contains("api.youversion.com"), logged)
+        }
+
+    @Test
     fun `test chapter throws invalid response on malformed body`() =
         testInvalidResponse {
             YouVersionApi.audioBibles.chapter(audioBibleId = "opaque", bookId = "JHN", chapterId = "3")

@@ -1,5 +1,6 @@
 package com.youversion.platform.core.audiobibles.api
 
+import com.youversion.platform.core.api.AUDIO_BIBLES_PATH
 import com.youversion.platform.core.api.PaginatedResponse
 import com.youversion.platform.core.api.YouVersionNetworkException
 import com.youversion.platform.core.api.buildYouVersionUrlString
@@ -25,8 +26,6 @@ import io.ktor.http.appendPathSegments
 import io.ktor.http.path
 
 internal object AudioBiblesEndpoints : AudioBiblesApi {
-    private const val AUDIO_BIBLES_PATH = "/v1-beta/audio-bibles"
-
     private val httpClient: HttpClient
         get() = PlatformCoreKoinComponent.httpClient
 

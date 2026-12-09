@@ -1,18 +1,30 @@
 package com.youversion.platform.core.api
 
+import io.ktor.http.URLDecodeException
 import io.ktor.http.decodeURLPart
 
-private const val AUDIO_BIBLES_MARKER = "/v1-beta/audio-bibles/"
+/** Path of the beta Audio Bible routes. The log redaction marker is this path plus a slash. */
+internal const val AUDIO_BIBLES_PATH = "/v1-beta/audio-bibles"
+
+private const val AUDIO_BIBLES_MARKER = "$AUDIO_BIBLES_PATH/"
 private const val REDACTED_SEGMENT = "%5Bredacted%5D"
+
+/**
+ * A decoded id shorter than this stays in the rest of the line. Replacing it everywhere would also
+ * remove a bible id, a host label, or the word `index` when the recording id happens to match.
+ */
+private const val MINIMUM_ECHO_LENGTH = 8
 
 /**
  * Removes each Audio Bible recording id from an HTTP client log line.
  *
- * The id is the first path segment after `/v1-beta/audio-bibles/`. A catalog URL has no such
- * segment, so its query stays. The decoded id is removed as well when the log echoes it.
+ * The id is the first path segment after [AUDIO_BIBLES_PATH]. That segment is always replaced, including
+ * when it is short. A catalog URL has no segment, so its query stays. A decoded copy is removed from the
+ * rest of the line only when it is at least [MINIMUM_ECHO_LENGTH] characters. A segment that cannot be
+ * percent-decoded is still replaced, and the logger does not throw.
  */
 internal fun redactAudioBibleRecordingIds(message: String): String {
-    val secrets = mutableListOf<String>()
+    val echoes = mutableListOf<String>()
     val redacted = StringBuilder()
     var cursor = 0
     while (cursor < message.length) {
@@ -34,13 +46,18 @@ internal fun redactAudioBibleRecordingIds(message: String): String {
             cursor = segmentStart
             continue
         }
-        secrets += segment
-        val decoded = segment.decodeURLPart()
-        if (decoded.isNotEmpty() && decoded != segment) secrets += decoded
+        val decoded =
+            try {
+                segment.decodeURLPart()
+            } catch (_: URLDecodeException) {
+                null
+            }
+        if (segment.length >= MINIMUM_ECHO_LENGTH) echoes += segment
+        if (decoded != null && decoded.length >= MINIMUM_ECHO_LENGTH && decoded != segment) echoes += decoded
         redacted.append(REDACTED_SEGMENT)
         cursor = segmentEnd
     }
-    return secrets.distinct().fold(redacted.toString()) { current, secret ->
-        if (secret == REDACTED_SEGMENT || secret == "[redacted]") current else current.replace(secret, "[redacted]")
+    return echoes.distinct().fold(redacted.toString()) { current, echo ->
+        current.replace(echo, "[redacted]")
     }
 }
