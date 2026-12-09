@@ -503,7 +503,7 @@ class BibleVersionsViewModelTest {
         }
 
     @Test
-    fun `loadVersionsForLanguage on success updates active language versions and name`() =
+    fun `LanguageSelected on success updates active language versions and name`() =
         runTest(testDispatcher) {
             coEvery { bibleVersionRepository.permittedVersionsListing() } returns emptyList()
             coEvery { bibleVersionRepository.fullVersions("en") } returns emptyList()
@@ -513,7 +513,7 @@ class BibleVersionsViewModelTest {
             val viewModel = createViewModel()
             advanceUntilIdle()
 
-            viewModel.loadVersionsForLanguage("es")
+            viewModel.onAction(BibleVersionsViewModel.Action.LanguageSelected("es"))
             advanceUntilIdle()
 
             assertEquals("es", viewModel.state.value.activeLanguageTag)
@@ -523,7 +523,7 @@ class BibleVersionsViewModelTest {
         }
 
     @Test
-    fun `loadVersionsForLanguage sets initializing and activeLanguageTag before fetching`() =
+    fun `LanguageSelected sets initializing and activeLanguageTag before fetching`() =
         runTest(testDispatcher) {
             coEvery { bibleVersionRepository.permittedVersionsListing() } returns emptyList()
             coEvery { bibleVersionRepository.fullVersions("en") } returns emptyList()
@@ -538,7 +538,7 @@ class BibleVersionsViewModelTest {
             viewModel = createViewModel()
             advanceUntilIdle()
 
-            viewModel.loadVersionsForLanguage("es")
+            viewModel.onAction(BibleVersionsViewModel.Action.LanguageSelected("es"))
             advanceUntilIdle()
 
             assertEquals("es", viewModel.state.value.activeLanguageTag)
@@ -548,7 +548,7 @@ class BibleVersionsViewModelTest {
         }
 
     @Test
-    fun `loadVersionsForLanguage on exception leaves prior versions and name and clears initializing`() =
+    fun `LanguageSelected on exception leaves prior versions and name and clears initializing`() =
         runTest(testDispatcher) {
             coEvery { bibleVersionRepository.permittedVersionsListing() } returns listOf(permittedEn)
             coEvery { bibleVersionRepository.fullVersions("en") } returns listOf(activeEn)
@@ -562,7 +562,7 @@ class BibleVersionsViewModelTest {
             val versionsBefore = viewModel.state.value.activeLanguageVersions
             val nameBefore = viewModel.state.value.activeLanguageName
 
-            viewModel.loadVersionsForLanguage("es")
+            viewModel.onAction(BibleVersionsViewModel.Action.LanguageSelected("es"))
             advanceUntilIdle()
 
             assertEquals("es", viewModel.state.value.activeLanguageTag)
@@ -572,7 +572,7 @@ class BibleVersionsViewModelTest {
         }
 
     @Test
-    fun `loadVersionsForLanguage when languageName throws after fetch keeps prior versions and name`() =
+    fun `LanguageSelected when languageName throws after fetch keeps prior versions and name`() =
         runTest(testDispatcher) {
             coEvery { bibleVersionRepository.permittedVersionsListing() } returns listOf(permittedEn)
             coEvery { bibleVersionRepository.fullVersions("en") } returns listOf(activeEn)
@@ -585,7 +585,7 @@ class BibleVersionsViewModelTest {
             val versionsBefore = viewModel.state.value.activeLanguageVersions
             val nameBefore = viewModel.state.value.activeLanguageName
 
-            viewModel.loadVersionsForLanguage("es")
+            viewModel.onAction(BibleVersionsViewModel.Action.LanguageSelected("es"))
             advanceUntilIdle()
 
             assertEquals("es", viewModel.state.value.activeLanguageTag)
@@ -605,7 +605,7 @@ class BibleVersionsViewModelTest {
     }
 
     @Test
-    fun `loadLanguages populates suggested and all language lists`() =
+    fun `LanguagesOpened populates suggested and all language lists`() =
         runTest(testDispatcher) {
             stubSuccessfulLanguageLoad()
             coEvery { bibleVersionRepository.permittedVersionsListing() } returns emptyList()
@@ -614,7 +614,7 @@ class BibleVersionsViewModelTest {
             val viewModel = createViewModel()
             advanceUntilIdle()
 
-            viewModel.loadLanguages()
+            viewModel.onAction(BibleVersionsViewModel.Action.LanguagesOpened)
             advanceUntilIdle()
 
             assertEquals(2, viewModel.state.value.allLanguages.size)
@@ -635,7 +635,7 @@ class BibleVersionsViewModelTest {
         }
 
     @Test
-    fun `loadLanguages on loadLanguageNames exception leaves lists empty and clears flag`() =
+    fun `LanguagesOpened on loadLanguageNames exception leaves lists empty and clears flag`() =
         runTest(testDispatcher) {
             coEvery { languageRepository.loadLanguageNames(null) } throws RuntimeException("test")
             coEvery { bibleVersionRepository.permittedVersionsListing() } returns emptyList()
@@ -644,7 +644,7 @@ class BibleVersionsViewModelTest {
             val viewModel = createViewModel()
             advanceUntilIdle()
 
-            viewModel.loadLanguages()
+            viewModel.onAction(BibleVersionsViewModel.Action.LanguagesOpened)
             advanceUntilIdle()
 
             assertTrue(
@@ -659,7 +659,7 @@ class BibleVersionsViewModelTest {
         }
 
     @Test
-    fun `loadLanguages is idempotent after first successful load`() =
+    fun `LanguagesOpened loads languages once after first successful load`() =
         runTest(testDispatcher) {
             stubSuccessfulLanguageLoad()
             coEvery { bibleVersionRepository.permittedVersionsListing() } returns emptyList()
@@ -668,9 +668,9 @@ class BibleVersionsViewModelTest {
             val viewModel = createViewModel()
             advanceUntilIdle()
 
-            viewModel.loadLanguages()
+            viewModel.onAction(BibleVersionsViewModel.Action.LanguagesOpened)
             advanceUntilIdle()
-            viewModel.loadLanguages()
+            viewModel.onAction(BibleVersionsViewModel.Action.LanguagesOpened)
             advanceUntilIdle()
 
             coVerify(exactly = 1) { languageRepository.loadLanguageNames(null) }
@@ -991,17 +991,17 @@ class BibleVersionsViewModelTest {
     }
 
     @Test
-    fun `onVersionSearchQueryChange updates versionSearchQuery in state`() =
+    fun `VersionSearchQueryChanged updates versionSearchQuery in state`() =
         runTest(testDispatcher) {
             coEvery { bibleVersionRepository.permittedVersionsListing() } returns emptyList()
             coEvery { bibleVersionRepository.fullVersions("en") } returns emptyList()
 
             val viewModel = createViewModel()
 
-            viewModel.onVersionSearchQueryChange("john")
+            viewModel.onAction(BibleVersionsViewModel.Action.VersionSearchQueryChanged("john"))
             assertEquals("john", viewModel.state.value.versionSearchQuery)
 
-            viewModel.onVersionSearchQueryChange("")
+            viewModel.onAction(BibleVersionsViewModel.Action.VersionSearchQueryChanged(""))
             assertEquals("", viewModel.state.value.versionSearchQuery)
         }
 
@@ -1013,7 +1013,7 @@ class BibleVersionsViewModelTest {
 
             val viewModel = createViewModel()
 
-            viewModel.onVersionSearchQueryChange("kjv")
+            viewModel.onAction(BibleVersionsViewModel.Action.VersionSearchQueryChanged("kjv"))
             assertEquals("kjv", viewModel.state.value.versionSearchQuery)
 
             viewModel.onAction(
@@ -1080,22 +1080,22 @@ class BibleVersionsViewModelTest {
     }
 
     @Test
-    fun `onLanguageSearchQueryChange updates languageSearchQuery in state`() =
+    fun `LanguageSearchQueryChanged updates languageSearchQuery in state`() =
         runTest(testDispatcher) {
             coEvery { bibleVersionRepository.permittedVersionsListing() } returns emptyList()
             coEvery { bibleVersionRepository.fullVersions("en") } returns emptyList()
 
             val viewModel = createViewModel()
 
-            viewModel.onLanguageSearchQueryChange("eng")
+            viewModel.onAction(BibleVersionsViewModel.Action.LanguageSearchQueryChanged("eng"))
             assertEquals("eng", viewModel.state.value.languageSearchQuery)
 
-            viewModel.onLanguageSearchQueryChange("")
+            viewModel.onAction(BibleVersionsViewModel.Action.LanguageSearchQueryChanged(""))
             assertEquals("", viewModel.state.value.languageSearchQuery)
         }
 
     @Test
-    fun `loadVersionsForLanguage clears languageSearchQuery and versionSearchQuery`() =
+    fun `LanguageSelected clears languageSearchQuery and versionSearchQuery`() =
         runTest(testDispatcher) {
             coEvery { bibleVersionRepository.permittedVersionsListing() } returns emptyList()
             coEvery { bibleVersionRepository.fullVersions("en") } returns emptyList()
@@ -1105,12 +1105,12 @@ class BibleVersionsViewModelTest {
             val viewModel = createViewModel()
             advanceUntilIdle()
 
-            viewModel.onLanguageSearchQueryChange("eng")
-            viewModel.onVersionSearchQueryChange("kjv")
+            viewModel.onAction(BibleVersionsViewModel.Action.LanguageSearchQueryChanged("eng"))
+            viewModel.onAction(BibleVersionsViewModel.Action.VersionSearchQueryChanged("kjv"))
             assertEquals("eng", viewModel.state.value.languageSearchQuery)
             assertEquals("kjv", viewModel.state.value.versionSearchQuery)
 
-            viewModel.loadVersionsForLanguage("es")
+            viewModel.onAction(BibleVersionsViewModel.Action.LanguageSelected("es"))
             advanceUntilIdle()
 
             assertEquals("", viewModel.state.value.languageSearchQuery)

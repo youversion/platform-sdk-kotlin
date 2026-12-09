@@ -29,6 +29,7 @@ class SdkLibraryConventionPlugin : Plugin<Project> {
             pluginManager.apply("youversion.android.library")
             pluginManager.apply("youversion.publishing")
             pluginManager.apply("youversion.spotless")
+            pluginManager.apply("youversion.detekt")
             pluginManager.apply("org.jetbrains.kotlinx.kover")
 
             extensions.configure<KotlinAndroidProjectExtension> {

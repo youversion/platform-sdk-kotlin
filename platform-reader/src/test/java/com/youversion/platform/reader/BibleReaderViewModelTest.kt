@@ -21,6 +21,7 @@ import io.mockk.unmockkObject
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -80,7 +81,11 @@ class BibleReaderViewModelTest {
                 userSettingsRepository = userSettingsRepository,
                 bibleChapterRepository = bibleChapterRepository,
                 languageRepository = languageRepository,
-                bibleHighlightsRepository = mockk(relaxed = true),
+                bibleHighlightsRepository =
+                    mockk(relaxed = true) {
+                        every { highlights } returns
+                            MutableStateFlow(emptyList())
+                    },
                 copyManager = copyManager,
                 shareManager = shareManager,
             )
@@ -204,7 +209,7 @@ class BibleReaderViewModelTest {
     @Test
     fun `copy action clears verse selection`() =
         runTest(testDispatcher) {
-            viewModel.bibleVersion = testBibleVersion
+            showVersion(testBibleVersion)
 
             val verseRef = BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 1, verse = 1)
             viewModel.onAction(BibleReaderViewModel.Action.OnVerseTap(verseRef))
@@ -232,7 +237,7 @@ class BibleReaderViewModelTest {
                 BibleVersionRendering.plainTextOf(any(), any())
             } returns "In the beginning God created the heavens and the earth."
 
-            viewModel.bibleVersion = testBibleVersion
+            showVersion(testBibleVersion)
 
             viewModel.onAction(
                 BibleReaderViewModel.Action.OnVerseTap(
@@ -250,7 +255,7 @@ class BibleReaderViewModelTest {
     @Test
     fun `share action clears verse selection`() =
         runTest(testDispatcher) {
-            viewModel.bibleVersion = testBibleVersion
+            showVersion(testBibleVersion)
 
             viewModel.onAction(
                 BibleReaderViewModel.Action.OnVerseTap(
@@ -270,7 +275,7 @@ class BibleReaderViewModelTest {
     @Test
     fun `share action shares text via ShareManager`() =
         runTest(testDispatcher) {
-            viewModel.bibleVersion = testBibleVersion
+            showVersion(testBibleVersion)
 
             viewModel.onAction(
                 BibleReaderViewModel.Action.OnVerseTap(
@@ -282,4 +287,9 @@ class BibleReaderViewModelTest {
 
             verify { shareManager.shareText(text = any(), title = any()) }
         }
+
+    private fun showVersion(version: BibleVersion) {
+        coEvery { bibleVersionRepository.version(id = version.id) } returns version
+        viewModel.onAction(BibleReaderViewModel.Action.SwitchToVersion(version.id))
+    }
 }

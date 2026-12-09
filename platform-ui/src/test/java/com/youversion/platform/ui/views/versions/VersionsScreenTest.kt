@@ -554,11 +554,11 @@ class VersionsScreenTest {
 
         composeTestRule.onNodeWithContentDescription("Search versions").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Close the search input").assertDoesNotExist()
-        verify { mockViewModel.onVersionSearchQueryChange("") }
+        verify { mockViewModel.onAction(BibleVersionsViewModel.Action.VersionSearchQueryChanged("")) }
     }
 
     @Test
-    fun `typing in search bar calls onVersionSearchQueryChange`() {
+    fun `typing in search bar sends VersionSearchQueryChanged`() {
         renderScreen()
 
         composeTestRule.onNodeWithContentDescription("Search versions").performClick()
@@ -566,7 +566,7 @@ class VersionsScreenTest {
         composeTestRule.onNode(hasSetTextAction()).performTextInput("k")
         composeTestRule.waitForIdle()
 
-        verify { mockViewModel.onVersionSearchQueryChange("k") }
+        verify { mockViewModel.onAction(BibleVersionsViewModel.Action.VersionSearchQueryChanged("k")) }
     }
 
     @Test
@@ -591,7 +591,7 @@ class VersionsScreenTest {
         composeTestRule.onNodeWithContentDescription("Back").performClick()
         composeTestRule.waitForIdle()
 
-        verify { mockViewModel.onVersionSearchQueryChange("") }
+        verify { mockViewModel.onAction(BibleVersionsViewModel.Action.VersionSearchQueryChanged("")) }
         assertEquals(true, backInvoked)
     }
 
@@ -609,6 +609,6 @@ class VersionsScreenTest {
 
         composeTestRule.onNodeWithContentDescription("Search versions").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Close the search input").assertDoesNotExist()
-        verify { mockViewModel.onVersionSearchQueryChange("") }
+        verify { mockViewModel.onAction(BibleVersionsViewModel.Action.VersionSearchQueryChanged("")) }
     }
 }

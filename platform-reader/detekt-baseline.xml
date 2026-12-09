@@ -1,0 +1,114 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>BooleanPropertyNaming:BibleReaderHeaderMenu.kt:var expanded by remember { mutableStateOf(false) }</ID>
+    <ID>BooleanPropertyNaming:BibleReaderSearchSheet.kt:val selected = filter == canonFilter</ID>
+    <ID>BooleanPropertyNaming:BibleReaderViewModel.kt:BibleReaderViewModel$val canWriteNotes = isSignedIn() &amp;&amp; hasWriteNotesPermission()</ID>
+    <ID>BooleanPropertyNaming:BibleReaderViewModel.kt:BibleReaderViewModel.State$val showCopyright: Boolean = false</ID>
+    <ID>BooleanPropertyNaming:BibleReaderViewModel.kt:BibleReaderViewModel.State$val showDataExchangeConfirmation: Boolean = false</ID>
+    <ID>BooleanPropertyNaming:BibleReaderViewModel.kt:BibleReaderViewModel.State$val showVerseActionSheet: Boolean = false</ID>
+    <ID>BooleanPropertyNaming:BibleScreen.kt:val canWriteNotes = signInState.isSignedIn &amp;&amp; isWriteNotesGranted</ID>
+    <ID>BooleanPropertyNaming:BibleScreen.kt:val wasBrowserNeverOpened = result == null || result.status == DataExchangeStatus.NotStarted</ID>
+    <ID>BooleanPropertyNaming:BibleScreen.kt:var showSignInError by rememberSaveable { mutableStateOf(false) }</ID>
+    <ID>BooleanPropertyNaming:NoteDraft.kt:NoteDraft$/** * Whether Save can run: always for a new note, which may save the passage alone, and for a saved note only once a * field changed, without emptying text the server requires. */ val canSave: Boolean get() = !isBusy &amp;&amp; (editingNote == null || (hasChanges &amp;&amp; (content.isNotEmpty() || !hasTextChanges)))</ID>
+    <ID>CommentInFunctionBody:BibleReader.kt:// Collected rather than read off the view model, so the screen appears once the version loads</ID>
+    <ID>CommentInFunctionBody:BibleReader.kt:// instead of staying blank for a reader who opened it before the load finished.</ID>
+    <ID>CommentInFunctionBody:BibleReaderFontSettingsSheet.kt:// (0 / 1 / 2 → 1 / 3 / 5 dp) rather than the raw fraction — matches Swift's control</ID>
+    <ID>CommentInFunctionBody:BibleReaderFontSettingsSheet.kt:// Preview: three horizontal bars whose vertical gap is derived from the option index</ID>
+    <ID>CommentInFunctionBody:BibleReaderFontSettingsSheet.kt:// and produces a visibly wider spread across the three options than a proportional gap</ID>
+    <ID>CommentInFunctionBody:BibleReaderFontSettingsSheet.kt:// would (which was only ~2× between smallest and largest).</ID>
+    <ID>CommentInFunctionBody:BibleReaderFootnotesSheet.kt:// The passed-in footnotes were rendered with the user's Bible font family and size, which might look odd in</ID>
+    <ID>CommentInFunctionBody:BibleReaderFootnotesSheet.kt:// this sheet; the fixed-size render below supplies replacements, keeping the passed-in list as a fallback.</ID>
+    <ID>CommentInFunctionBody:BibleReaderHalfPillPicker.kt:// Left button (book and chapter)</ID>
+    <ID>CommentInFunctionBody:BibleReaderHalfPillPicker.kt:// Right button (version abbreviation)</ID>
+    <ID>CommentInFunctionBody:BibleReaderPassageSelection.kt:// Check if the app bar is completely collapsed/expanded. If so, no need to settle the app bar,</ID>
+    <ID>CommentInFunctionBody:BibleReaderPassageSelection.kt:// In case there is an initial velocity that was left after a previous user fling, animate to</ID>
+    <ID>CommentInFunctionBody:BibleReaderPassageSelection.kt:// Note that we don't check for 0f due to float precision with the collapsedFraction</ID>
+    <ID>CommentInFunctionBody:BibleReaderPassageSelection.kt:// Snap if animation specs were provided.</ID>
+    <ID>CommentInFunctionBody:BibleReaderPassageSelection.kt:// and just return Zero Velocity.</ID>
+    <ID>CommentInFunctionBody:BibleReaderPassageSelection.kt:// avoid rounding errors and stop if anything is unconsumed</ID>
+    <ID>CommentInFunctionBody:BibleReaderPassageSelection.kt:// calculation.</ID>
+    <ID>CommentInFunctionBody:BibleReaderPassageSelection.kt:// continue the motion to expand or collapse the app bar.</ID>
+    <ID>CommentInFunctionBody:BibleReaderPassageSelection.kt:FadeAlwaysScrollBehavior.&lt;no name provided&gt;$// Reset the total content offset to zero when scrolling all the way down.</ID>
+    <ID>CommentInFunctionBody:BibleReaderPassageSelection.kt:FadeAlwaysScrollBehavior.&lt;no name provided&gt;$// This will eliminate some float precision inaccuracies.</ID>
+    <ID>CommentInFunctionBody:BibleReaderRepository.kt:BibleReaderRepository$// Always use the provided reference if available</ID>
+    <ID>CommentInFunctionBody:BibleReaderRepository.kt:BibleReaderRepository$// Fallback to John 1. Attempt to use the first downloaded version.</ID>
+    <ID>CommentInFunctionBody:BibleReaderRepository.kt:BibleReaderRepository$// If no provided reference, use the last saved reference</ID>
+    <ID>CommentInFunctionBody:BibleReaderRepository.kt:BibleReaderRepository$// If no versions have been downloaded, use BSB.</ID>
+    <ID>CommentInFunctionBody:BibleReaderRepository.kt:BibleReaderRepository$// We're at the end of the last book</ID>
+    <ID>CommentInFunctionBody:BibleReaderRepository.kt:BibleReaderRepository$// We're at the first chapter, intro, etc of the first book (e.g. Genesis 1)</ID>
+    <ID>CommentInFunctionBody:BibleReaderRepository.kt:BibleReaderRepository$// We're navigating to a previous chapter inside the same book</ID>
+    <ID>CommentInFunctionBody:BibleReaderRepository.kt:BibleReaderRepository$// We're navigating to the first chapter of the next book</ID>
+    <ID>CommentInFunctionBody:BibleReaderRepository.kt:BibleReaderRepository$// We're navigating to the last chapter in the previous book</ID>
+    <ID>CommentInFunctionBody:BibleReaderRepository.kt:BibleReaderRepository$// We're navigating to the next chapter in the same book</ID>
+    <ID>CommentInFunctionBody:BibleReaderSearchSheet.kt:// Open on a filter that is already narrowing the results, so results cut short are never left unexplained.</ID>
+    <ID>CommentInFunctionBody:BibleReaderSearchSheet.kt:// The reader is sent to the result before the sheet is told to go, so the chapter is reached behind the</ID>
+    <ID>CommentInFunctionBody:BibleReaderSearchSheet.kt:// sheet rather than in front of the reader, as it is in Swift.</ID>
+    <ID>CommentInFunctionBody:BibleReaderSearchViewModel.kt:BibleReaderSearchViewModel$// A completed status means the results for this exact query and version are still on</ID>
+    <ID>CommentInFunctionBody:BibleReaderSearchViewModel.kt:BibleReaderSearchViewModel$// screen, since changing either returns the status to idle. Asking again would only buy</ID>
+    <ID>CommentInFunctionBody:BibleReaderSearchViewModel.kt:BibleReaderSearchViewModel$// the reader a wait for an answer they are already looking at.</ID>
+    <ID>CommentInFunctionBody:BibleReaderViewModel.kt:BibleReaderViewModel$// Restore Font</ID>
+    <ID>CommentInFunctionBody:BibleReaderViewModel.kt:BibleReaderViewModel$// Restore Theme</ID>
+    <ID>CommentInFunctionBody:BibleReaderViewModel.kt:BibleReaderViewModel$// Search is left showing so the sheet can close over the move it started, and closes itself once it has.</ID>
+    <ID>CommentInFunctionBody:BibleReaderViewModel.kt:BibleReaderViewModel$// Snap the stored value to the nearest supported step so a value written by an</ID>
+    <ID>CommentInFunctionBody:BibleReaderViewModel.kt:BibleReaderViewModel$// The grant may still be settling — sign-in persists it asynchronously. Keep the request so the reader</ID>
+    <ID>CommentInFunctionBody:BibleReaderViewModel.kt:BibleReaderViewModel$// The staged focus goes with it: the reader clears the focus when the verse turns out not to be rendered,</ID>
+    <ID>CommentInFunctionBody:BibleReaderViewModel.kt:BibleReaderViewModel$// can apply it once the permission lands, via [applyHighlightRequestIfPermitted].</ID>
+    <ID>CommentInFunctionBody:BibleReaderViewModel.kt:BibleReaderViewModel$// first paint. The next cycle would clamp it back anyway, but the initial frame</ID>
+    <ID>CommentInFunctionBody:BibleReaderViewModel.kt:BibleReaderViewModel$// older app version (or otherwise nudged out of range) still renders correctly on</ID>
+    <ID>CommentInFunctionBody:BibleReaderViewModel.kt:BibleReaderViewModel$// should not use an arbitrary fraction.</ID>
+    <ID>CommentInFunctionBody:BibleReaderViewModel.kt:BibleReaderViewModel$// which can land before the search sheet has closed over the move that staged it.</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// A highlight change needs an account, so the view model holds it and raises shouldStartSignIn for a signed-out</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// A highlight requested before a grant is held by the view model and reapplied once highlights access lands. The</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// A null result means there was no launcher to open the browser with, and NotStarted means the flow could not</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// A signed-in reader keeps the colors even where sign-in is disabled: they already have the account the</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// A tap that no verse took is how the reader puts a selection down, so it is read here rather than off</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// A target the load never reached is left staged rather than consumed. A chapter that failed renders no</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// Any Sheets or Dialogs</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// Banner overlay above all content including header</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// Jumped to rather than animated, so the reference is simply where the chapter opens instead of</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// The chapter is held out of sight between laying out and the target being placed, so the frame it spends at</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// The chapter renders no block for the verse, so there is nothing to point the reader at. Open it at</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// The flow can end on two routes, so it is completed by whichever reports first. The launcher returning a grant is</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// The verse action sheet is a standard sheet, which draws no scrim of its own, so the reader behind it is dimmed</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// a second verse to what they have already selected.</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// app has disabled sign-in the colors are hidden, so the guard here only stops a tap that should not be possible.</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// be started; either way nothing was asked and no resume will follow, so end the flow here rather than leaving</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// consumed — and the chapter revealed — only once the verse is actually on screen.</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// grant arrives synchronously through data exchange but asynchronously through sign-in, so observe the persisted</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// here with the same color the modal sheets use.</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// highlight needs, so there is nothing left to prompt for.</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// highlight, a dismissal or cancellation reads no grant and clears it.</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// permission and apply when it becomes available — this also covers a request that outlived the reader being</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// reader; the change is dispatched regardless of sign-in state so the view model can capture it. Where the host</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// recreated during either browser flow.</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// somewhere the list travels to from the top. Suspends until the item is placed, so the target is</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// somewhere the reader had moved on from; moving off the chapter drops the target in the view model.</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// the direct signal, and is acted on alone; a launcher cancellation is not, because the browser tab reports one</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// the reader waiting on a prompt it never saw.</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// the scrim: the scrim covers the verses too, and catching taps there would leave a reader unable to add</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// the top is never seen. Swift hides its own text the same way while a verse scroll is pending.</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// the top rather than at wherever the list was left, and drop the focus that would dim all of it.</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// verses, so a later successful reload of it is the search result finally landing, not a scroll back to</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// when it is dismissed after a deep link the reader has yet to process. Everything else settles on the resume,</ID>
+    <ID>CommentInFunctionBody:BibleScreen.kt:// which reads the permission both routes persist before the reader can resume: a grant applies the pending</ID>
+    <ID>CommentInFunctionBody:ReferencesScreen.kt:// There are 2 items for each book (header and chapters)</ID>
+    <ID>ForbiddenMethodCall:BibleReaderSearchViewModel.kt:BibleReaderSearchViewModel$Locale.getDefault().language</ID>
+    <ID>PropertiesBeforeFunctions:BibleReaderNoteComposerSheet.kt:private val noteTimeRegex = Regex("""(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:?\d{2})?""")</ID>
+    <ID>PropertiesBeforeFunctions:BibleReaderRepository.kt:BibleReaderRepository$/** * A highlight change the reader requested that is waiting on the highlights permission, persisted so it outlives * the reader being recreated during the browser grant flow. Stamped on the way in with the session that asked for * it, and reads as absent under any other, so correctness does not depend on the clear having run. */ internal var highlightRequest: HighlightRequest? get() = highlightRequestState.value?.takeIf { it.belongsToCurrentSession() } set(value) { val stamped = value?.copy(sessionId = currentSessionId()) storage.putString(KEY_HIGHLIGHT_REQUEST, stamped?.let { Json.encodeToString(it) }) highlightRequestState.value = stamped }</ID>
+    <ID>PropertiesBeforeFunctions:BibleReaderRepository.kt:BibleReaderRepository$/** * Emits the current [highlightRequest] and every later change to it. Collect this instead of holding a copy: it is * cleared when the session changes, and a separately held copy would go stale. */ internal val highlightRequestChanges: StateFlow&lt;HighlightRequest?&gt; = highlightRequestState.asStateFlow()</ID>
+    <ID>PropertiesBeforeFunctions:BibleReaderRepository.kt:BibleReaderRepository$/** * Returns the last Bible reference that the Reader was viewing. */ var lastBibleReference: BibleReference? get() = storage .getStringOrNull(KEY_BIBLE_READER_REFERENCE) ?.let { Json.decodeFromString(it) } set(value) = storage .putString(KEY_BIBLE_READER_REFERENCE, value?.let { Json.encodeToString(it) })</ID>
+    <ID>PropertiesBeforeFunctions:BibleReaderSearchSheet.kt:@get:StringRes private val CanonFilter.label: Int get() = when (this) { CanonFilter.OLD_TESTAMENT -&gt; UiR.string.bible_search_filter_old_testament CanonFilter.NEW_TESTAMENT -&gt; UiR.string.bible_search_filter_new_testament CanonFilter.BOTH -&gt; UiR.string.bible_search_filter_both }</ID>
+    <ID>PropertiesBeforeFunctions:NoteDraft.kt:NoteDraft$private val status: NoteStatus get() = if (isPublic) NoteStatus.PUBLIC else NoteStatus.PRIVATE</ID>
+    <ID>PropertiesBeforeFunctions:SearchRepository.kt:SearchRepository$/** Newest first. */ val recentSearches: List&lt;String&gt; get() = storage .getStringOrNull(KEY_RECENT_SEARCHES) ?.let { runCatching { Json.decodeFromString&lt;List&lt;String&gt;&gt;(it) }.getOrNull() } .orEmpty()</ID>
+    <ID>SwallowedCancellation:BibleReaderViewModel.kt:BibleReaderViewModel$catch (e: Exception) { Logger.w("Failed to get languages", e) }</ID>
+    <ID>SwallowedCancellation:BibleScreen.kt:catch (_: Exception) { showSignInError = true }</ID>
+    <ID>UndocumentedPublicClass:BibleReaderVerseAction.kt:BibleReaderVerseAction$Companion</ID>
+    <ID>UndocumentedPublicClass:FontDefinitionProvider.kt:FontDefinitionProvider</ID>
+    <ID>UndocumentedPublicClass:ReaderFontSettings.kt:FontDefinition</ID>
+    <ID>UndocumentedPublicFunction:FontDefinitionProvider.kt:FontDefinitionProvider$public fun fonts: List&lt;FontDefinition&gt;</ID>
+    <ID>UndocumentedPublicProperty:ReaderFontSettings.kt:FontDefinition$public val fontFamily: FontFamily</ID>
+    <ID>UndocumentedPublicProperty:ReaderFontSettings.kt:FontDefinition$public val fontName: String</ID>
+  </CurrentIssues>
+</SmellBaseline>

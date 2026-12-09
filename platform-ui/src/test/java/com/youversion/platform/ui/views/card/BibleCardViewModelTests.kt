@@ -188,7 +188,7 @@ class BibleCardViewModelTests {
     // region Version Switching
 
     @Test
-    fun `switchToVersion fetches version and updates reference and bibleVersion`() =
+    fun `SwitchToVersion fetches version and updates reference and bibleVersion`() =
         runTest {
             val newVersion = BibleVersion(id = 42, abbreviation = "NIV")
             coEvery { bibleVersionRepository.version(id = newVersion.id) } returns newVersion
@@ -196,7 +196,7 @@ class BibleCardViewModelTests {
             val viewModel = createViewModel(bibleVersion = testBibleVersion)
             testDispatcher.scheduler.advanceUntilIdle()
 
-            viewModel.switchToVersion(newVersion.id)
+            viewModel.onAction(BibleCardViewModel.Action.SwitchToVersion(newVersion.id))
             testDispatcher.scheduler.advanceUntilIdle()
 
             assertEquals(newVersion.id, viewModel.state.value.reference.versionId)

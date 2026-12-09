@@ -50,8 +50,6 @@ import kotlin.test.assertTrue
 class BibleReaderSearchViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
     private val searchApi = mockk<SearchApi>()
-    private val viewModel = BibleReaderSearchViewModel()
-
     private val savedStorage = mutableMapOf<String, String?>()
     private val searchRepository =
         spyk(
@@ -69,6 +67,19 @@ class BibleReaderSearchViewModelTest {
      */
     private val chapterSource = spyk(BibleVersionMemoryCache())
 
+    private val chapterRepository =
+        BibleChapterRepository(
+            memoryCache = BibleVersionMemoryCache(),
+            temporaryCache = BibleVersionMemoryCache(),
+            persistentCache = chapterSource,
+        )
+
+    private val viewModel =
+        BibleReaderSearchViewModel(
+            bibleChapterRepository = { chapterRepository },
+            searchRepository = { searchRepository },
+        )
+
     @BeforeTest
     fun setup() {
         Dispatchers.setMain(testDispatcher)
@@ -79,15 +90,6 @@ class BibleReaderSearchViewModelTest {
         // them still needs them answered.
         coEvery { searchApi.trendingQueries(languageRanges = any()) } returns emptyList()
         coEvery { searchApi.suggestedQueries(query = any(), languageRanges = any()) } returns emptyList()
-
-        val chapterRepository =
-            BibleChapterRepository(
-                memoryCache = BibleVersionMemoryCache(),
-                temporaryCache = BibleVersionMemoryCache(),
-                persistentCache = chapterSource,
-            )
-        viewModel.bibleChapterRepository = { chapterRepository }
-        viewModel.searchRepository = { searchRepository }
     }
 
     @AfterTest

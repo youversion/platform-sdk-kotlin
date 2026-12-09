@@ -17,6 +17,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -76,7 +77,11 @@ class BibleReaderViewModelInitTests {
             userSettingsRepository = userSettingsRepository,
             bibleChapterRepository = mockk(relaxed = true),
             languageRepository = mockk(relaxed = true),
-            bibleHighlightsRepository = mockk(relaxed = true),
+            bibleHighlightsRepository =
+                mockk(relaxed = true) {
+                    every { highlights } returns
+                        MutableStateFlow(emptyList())
+                },
             copyManager = mockk(relaxed = true),
             shareManager = mockk(relaxed = true),
         )

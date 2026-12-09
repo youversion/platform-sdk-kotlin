@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
 @PlatformInternalApi
 public class BibleVersionsViewModel(
     initialVersionId: Int? = null,
-    public var onVersionChange: (BibleVersion) -> Unit,
+    private val onVersionChange: (BibleVersion) -> Unit,
     private val languageRepository: LanguageRepository,
     private val bibleVersionRepository: BibleVersionRepository,
 ) : ViewModel() {
@@ -176,7 +176,7 @@ public class BibleVersionsViewModel(
         }
     }
 
-    public fun loadVersionsForLanguage(languageTag: String) {
+    private fun loadVersionsForLanguage(languageTag: String) {
         viewModelScope.launch {
             try {
                 _state.update {
@@ -220,6 +220,22 @@ public class BibleVersionsViewModel(
                 setCurrentVersion(action.bibleVersion)
                 _state.update { it.copy(versionSearchQuery = "") }
             }
+
+            is Action.LanguageSelected -> {
+                loadVersionsForLanguage(action.languageTag)
+            }
+
+            is Action.LanguagesOpened -> {
+                loadLanguages()
+            }
+
+            is Action.VersionSearchQueryChanged -> {
+                _state.update { it.copy(versionSearchQuery = action.query) }
+            }
+
+            is Action.LanguageSearchQueryChanged -> {
+                _state.update { it.copy(languageSearchQuery = action.query) }
+            }
         }
     }
 
@@ -238,7 +254,7 @@ public class BibleVersionsViewModel(
         }
     }
 
-    internal fun loadLanguages() {
+    private fun loadLanguages() {
         if (_state.value.allLanguages.isNotEmpty()) return
         viewModelScope.launch {
             _state.update { it.copy(languagesInitializing = true) }
@@ -281,16 +297,6 @@ public class BibleVersionsViewModel(
                 _state.update { it.copy(languagesInitializing = false) }
             }
         }
-    }
-
-    /** Updates the search query used to filter Bible versions. */
-    public fun onVersionSearchQueryChange(query: String) {
-        _state.update { it.copy(versionSearchQuery = query) }
-    }
-
-    /** Updates the search query used to filter languages. */
-    public fun onLanguageSearchQueryChange(query: String) {
-        _state.update { it.copy(languageSearchQuery = query) }
     }
 
     // ----- State
@@ -370,6 +376,28 @@ public class BibleVersionsViewModel(
         @PlatformInternalApi
         public data class VersionSelected(
             val bibleVersion: BibleVersion,
+        ) : Action
+
+        /** Lists the versions in the language with [languageTag], clearing both search queries. */
+        @PlatformInternalApi
+        public data class LanguageSelected(
+            val languageTag: String,
+        ) : Action
+
+        /** Loads the suggested and permitted languages, unless they are already loaded. */
+        @PlatformInternalApi
+        public data object LanguagesOpened : Action
+
+        /** Filters the listed versions by [query]. */
+        @PlatformInternalApi
+        public data class VersionSearchQueryChanged(
+            val query: String,
+        ) : Action
+
+        /** Filters the listed languages by [query]. */
+        @PlatformInternalApi
+        public data class LanguageSearchQueryChanged(
+            val query: String,
         ) : Action
     }
 }

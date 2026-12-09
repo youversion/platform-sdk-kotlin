@@ -54,13 +54,13 @@ public fun VersionsScreen(
 
     val handleBack = {
         isSearchVisible = false
-        viewModel.onVersionSearchQueryChange("")
+        viewModel.onAction(BibleVersionsViewModel.Action.VersionSearchQueryChanged(""))
         onBackClick()
     }
 
     BackHandler(enabled = isSearchVisible) {
         isSearchVisible = false
-        viewModel.onVersionSearchQueryChange("")
+        viewModel.onAction(BibleVersionsViewModel.Action.VersionSearchQueryChanged(""))
     }
 
     Scaffold(
@@ -90,7 +90,11 @@ public fun VersionsScreen(
                     IconButton(
                         onClick = {
                             isSearchVisible = !isSearchVisible
-                            if (!isSearchVisible) viewModel.onVersionSearchQueryChange("")
+                            if (!isSearchVisible) {
+                                viewModel.onAction(
+                                    BibleVersionsViewModel.Action.VersionSearchQueryChanged(""),
+                                )
+                            }
                         },
                     ) {
                         Icon(
@@ -109,7 +113,7 @@ public fun VersionsScreen(
             if (isSearchVisible) {
                 SearchBar(
                     query = state.versionSearchQuery,
-                    onQueryChange = viewModel::onVersionSearchQueryChange,
+                    onQueryChange = { viewModel.onAction(BibleVersionsViewModel.Action.VersionSearchQueryChanged(it)) },
                     modifier =
                         Modifier.padding(
                             horizontal = 20.dp,

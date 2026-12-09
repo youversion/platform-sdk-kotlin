@@ -30,7 +30,7 @@ internal fun BibleVersionsStack(
                 onBackClick = navController::popBackStack,
                 onLanguageTagSelected =
                     { languageTag ->
-                        viewModel.loadVersionsForLanguage(languageTag)
+                        viewModel.onAction(BibleVersionsViewModel.Action.LanguageSelected(languageTag))
                         navController.popBackStack()
                     },
             )
