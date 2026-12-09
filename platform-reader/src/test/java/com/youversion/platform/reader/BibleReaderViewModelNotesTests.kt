@@ -353,6 +353,160 @@ class BibleReaderViewModelNotesTests {
     }
 
     @Test
+    fun `the open composer lists the notes loaded for its selection and keeps what was typed`() {
+        select(verse1, verse2)
+        viewModel.onAction(Action.StartNote)
+        viewModel.onAction(Action.UpdateNote("typed", isPublic = false, hexColor = null))
+
+        viewModel.onAction(
+            Action.SyncSavedNotes(listOf(BibleReference(111, "JHN", 3, 1, 2)), "user:a", listOf(savedNote)),
+        )
+
+        val draft = assertNotNull(state.noteDraft)
+        assertEquals(listOf(savedNote), draft.savedNotes)
+        assertEquals("typed", draft.content)
+
+        viewModel.onAction(Action.SyncSavedNotes(listOf(BibleReference(111, "JHN", 3, 1, 2)), "user:a", emptyList()))
+        assertTrue(assertNotNull(state.noteDraft).savedNotes.isEmpty())
+    }
+
+    @Test
+    fun `the open composer ignores notes loaded for another account or passage`() {
+        select(verse1)
+        viewModel.onAction(Action.StartNote)
+
+        viewModel.onAction(Action.SyncSavedNotes(listOf(verse1), "user:b", listOf(savedNote)))
+        viewModel.onAction(Action.SyncSavedNotes(listOf(verse1), null, listOf(savedNote)))
+        viewModel.onAction(Action.SyncSavedNotes(listOf(verse1, verse2), "user:a", listOf(savedNote)))
+
+        assertTrue(assertNotNull(state.noteDraft).savedNotes.isEmpty())
+    }
+
+    @Test
+    fun `a failed save keeps the notes that loaded while it ran`() {
+        val response = CompletableDeferred<Unit>()
+        createNote = {
+            response.await()
+            throw YouVersionNetworkException(YouVersionNetworkException.Reason.SERVER_ERROR)
+        }
+        select(verse1)
+        viewModel.onAction(Action.StartNote)
+        viewModel.onAction(Action.SaveNote)
+
+        viewModel.onAction(Action.SyncSavedNotes(listOf(verse1), "user:a", listOf(savedNote)))
+        response.complete(Unit)
+
+        val draft = assertNotNull(state.noteDraft)
+        assertTrue(draft.showsSaveError)
+        assertFalse(draft.isSaving)
+        assertEquals(listOf(savedNote), draft.savedNotes)
+    }
+
+    @Test
+    fun `an edit to a note deleted elsewhere keeps the other notes that loaded while it saved`() {
+        val response = CompletableDeferred<Unit>()
+        val newNote = Note("n3", null, "New", null, listOf(verse1), null, null, NoteStatus.PRIVATE, null, null)
+        updateNote = {
+            response.await()
+            throw mockk<YouVersionNetworkException> { every { statusCode } returns 404 }
+        }
+        editSavedNote()
+        viewModel.onAction(Action.UpdateNote("Changed", isPublic = true, hexColor = "FFEC5B"))
+        viewModel.onAction(Action.SaveNote)
+
+        viewModel.onAction(Action.SyncSavedNotes(listOf(verse1), "user:a", listOf(savedNote, otherNote, newNote)))
+        response.complete(Unit)
+
+        val draft = assertNotNull(state.noteDraft)
+        assertTrue(draft.showsSaveError)
+        assertFalse(draft.isSaving)
+        assertNull(draft.editingNote)
+        assertEquals(listOf(newNote), draft.savedNotes)
+        assertEquals("Changed", draft.content)
+    }
+
+    @Test
+    fun `editing a note that is no longer listed keeps what was typed`() {
+        viewModel.onAction(Action.ShowSavedNotes(verse1, listOf(savedNote)))
+        viewModel.onAction(Action.UpdateNote("typed", isPublic = false, hexColor = null))
+        viewModel.onAction(Action.SyncSavedNotes(listOf(verse1), "user:a", emptyList()))
+
+        viewModel.onAction(Action.EditSavedNote(savedNote))
+
+        val draft = assertNotNull(state.noteDraft)
+        assertNull(draft.editingNote)
+        assertEquals("typed", draft.content)
+    }
+
+    @Test
+    fun `an edit to a note deleted elsewhere lists the other notes on that note's passage`() {
+        val verse2Note = Note("n4", null, "Two", null, listOf(verse2), null, null, NoteStatus.PRIVATE, null, null)
+        updateNote = { throw mockk<YouVersionNetworkException> { every { statusCode } returns 404 } }
+        editSavedNote()
+        viewModel.onAction(Action.UpdateNote("Changed", isPublic = false, hexColor = null))
+        viewModel.onAction(Action.SaveNote)
+
+        viewModel.onAction(
+            Action.SyncSavedNotes(
+                listOf(BibleReference(111, "JHN", 3, 1, 2)),
+                "user:a",
+                listOf(savedNote, verse2Note),
+            ),
+        )
+
+        assertEquals(listOf(verse2Note), assertNotNull(state.noteDraft).savedNotes)
+    }
+
+    @Test
+    fun `deleting a saved note a refresh replaced still deletes it`() {
+        select(verse7)
+        viewModel.onAction(Action.StartNote)
+        viewModel.onAction(Action.SyncSavedNotes(listOf(verse7), "user:a", listOf(otherNote)))
+        val refreshed =
+            Note("n2", null, "Wind", null, listOf(verse7), null, null, NoteStatus.PRIVATE, null, "2026-10-01T00:00:00Z")
+        viewModel.onAction(Action.SyncSavedNotes(listOf(verse7), "user:a", listOf(refreshed)))
+
+        viewModel.onAction(Action.DeleteSavedNote(otherNote))
+
+        assertEquals(listOf("n2"), deletedIds)
+        assertTrue(assertNotNull(state.noteDraft).savedNotes.isEmpty())
+    }
+
+    @Test
+    fun `deleting a note that is no longer listed deletes nothing`() {
+        select(verse7)
+        viewModel.onAction(Action.StartNote)
+
+        viewModel.onAction(Action.DeleteSavedNote(otherNote))
+
+        assertTrue(deletedIds.isEmpty())
+    }
+
+    @Test
+    fun `an edit to a note deleted elsewhere drops notes outside that note's passage`() {
+        updateNote = { throw mockk<YouVersionNetworkException> { every { statusCode } returns 404 } }
+        select(verse1, verse7)
+        viewModel.onAction(Action.StartNote)
+        viewModel.onAction(Action.SyncSavedNotes(listOf(verse1, verse7), "user:a", listOf(savedNote, otherNote)))
+        viewModel.onAction(Action.EditSavedNote(savedNote))
+        viewModel.onAction(Action.UpdateNote("my text", isPublic = false, hexColor = null))
+
+        viewModel.onAction(Action.SaveNote)
+
+        val recovered = assertNotNull(state.noteDraft)
+        assertEquals(listOf(BibleReference(111, "JHN", 3, 1, 2)), recovered.references)
+        assertEquals("my text", recovered.content)
+        assertTrue(recovered.savedNotes.isEmpty())
+    }
+
+    @Test
+    fun `notes loaded without an open composer change nothing`() {
+        viewModel.onAction(Action.SyncSavedNotes(listOf(verse1), "user:a", listOf(savedNote)))
+
+        assertNull(state.noteDraft)
+    }
+
+    @Test
     fun `tapping a note indicator opens the composer for that verse with its saved notes`() {
         val note = mockk<Note>()
 
@@ -591,7 +745,7 @@ class BibleReaderViewModelNotesTests {
         val draft = assertNotNull(state.noteDraft)
         assertTrue(draft.showsSaveError)
         assertNull(draft.editingNote)
-        assertEquals(listOf(otherNote), draft.savedNotes)
+        assertTrue(draft.savedNotes.isEmpty())
         assertEquals("Born of the Spirit", draft.content)
         assertEquals(changesBefore + 1, NoteChanges.changeCount.value)
 

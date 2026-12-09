@@ -1,16 +1,27 @@
 package com.youversion.platform.reader.sheets
 
+import android.content.res.Configuration
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import com.youversion.platform.reader.BibleReaderVerseAction
 import com.youversion.platform.ui.theme.BibleReaderMaterialTheme
 import com.youversion.platform.ui.theme.Charcoal
@@ -22,6 +33,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import com.youversion.platform.ui.R as UiR
@@ -46,6 +58,10 @@ class BibleReaderVerseActionSheetTest {
         onCustomAction: (BibleReaderVerseAction) -> Unit = {},
         highlightSwatches: List<HighlightSwatch> = emptyList(),
         showsHighlightColors: Boolean = true,
+        savedNoteCount: Int = 0,
+        layoutDirection: LayoutDirection = LayoutDirection.Ltr,
+        fontScale: Float = 1f,
+        locale: Locale? = null,
         onAddHighlight: (String) -> Unit = {},
         onRemoveHighlight: (String) -> Unit = {},
         onSave: () -> Unit = {},
@@ -53,18 +69,26 @@ class BibleReaderVerseActionSheetTest {
         onShare: () -> Unit = {},
     ) {
         composeTestRule.setContent {
-            BibleReaderMaterialTheme {
-                BibleReaderVerseActionSheet(
-                    actions = actions,
-                    highlightSwatches = highlightSwatches,
-                    showsHighlightColors = showsHighlightColors,
-                    onAddHighlight = onAddHighlight,
-                    onRemoveHighlight = onRemoveHighlight,
-                    onSave = onSave,
-                    onCopy = onCopy,
-                    onShare = onShare,
-                    onCustomAction = onCustomAction,
-                )
+            val configuration = Configuration(LocalConfiguration.current).apply { locale?.let(::setLocale) }
+            CompositionLocalProvider(
+                LocalLayoutDirection provides layoutDirection,
+                LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                LocalConfiguration provides configuration,
+            ) {
+                BibleReaderMaterialTheme {
+                    BibleReaderVerseActionSheet(
+                        actions = actions,
+                        highlightSwatches = highlightSwatches,
+                        showsHighlightColors = showsHighlightColors,
+                        savedNoteCount = savedNoteCount,
+                        onAddHighlight = onAddHighlight,
+                        onRemoveHighlight = onRemoveHighlight,
+                        onSave = onSave,
+                        onCopy = onCopy,
+                        onShare = onShare,
+                        onCustomAction = onCustomAction,
+                    )
+                }
             }
         }
     }
@@ -145,6 +169,107 @@ class BibleReaderVerseActionSheetTest {
         renderSheet()
 
         composeTestRule.onNodeWithContentDescription("Share").assertIsDisplayed()
+    }
+
+    private fun saveButtonDescriptions(): List<String> =
+        composeTestRule
+            .onNode(hasClickAction() and hasText("Save"))
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.ContentDescription]
+
+    @Test
+    fun `Save shows the saved note count and announces it after its label`() {
+        renderSheet(savedNoteCount = 2)
+
+        composeTestRule.onNodeWithText("2", useUnmergedTree = true).assertIsDisplayed()
+        assertEquals(listOf("Save", "Previously Saved 2"), saveButtonDescriptions())
+    }
+
+    @Test
+    fun `Save has no badge and announces only its label at zero`() {
+        renderSheet(savedNoteCount = 0)
+
+        composeTestRule.onNodeWithText("0", useUnmergedTree = true).assertDoesNotExist()
+        assertEquals(listOf("Save"), saveButtonDescriptions())
+    }
+
+    @Test
+    fun `the saved note count is formatted for the locale without a cap`() {
+        renderSheet(savedNoteCount = 1234)
+
+        composeTestRule.onNodeWithText("1,234", useUnmergedTree = true).assertIsDisplayed()
+        assertEquals(listOf("Save", "Previously Saved 1,234"), saveButtonDescriptions())
+    }
+
+    @Test
+    fun `the saved note count follows the composition's locale`() {
+        renderSheet(savedNoteCount = 1234, locale = Locale.GERMANY)
+
+        composeTestRule.onNodeWithText("1.234", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    private fun assertBadgeInsideSaveAtDoubleFontSize(direction: LayoutDirection) {
+        renderSheet(savedNoteCount = 1234, fontScale = 2f, layoutDirection = direction)
+
+        val button = composeTestRule.onNode(hasClickAction() and hasText("Save")).getBoundsInRoot()
+        val badge =
+            composeTestRule
+                .onNodeWithContentDescription("Previously Saved 1,234", useUnmergedTree = true)
+                .getUnclippedBoundsInRoot()
+        assertTrue(
+            badge.top >= button.top &&
+                badge.bottom <= button.bottom &&
+                badge.left >= button.left &&
+                badge.right <= button.right,
+            "badge $badge outside button $button",
+        )
+    }
+
+    @Test
+    fun `the saved note badge stays inside Save at double font size`() {
+        assertBadgeInsideSaveAtDoubleFontSize(LayoutDirection.Ltr)
+    }
+
+    @Test
+    fun `the saved note badge stays inside Save at double font size in right-to-left layouts`() {
+        assertBadgeInsideSaveAtDoubleFontSize(LayoutDirection.Rtl)
+    }
+
+    @Test
+    fun `only Save carries the saved note count`() {
+        renderSheet(
+            actions = BibleReaderVerseAction.defaults - BibleReaderVerseAction.Save + bookmark,
+            savedNoteCount = 3,
+        )
+
+        composeTestRule.onNodeWithText("3", useUnmergedTree = true).assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription("Previously Saved 3").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the saved note badge sits past the bookmark's top right corner`() {
+        renderSheet(savedNoteCount = 2)
+        val icon =
+            composeTestRule
+                .onNodeWithContentDescription(
+                    "Save",
+                    useUnmergedTree = true,
+                ).getUnclippedBoundsInRoot()
+        val badge = composeTestRule.onNodeWithText("2", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(badge.right > icon.right && badge.top < icon.top)
+    }
+
+    @Test
+    fun `the saved note badge sits past the bookmark's end in right-to-left layouts`() {
+        renderSheet(savedNoteCount = 2, layoutDirection = LayoutDirection.Rtl)
+        val icon =
+            composeTestRule
+                .onNodeWithContentDescription(
+                    "Save",
+                    useUnmergedTree = true,
+                ).getUnclippedBoundsInRoot()
+        val badge = composeTestRule.onNodeWithText("2", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(badge.left < icon.left && badge.top < icon.top)
     }
 
     // ----- Configured Actions

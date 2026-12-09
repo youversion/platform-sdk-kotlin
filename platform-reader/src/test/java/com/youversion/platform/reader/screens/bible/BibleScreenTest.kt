@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.youversion.platform.core.Config
 import com.youversion.platform.core.YouVersionPlatformConfiguration
+import com.youversion.platform.core.api.PaginatedResponse
 import com.youversion.platform.core.api.YouVersionApi
 import com.youversion.platform.core.bibles.domain.BibleChapterRepository
 import com.youversion.platform.core.bibles.domain.BibleIntroRepository
@@ -41,10 +42,15 @@ import com.youversion.platform.core.bibles.models.BibleBook
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.core.di.PlatformKoinGraph
 import com.youversion.platform.core.highlights.domain.BibleHighlightsRepository
+import com.youversion.platform.core.notes.api.NotesApi
+import com.youversion.platform.core.notes.models.Note
+import com.youversion.platform.core.notes.models.NoteStatus
 import com.youversion.platform.core.users.api.UsersApi
+import com.youversion.platform.core.users.model.YouVersionPermissions
 import com.youversion.platform.core.utilities.exceptions.BibleVersionApiException
 import com.youversion.platform.reader.BibleReaderVerseAction
 import com.youversion.platform.reader.BibleReaderViewModel
+import com.youversion.platform.reader.domain.NoteDraft
 import com.youversion.platform.reader.sheets.HighlightColor
 import com.youversion.platform.reader.sheets.HighlightSwatch
 import com.youversion.platform.ui.theme.ui.BibleReaderTheme
@@ -1479,6 +1485,112 @@ class BibleScreenTest {
         }
         composeTestRule.onNodeWithContentDescription("Copy").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Share").performScrollTo().assertIsDisplayed()
+    }
+
+    private val composerSelection = setOf(verseReference(1), verseReference(2))
+
+    private fun composerNote(
+        id: String,
+        verse: Int,
+    ) = Note(id, null, "", null, listOf(verseReference(verse)), null, null, NoteStatus.PRIVATE, null, null)
+
+    private fun renderOpenComposer(
+        stubNotes: io.mockk.MockKStubScope<PaginatedResponse<Note>, PaginatedResponse<Note>>.() -> Unit,
+        displayedReference: BibleReference = defaultReference,
+        check: (MutableStateFlow<Config?>) -> Unit,
+    ) {
+        stateFlow.value =
+            BibleReaderViewModel.State(
+                bibleReference = displayedReference,
+                bibleVersion = testVersion,
+                noteDraft =
+                    NoteDraft(
+                        references = composerSelection.toList(),
+                        selection = composerSelection,
+                        referenceTitle = "Genesis 1:1-2",
+                        sessionId = "session-a",
+                        savedNotes = listOf(composerNote("listed", 1)),
+                    ),
+            )
+        stubSuccessfulTextLoad()
+        mockkObject(YouVersionPlatformConfiguration)
+        mockkObject(YouVersionApi)
+        val configState =
+            MutableStateFlow<Config?>(
+                Config(
+                    appKey = "test",
+                    authCallback = "",
+                    apiHost = "",
+                    hostEnv = null,
+                    installId = null,
+                    accessToken = "token",
+                    refreshToken = "refresh",
+                    idToken = null,
+                    expiryDate = null,
+                    grantedPermissionValues = setOf(YouVersionPermissions.READ_NOTES),
+                ),
+            )
+        every { YouVersionPlatformConfiguration.configState } returns configState
+        every { YouVersionApi.currentSessionId } returns "session-a"
+        coEvery { YouVersionApi.hasValidToken() } returns true
+        val notesApi = mockk<NotesApi>()
+        coEvery { notesApi.notes(any<List<BibleReference>>(), any(), any(), any()) }.stubNotes()
+        every { YouVersionApi.notes } returns notesApi
+
+        try {
+            composeTestRule.setContent {
+                BibleScreen(
+                    viewModel = mockViewModel,
+                    onReferencesClick = {},
+                    onVersionsClick = {},
+                    onFontsClick = {},
+                )
+            }
+            composeTestRule.waitForIdle()
+            check(configState)
+        } finally {
+            unmockkObject(YouVersionPlatformConfiguration)
+            unmockkObject(YouVersionApi)
+        }
+    }
+
+    @Test
+    fun `an open composer is sent the saved notes loaded for its passage and session`() {
+        renderOpenComposer(
+            stubNotes = { returns(PaginatedResponse(listOf(composerNote("match", 1), composerNote("unrelated", 5)))) },
+        ) {
+            verify {
+                mockViewModel.onAction(
+                    match {
+                        it is BibleReaderViewModel.Action.SyncSavedNotes &&
+                            it.references == composerSelection.toList() &&
+                            it.sessionId == "session-a" &&
+                            it.savedNotes.map(Note::id) == listOf("match")
+                    },
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `an open composer is sent no notes while another version is displayed`() {
+        renderOpenComposer(
+            stubNotes = { returns(PaginatedResponse(emptyList())) },
+            displayedReference = BibleReference(versionId = 2, bookUSFM = "GEN", chapter = 1),
+        ) {
+            verify(exactly = 0) {
+                mockViewModel.onAction(match { it is BibleReaderViewModel.Action.SyncSavedNotes })
+            }
+        }
+    }
+
+    @Test
+    fun `an open composer keeps its saved notes when they fail to load`() {
+        renderOpenComposer(stubNotes = { throws(java.io.IOException("offline")) }) {
+            verify(exactly = 0) {
+                mockViewModel.onAction(match { it is BibleReaderViewModel.Action.SyncSavedNotes })
+            }
+        }
     }
 
     @Test
