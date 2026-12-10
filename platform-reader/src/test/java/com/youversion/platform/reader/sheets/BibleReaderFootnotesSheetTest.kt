@@ -1,6 +1,8 @@
 package com.youversion.platform.reader.sheets
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
@@ -8,6 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
@@ -25,6 +28,9 @@ import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.core.di.PlatformKoinGraph
 import com.youversion.platform.core.highlights.domain.BibleHighlightsRepository
 import com.youversion.platform.ui.theme.BibleReaderMaterialTheme
+import com.youversion.platform.ui.theme.Charcoal
+import com.youversion.platform.ui.theme.PureWhite
+import com.youversion.platform.ui.theme.ReaderColorScheme
 import com.youversion.platform.ui.views.rendering.BibleReferenceAttribute
 import com.youversion.platform.ui.views.rendering.BibleTextBlock
 import com.youversion.platform.ui.views.rendering.BibleVersionRendering
@@ -55,6 +61,8 @@ class BibleReaderFootnotesSheetTest {
         mockk<BibleVersionRepository> {
             coEvery { version(any()) } returns BibleVersion(id = 1)
         }
+
+    private val mockChapterRepository = mockk<BibleChapterRepository>(relaxed = true)
 
     private val testVersion =
         BibleVersion(
@@ -109,7 +117,7 @@ class BibleReaderFootnotesSheetTest {
             listOf(
                 module {
                     single<BibleVersionRepository> { mockVersionRepository }
-                    single<BibleChapterRepository> { mockk(relaxed = true) }
+                    single<BibleChapterRepository> { mockChapterRepository }
                     single { BibleHighlightsRepository(api = mockk(relaxed = true)) }
                 },
             ),
@@ -126,10 +134,11 @@ class BibleReaderFootnotesSheetTest {
         version: BibleVersion? = testVersion,
         reference: BibleReference? = testReference,
         footnotes: List<AnnotatedString> = emptyList(),
+        readerColorScheme: ReaderColorScheme? = null,
         onDismissRequest: () -> Unit = {},
     ) {
         composeTestRule.setContent {
-            BibleReaderMaterialTheme {
+            BibleReaderMaterialTheme(readerColorScheme = readerColorScheme) {
                 BibleReaderFootnotesSheet(
                     onDismissRequest = onDismissRequest,
                     version = version,
@@ -197,10 +206,13 @@ class BibleReaderFootnotesSheetTest {
         }
     }
 
-    private fun textLayout(text: String): TextLayoutResult {
+    private fun textLayout(
+        text: String,
+        substring: Boolean = false,
+    ): TextLayoutResult {
         val layoutResults = mutableListOf<TextLayoutResult>()
         composeTestRule
-            .onNodeWithText(text)
+            .onNodeWithText(text, substring = substring)
             .fetchSemanticsNode()
             .config[SemanticsActions.GetTextLayoutResult]
             .action
@@ -344,6 +356,49 @@ class BibleReaderFootnotesSheetTest {
                 any(),
             )
         }
+    }
+
+    private fun renderVerseWithWordsOfChrist(readerColorScheme: ReaderColorScheme) {
+        unmockkObject(BibleVersionRendering)
+        coEvery { mockChapterRepository.chapter(any()) } returns
+            """<div><div class="p"><span class="yv-v" v="3"></span>Jesus said, <span class="wj">Follow me.</span> Then he left.</div></div>"""
+
+        renderSheet(reference = testVerseReference, readerColorScheme = readerColorScheme)
+        composeTestRule.waitUntil {
+            composeTestRule.onAllNodesWithText("Jesus said", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun verseColors(text: String): Set<Color> {
+        val layoutInput = textLayout("Jesus said", substring = true).layoutInput
+        val start = layoutInput.text.text.indexOf(text)
+        assertTrue(start >= 0, "\"$text\" is not in the verse")
+        return (start until start + text.length)
+            .map { offset ->
+                layoutInput.text.spanStyles
+                    .lastOrNull { it.start <= offset && offset < it.end && it.item.color.isSpecified }
+                    ?.item
+                    ?.color
+                    ?: layoutInput.style.color
+            }.toSet()
+    }
+
+    @Test
+    fun `the verse paints the words of Christ in the light reader theme's red and the rest in its text color`() {
+        renderVerseWithWordsOfChrist(PureWhite)
+
+        assertEquals(setOf(Color(0xFF94000C)), verseColors("Follow me."))
+        assertEquals(setOf(PureWhite.foreground), verseColors("Jesus said"))
+        assertEquals(setOf(PureWhite.foreground), verseColors("Then he left."))
+    }
+
+    @Test
+    fun `the verse paints the words of Christ in the dark reader theme's red and the rest in its text color`() {
+        renderVerseWithWordsOfChrist(Charcoal)
+
+        assertEquals(setOf(Color(0xFFE4BFC2)), verseColors("Follow me."))
+        assertEquals(setOf(Charcoal.foreground), verseColors("Jesus said"))
+        assertEquals(setOf(Charcoal.foreground), verseColors("Then he left."))
     }
 
     // ----- Text Direction
