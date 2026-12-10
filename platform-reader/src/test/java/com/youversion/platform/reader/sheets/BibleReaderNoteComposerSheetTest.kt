@@ -27,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -86,10 +87,12 @@ class BibleReaderNoteComposerSheetTest {
         assertEquals(expectedLineCount, textLayoutLineCount())
     }
 
-    private fun SemanticsNodeInteraction.textLayoutLineCount(): Int {
+    private fun SemanticsNodeInteraction.textLayoutLineCount(): Int = textLayoutResult().lineCount
+
+    private fun SemanticsNodeInteraction.textLayoutResult(): TextLayoutResult {
         val layoutResults = mutableListOf<TextLayoutResult>()
         fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layoutResults)
-        return layoutResults.single().lineCount
+        return layoutResults.single()
     }
 
     private fun sevenLineNoteText(): SemanticsNodeInteraction =
@@ -353,6 +356,24 @@ class BibleReaderNoteComposerSheetTest {
         assertTrue(shrinkingFrames.isNotEmpty(), "$expandedHeight $frames")
         assertTrue(shrinkingFrames.all { (_, lineCount) -> lineCount == 7 }, "$frames")
         assertEquals(6, collapsedLineCount)
+        assertTrue(sevenLineNoteText().textLayoutResult().isLineEllipsized(5))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `More tapped twice before the note redraws leaves it collapsed with an ellipsis`() {
+        renderSevenLineNoteText()
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+
+        composeTestRule.onNodeWithText("More").performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.onNodeWithText("More").performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        sevenLineNoteText().assertTextLayoutLineCount(6)
+        assertTrue(sevenLineNoteText().textLayoutResult().isLineEllipsized(5))
+        composeTestRule.onNodeWithText("More").assertIsDisplayed()
     }
 
     @Test

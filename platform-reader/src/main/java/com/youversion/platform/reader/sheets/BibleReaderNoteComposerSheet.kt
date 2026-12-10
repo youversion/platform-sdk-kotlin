@@ -575,9 +575,9 @@ private fun SavedNoteCard(
  * A saved note's [text], cut off at six lines. When it runs past six lines, a More button expands it in place and
  * becomes Less, which collapses it again, without opening the note for editing. The text's height animates between
  * the two, carrying the button with it; while collapsing, the full text stays visible behind the shrinking edge and
- * the ellipsis appears once the animation ends. A note that stops running past six lines, such as when the drawer
- * widens, returns to collapsed with no button. The button works only while [isEnabled], and both states survive
- * activity recreation.
+ * the ellipsis appears once the note has shrunk to six lines. A note that stops running past six lines, such as when
+ * the drawer widens, returns to collapsed with no button. The button works only while [isEnabled], and both states
+ * survive activity recreation.
  */
 @Composable
 internal fun SavedNoteText(
@@ -612,7 +612,13 @@ internal fun SavedNoteText(
             overflow = if (isClamped) TextOverflow.Ellipsis else TextOverflow.Clip,
             modifier =
                 Modifier
-                    .animateContentSize { _, _ -> isClamped = !isExpanded }
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        if (!isExpanded && !isClamped && placeable.height <= collapsedHeightPx) {
+                            isClamped = true
+                        }
+                        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                    }.animateContentSize()
                     .then(collapsingHeightModifier),
             onTextLayout = { layout ->
                 if (layout.lineCount >= SAVED_NOTE_COLLAPSED_MAX_LINES) {
