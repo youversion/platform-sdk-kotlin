@@ -2,15 +2,7 @@
 <!-- Synced from platform-localization dist/android — do not edit manually -->
 <resources>
     <string name="yv_font_selected_check">Vinkje voor geselecteerd lettertype</string>
-    <string name="yv_highlight_color_blue">blauw</string>
-    <string name="yv_highlight_color_green">groen</string>
-    <string name="yv_highlight_color_orange">oranje</string>
-    <string name="yv_highlight_color_pink">roze</string>
-    <string name="yv_highlight_color_purple">paars</string>
-    <string name="yv_highlight_color_yellow">geel</string>
     <string name="yv_intro_chapter_label">Intro</string>
     <string name="yv_reader_menu_font_settings">Lettertype &amp; Instellingen</string>
     <string name="yv_theme_selected">Geselecteerd</string>
-    <string name="yv_verse_action_add_highlight">%1$s markering toevoegen</string>
-    <string name="yv_verse_action_remove_highlight">%1$s markering verwijderen</string>
 </resources>

@@ -2,15 +2,7 @@
 <!-- Synced from platform-localization dist/android — do not edit manually -->
 <resources>
     <string name="yv_font_selected_check">Markering för valt teckensnitt</string>
-    <string name="yv_highlight_color_blue">blå</string>
-    <string name="yv_highlight_color_green">grön</string>
-    <string name="yv_highlight_color_orange">orange</string>
-    <string name="yv_highlight_color_pink">rosa</string>
-    <string name="yv_highlight_color_purple">lila</string>
-    <string name="yv_highlight_color_yellow">gul</string>
     <string name="yv_intro_chapter_label">Inledning</string>
     <string name="yv_reader_menu_font_settings">Teckensnitt &amp; inställningar</string>
     <string name="yv_theme_selected">Vald</string>
-    <string name="yv_verse_action_add_highlight">Lägg till %1$s markering</string>
-    <string name="yv_verse_action_remove_highlight">Ta bort %1$s markering</string>
 </resources>

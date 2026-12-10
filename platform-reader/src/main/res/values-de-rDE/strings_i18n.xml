@@ -2,15 +2,7 @@
 <!-- Synced from platform-localization dist/android — do not edit manually -->
 <resources>
     <string name="yv_font_selected_check">Häkchen für ausgewählte Schriftart</string>
-    <string name="yv_highlight_color_blue">blau</string>
-    <string name="yv_highlight_color_green">Grün</string>
-    <string name="yv_highlight_color_orange">Orange</string>
-    <string name="yv_highlight_color_pink">Pink</string>
-    <string name="yv_highlight_color_purple">lila</string>
-    <string name="yv_highlight_color_yellow">Gelb</string>
     <string name="yv_intro_chapter_label">Einführung</string>
     <string name="yv_reader_menu_font_settings">Schriftart &amp; Einstellungen</string>
     <string name="yv_theme_selected">Ausgewählt</string>
-    <string name="yv_verse_action_add_highlight">%1$s hervorheben</string>
-    <string name="yv_verse_action_remove_highlight">%1$s -Markierung entfernen</string>
 </resources>

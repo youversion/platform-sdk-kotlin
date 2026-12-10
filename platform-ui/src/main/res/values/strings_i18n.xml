@@ -72,6 +72,7 @@
     <string name="yv_notes_added_note_on_passage">You added a note on %1$s</string>
     <string name="yv_notes_delete">Delete</string>
     <string name="yv_notes_delete_message">This note will be permanently deleted. Your unsaved note text will be kept.</string>
+    <string name="yv_notes_delete_permanent_message">This note will be permanently deleted.</string>
     <string name="yv_notes_delete_title">Delete saved note?</string>
     <string name="yv_notes_discard">Discard</string>
     <string name="yv_notes_discard_message">Your note hasn’t been saved. Discard your changes?</string>

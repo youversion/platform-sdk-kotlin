@@ -2,15 +2,7 @@
 <!-- Synced from platform-localization dist/android — do not edit manually -->
 <resources>
     <string name="yv_font_selected_check">Verificación de fuente seleccionada</string>
-    <string name="yv_highlight_color_blue">azul</string>
-    <string name="yv_highlight_color_green">verde</string>
-    <string name="yv_highlight_color_orange">naranja</string>
-    <string name="yv_highlight_color_pink">rosa</string>
-    <string name="yv_highlight_color_purple">morado</string>
-    <string name="yv_highlight_color_yellow">amarillo</string>
     <string name="yv_intro_chapter_label">Introducción</string>
     <string name="yv_reader_menu_font_settings">Fuente &amp; Configuración</string>
     <string name="yv_theme_selected">Seleccionado</string>
-    <string name="yv_verse_action_add_highlight">Agregar resaltado %1$s</string>
-    <string name="yv_verse_action_remove_highlight">Eliminar resaltado %1$s</string>
 </resources>

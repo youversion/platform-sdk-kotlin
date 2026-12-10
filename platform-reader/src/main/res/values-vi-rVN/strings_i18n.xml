@@ -2,15 +2,7 @@
 <!-- Synced from platform-localization dist/android — do not edit manually -->
 <resources>
     <string name="yv_font_selected_check">Dấu kiểm phông chữ đã chọn</string>
-    <string name="yv_highlight_color_blue">xanh dương</string>
-    <string name="yv_highlight_color_green">xanh lá</string>
-    <string name="yv_highlight_color_orange">cam</string>
-    <string name="yv_highlight_color_pink">hồng</string>
-    <string name="yv_highlight_color_purple">tím</string>
-    <string name="yv_highlight_color_yellow">vàng</string>
     <string name="yv_intro_chapter_label">Giới thiệu</string>
     <string name="yv_reader_menu_font_settings">Phông chữ &amp; Cài đặt</string>
     <string name="yv_theme_selected">Đã chọn</string>
-    <string name="yv_verse_action_add_highlight">Thêm đánh dấu màu %1$s</string>
-    <string name="yv_verse_action_remove_highlight">Xóa phần đánh dấu %1$s</string>
 </resources>

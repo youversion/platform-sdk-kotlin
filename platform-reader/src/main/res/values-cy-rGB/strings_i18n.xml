@@ -2,15 +2,7 @@
 <!-- Synced from platform-localization dist/android — do not edit manually -->
 <resources>
     <string name="yv_font_selected_check">Gwiriad ffont wedi\'i ddewis</string>
-    <string name="yv_highlight_color_blue">glas</string>
-    <string name="yv_highlight_color_green">gwyrdd</string>
-    <string name="yv_highlight_color_orange">oren</string>
-    <string name="yv_highlight_color_pink">pinc</string>
-    <string name="yv_highlight_color_purple">porffor</string>
-    <string name="yv_highlight_color_yellow">melyn</string>
     <string name="yv_intro_chapter_label">Cyflwyniad</string>
     <string name="yv_reader_menu_font_settings">Ffont &amp; Gosodiadau</string>
     <string name="yv_theme_selected">Wedi\'i Ddewis</string>
-    <string name="yv_verse_action_add_highlight">Ychwanegu amlygiad %1$s</string>
-    <string name="yv_verse_action_remove_highlight">Dileu amlygiad %1$s</string>
 </resources>

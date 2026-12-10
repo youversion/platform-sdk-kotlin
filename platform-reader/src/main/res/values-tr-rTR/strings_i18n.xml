@@ -2,15 +2,7 @@
 <!-- Synced from platform-localization dist/android — do not edit manually -->
 <resources>
     <string name="yv_font_selected_check">Yazı Tipi seçildi</string>
-    <string name="yv_highlight_color_blue">mavi</string>
-    <string name="yv_highlight_color_green">yeşil</string>
-    <string name="yv_highlight_color_orange">turuncu</string>
-    <string name="yv_highlight_color_pink">pembe</string>
-    <string name="yv_highlight_color_purple">mor</string>
-    <string name="yv_highlight_color_yellow">sarı</string>
     <string name="yv_intro_chapter_label">Giriş</string>
     <string name="yv_reader_menu_font_settings">Yazı Tipi ve Ayarlar</string>
     <string name="yv_theme_selected">Seçildi</string>
-    <string name="yv_verse_action_add_highlight">%1$s vurgusu ekle</string>
-    <string name="yv_verse_action_remove_highlight">%1$s vurgusunu kaldır</string>
 </resources>
