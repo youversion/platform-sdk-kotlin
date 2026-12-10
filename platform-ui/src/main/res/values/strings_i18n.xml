@@ -77,6 +77,7 @@
     <string name="yv_notes_discard">Discard</string>
     <string name="yv_notes_discard_message">Your note hasn’t been saved. Discard your changes?</string>
     <string name="yv_notes_discard_title">Discard note?</string>
+    <string name="yv_notes_edit">Edit</string>
     <string name="yv_notes_placeholder">Add Note…</string>
     <string name="yv_notes_previously_saved">Previously Saved</string>
     <string name="yv_notes_private">Private</string>
