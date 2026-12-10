@@ -414,6 +414,36 @@ class BibleReaderNoteComposerSheetTest {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `More fades while the note is disabled`() {
+        var isEnabled by mutableStateOf(true)
+        composeTestRule.setContent {
+            BibleReaderMaterialTheme {
+                SavedNoteText(text = (1..7).joinToString("\n") { "Line $it" }, isEnabled = isEnabled)
+            }
+        }
+        val moreLabel = composeTestRule.onNodeWithText("More", useUnmergedTree = true)
+        assertEquals(
+            1f,
+            moreLabel
+                .textLayoutResult()
+                .layoutInput.style.color.alpha,
+            absoluteTolerance = 0.01f,
+        )
+
+        isEnabled = false
+        composeTestRule.waitForIdle()
+
+        assertEquals(
+            0.5f,
+            moreLabel
+                .textLayoutResult()
+                .layoutInput.style.color.alpha,
+            absoluteTolerance = 0.01f,
+        )
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `a saved note of exactly six lines shows no More button`() {
         draft = draft?.copy(savedNotes = listOf(savedNote.withContent((1..6).joinToString("\n") { "Line $it" })))
         renderComposer()

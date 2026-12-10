@@ -576,8 +576,8 @@ private fun SavedNoteCard(
  * becomes Less, which collapses it again, without opening the note for editing. The text's height animates between
  * the two, carrying the button with it; while collapsing, the full text stays visible behind the shrinking edge and
  * the ellipsis appears once the note has shrunk to six lines. A note that stops running past six lines, such as when
- * the drawer widens, returns to collapsed with no button. The button works only while [isEnabled], and both states
- * survive activity recreation.
+ * the drawer widens, returns to collapsed with no button. The button works only while [isEnabled] and fades to half
+ * opacity otherwise, and both states survive activity recreation.
  */
 @Composable
 internal fun SavedNoteText(
@@ -648,7 +648,7 @@ internal fun SavedNoteText(
             ) {
                 Text(
                     text = stringResource(if (isExpanded) UiR.string.show_less else UiR.string.show_more),
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = if (isEnabled) 1f else 0.5f),
                     fontWeight = FontWeight.Bold,
                 )
             }
