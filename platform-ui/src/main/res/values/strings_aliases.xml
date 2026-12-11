@@ -12,6 +12,8 @@
     <string name="audio_collapse_controls">@string/yv_audio_collapse_controls</string>
     <string name="audio_dramatized_narrator">@string/yv_audio_dramatized_narrator</string>
     <string name="audio_expand_controls">@string/yv_audio_expand_controls</string>
+    <string name="audio_pause">@string/yv_audio_pause</string>
+    <string name="audio_play">@string/yv_audio_play</string>
     <string name="audio_sleep_timer">@string/yv_audio_sleep_timer</string>
     <string name="audio_sleep_timer_off">@string/yv_audio_sleep_timer_off</string>
     <string name="audio_switch_narrator">@string/yv_audio_switch_narrator</string>
