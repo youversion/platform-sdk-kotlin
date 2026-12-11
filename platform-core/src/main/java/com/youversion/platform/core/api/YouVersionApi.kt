@@ -1,6 +1,8 @@
 package com.youversion.platform.core.api
 
 import com.youversion.platform.core.YouVersionPlatformConfiguration
+import com.youversion.platform.core.audiobibles.api.AudioBiblesApi
+import com.youversion.platform.core.audiobibles.api.AudioBiblesEndpoints
 import com.youversion.platform.core.bibles.api.BiblesApi
 import com.youversion.platform.core.bibles.api.BiblesEndpoints
 import com.youversion.platform.core.dataexchange.api.DataExchangeApi
@@ -32,6 +34,8 @@ import java.security.MessageDigest
 import java.util.Date
 
 public object YouVersionApi {
+    /** The Audio Bible catalog, each recording's indexed books and chapters, and its playable chapters. */
+    public val audioBibles: AudioBiblesApi = AudioBiblesEndpoints
     public val bible: BiblesApi = BiblesEndpoints
     public val dataExchange: DataExchangeApi = DataExchangeEndpoints
     public val highlights: HighlightsApi = HighlightsEndpoints
