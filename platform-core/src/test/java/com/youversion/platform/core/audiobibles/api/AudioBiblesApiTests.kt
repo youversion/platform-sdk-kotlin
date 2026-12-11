@@ -222,6 +222,42 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
         }
 
     @Test
+    fun `test audio bibles decodes omitted copyright and organization id as null`() =
+        runTest {
+            start {
+                respondJson(
+                    """
+                    {"data":[{"id":"opaque.minimal","title":"Minimal recording","dramatized":false,
+                    "has_timings":false,"bible_ids":[111],"language_tag":"en"}]}
+                    """.trimIndent(),
+                )
+            }
+
+            val page = YouVersionApi.audioBibles.audioBibles()
+
+            assertEquals(
+                PaginatedResponse(
+                    data =
+                        listOf(
+                            AudioBible(
+                                id = "opaque.minimal",
+                                title = "Minimal recording",
+                                isDramatized = false,
+                                hasTimings = false,
+                                copyright = null,
+                                organizationId = null,
+                                bibleIds = listOf(111),
+                                languageTag = "en",
+                            ),
+                        ),
+                ),
+                page,
+            )
+            assertNull(page.data.single().copyright)
+            assertNull(page.data.single().organizationId)
+        }
+
+    @Test
     fun `test audio bible sends an opaque id as one path segment`() =
         runTest {
             val ids = listOf("signed/id+.value%2F?param#fragment")
@@ -322,6 +358,32 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
         }
 
     @Test
+    fun `test chapter encodes reserved characters in recording book and chapter ids`() =
+        runTest {
+            val audioBibleId = "rec/1?a=b#c"
+            val bookId = "JHN/2?x=y#z"
+            val chapterId = "3/4?p=q#r"
+            start { request ->
+                assertEquals(
+                    "/v1-beta/audio-bibles/rec%2F1%3Fa=b%23c/books/JHN%2F2%3Fx=y%23z/chapters/3%2F4%3Fp=q%23r",
+                    request.url.encodedPathAndQuery,
+                )
+                assertEquals(emptyList(), request.query())
+                assertEquals("", request.url.fragment)
+                respondJson(chapterJson("null"))
+            }
+
+            val chapter =
+                YouVersionApi.audioBibles.chapter(
+                    audioBibleId = audioBibleId,
+                    bookId = bookId,
+                    chapterId = chapterId,
+                )
+
+            assertEquals(expectedChapter(null), chapter)
+        }
+
+    @Test
     fun `test chapter with null timings has no timings`() =
         runTest {
             start { respondJson(chapterJson("null")) }
@@ -330,6 +392,27 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
                 YouVersionApi.audioBibles.chapter(audioBibleId = "opaque.recording", bookId = "JHN", chapterId = "3")
 
             assertEquals(expectedChapter(null), chapter)
+        }
+
+    @Test
+    fun `test chapter decodes omitted timings as null`() =
+        runTest {
+            start {
+                respondJson(
+                    """
+                    {"id":"3","passage_id":"JHN.3","duration_ms":279300,
+                    "playback_sources":[{"url":"https://media.example.test/audio/manifest.m3u8","format":"hls"},
+                    {"url":"$mp3Url","format":"mp3"},
+                    {"url":"https://media.example.test/audio/future.ogg","format":"ogg"}]}
+                    """.trimIndent(),
+                )
+            }
+
+            val chapter =
+                YouVersionApi.audioBibles.chapter(audioBibleId = "opaque.recording", bookId = "JHN", chapterId = "3")
+
+            assertEquals(expectedChapter(null), chapter)
+            assertNull(chapter?.timings)
         }
 
     @Test
