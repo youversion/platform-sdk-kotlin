@@ -1,3 +1,19 @@
+## [3.2.0](https://github.com/youversion/platform-sdk-kotlin/compare/3.1.0...3.2.0) (2026-12-11)
+
+### Features
+
+* **reader:** add More and Less to long saved notes ([4ac41d9](https://github.com/youversion/platform-sdk-kotlin/commit/4ac41d9517afeb047f81bfa2df17d8c81d117c69))
+* **reader:** show the saved-note count on Save ([792e4ea](https://github.com/youversion/platform-sdk-kotlin/commit/792e4ea217daaaa989ee7b7eb5b292300eab73a3))
+* **ui:** show the version copyright on the VerseOfTheDay cards ([2d2906e](https://github.com/youversion/platform-sdk-kotlin/commit/2d2906ec1ebcf172deca05fc37527d1b83427025))
+
+### Bug Fixes
+
+* **i18n:** sync kotlin localization from platform-localization ([a3f7716](https://github.com/youversion/platform-sdk-kotlin/commit/a3f7716739cd62460267ac4f603d1c1dff767e1b))
+* **i18n:** sync kotlin localization from platform-localization ([32941e9](https://github.com/youversion/platform-sdk-kotlin/commit/32941e961d213eb7e40b9d067a26e5f89085cfdf))
+* **i18n:** sync kotlin localization from platform-localization ([#267](https://github.com/youversion/platform-sdk-kotlin/issues/267)) ([b32ec35](https://github.com/youversion/platform-sdk-kotlin/commit/b32ec3574900105bba0bfac840dd50e280184879))
+* **i18n:** sync kotlin localization from platform-localization ([#279](https://github.com/youversion/platform-sdk-kotlin/issues/279)) ([e454e14](https://github.com/youversion/platform-sdk-kotlin/commit/e454e14e98040a667bf85cca7949e9e1f11c4385))
+* **ui:** lay out the VerseOfTheDay copyright in the version's direction ([0d71dd2](https://github.com/youversion/platform-sdk-kotlin/commit/0d71dd27f008d757e3eae76b855c3f88c1ef6407))
+
 ## [3.1.0](https://github.com/youversion/platform-sdk-kotlin/compare/3.0.0...3.1.0) (2026-12-02)
 
 ### Features
