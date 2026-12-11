@@ -116,7 +116,7 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
         runTest {
             val pageToken = "next+opaque/=&?% fragment"
             start { request ->
-                assertEquals("/v1-beta/audio-bibles", request.url.encodedPath)
+                assertEquals("/v1/audio-bibles", request.url.encodedPath)
                 assertEquals(
                     listOf("bible_id" to "111", "page_size" to "99", "page_token" to pageToken),
                     request.query(),
@@ -162,7 +162,7 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
             val languageRanges = listOf("es-MX", "en", "*")
             val engine =
                 start { request ->
-                    assertEquals("/v1-beta/audio-bibles", request.url.encodedPath)
+                    assertEquals("/v1/audio-bibles", request.url.encodedPath)
                     assertEquals(languageRanges, request.url.parameters.getAll("language_ranges[]"))
                     assertEquals("111", request.url.parameters["bible_id"])
                     when (request.url.parameters["page_token"]) {
@@ -200,7 +200,7 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
     fun `test audio bibles without filters sends no query and returns an empty page for no content`() =
         runTest {
             start { request ->
-                assertEquals("/v1-beta/audio-bibles", request.url.encodedPathAndQuery)
+                assertEquals("/v1/audio-bibles", request.url.encodedPathAndQuery)
                 respond("", HttpStatusCode.NoContent)
             }
 
@@ -243,7 +243,7 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
         runTest {
             val pageTokens = mutableListOf<String?>()
             start { request ->
-                assertEquals("/v1-beta/audio-bibles", request.url.encodedPath)
+                assertEquals("/v1/audio-bibles", request.url.encodedPath)
                 pageTokens += request.url.parameters["page_token"]
                 respondJson("""{"data":[]}""")
             }
@@ -294,7 +294,7 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
     fun `test audio bible sends an opaque id as one path segment`() =
         runTest {
             val ids = listOf("signed/id+.value%2F?param#fragment")
-            val prefix = "/v1-beta/audio-bibles/"
+            val prefix = "/v1/audio-bibles/"
             val segments = mutableListOf<String>()
             start { request ->
                 val path = request.url.encodedPath
@@ -319,7 +319,7 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
                 "canon":"new_testament","chapters":[$indexedChapterJson],
                 "intro":{"id":"INTRO","passage_id":"JHN.INTRO","title":"Intro"}}
                 """.trimIndent()
-            val prefix = "/v1-beta/audio-bibles/opaque%2Frecording"
+            val prefix = "/v1/audio-bibles/opaque%2Frecording"
             val engine =
                 start { request ->
                     assertEquals(emptyList(), request.query())
@@ -358,7 +358,7 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
         runTest {
             start { request ->
                 assertEquals(
-                    "/v1-beta/audio-bibles/opaque.recording/books/JHN/chapters/3",
+                    "/v1/audio-bibles/opaque.recording/books/JHN/chapters/3",
                     request.url.encodedPathAndQuery,
                 )
                 respondJson(
@@ -395,7 +395,7 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
         runTest {
             start { request ->
                 assertEquals(
-                    "/v1-beta/audio-bibles/.../books/%252e/chapters/...",
+                    "/v1/audio-bibles/.../books/%252e/chapters/...",
                     request.url.encodedPathAndQuery,
                 )
                 respondJson(chapterJson("null"))
@@ -461,7 +461,7 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
             val chapterId = "3/4?p=q#r"
             start { request ->
                 assertEquals(
-                    "/v1-beta/audio-bibles/rec%2F1%3Fa=b%23c/books/JHN%2F2%3Fx=y%23z/chapters/3%2F4%3Fp=q%23r",
+                    "/v1/audio-bibles/rec%2F1%3Fa=b%23c/books/JHN%2F2%3Fx=y%23z/chapters/3%2F4%3Fp=q%23r",
                     request.url.encodedPathAndQuery,
                 )
                 assertEquals(emptyList(), request.query())
@@ -647,7 +647,7 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
                 start { request ->
                     val path = request.url.encodedPath
                     when {
-                        path == "/v1-beta/audio-bibles" -> respondJson("""{"data":[]}""")
+                        path == "/v1/audio-bibles" -> respondJson("""{"data":[]}""")
                         path.endsWith("/index") -> respondJson("""{"text_direction":"ltr","books":[]}""")
                         else -> respondJson(recordingJson)
                     }
@@ -660,7 +660,7 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
             }
 
             val logged = writer.messages.joinToString("\n")
-            assertTrue(logged.contains("/v1-beta/audio-bibles/"), logged)
+            assertTrue(logged.contains("/v1/audio-bibles/"), logged)
             assertTrue(logged.contains("%5Bredacted%5D/index"), logged)
             assertTrue(logged.contains("bible_id=111"), logged)
             assertFalse(logged.contains(id), logged)
@@ -676,7 +676,7 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
             try {
                 start { request ->
                     when (request.url.encodedPath) {
-                        "/v1-beta/audio-bibles" -> respondJson("""{"data":[]}""")
+                        "/v1/audio-bibles" -> respondJson("""{"data":[]}""")
                         else -> respondJson(recordingJson)
                     }
                 }

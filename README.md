@@ -776,7 +776,7 @@ A `Video` carries the `organizationId` that publishes it, its title, description
 
 ### Audio Bibles API
 
-Audio Bible recordings, their indexed text, and their playable chapters are available through `YouVersionApi.audioBibles`, which is part of `platform-core`. The routes are in beta. All calls are suspend functions and need only a configured app key. The user does not have to be signed in.
+Audio Bible recordings, their indexed text, and their playable chapters are available through `YouVersionApi.audioBibles`, which is part of `platform-core`. All calls are suspend functions and need only a configured app key. The user does not have to be signed in.
 
 #### Listing Recordings
 

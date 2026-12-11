@@ -3,8 +3,8 @@ package com.youversion.platform.core.api
 import io.ktor.http.URLDecodeException
 import io.ktor.http.decodeURLPart
 
-/** Path of the beta Audio Bible routes. The log redaction marker is this path plus a slash. */
-internal const val AUDIO_BIBLES_PATH = "/v1-beta/audio-bibles"
+/** Path of the Audio Bible routes. The log redaction marker is this path plus a slash. */
+internal const val AUDIO_BIBLES_PATH = "/v1/audio-bibles"
 
 private const val AUDIO_BIBLES_MARKER = "$AUDIO_BIBLES_PATH/"
 private const val REDACTED_SEGMENT = "%5Bredacted%5D"
