@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
  *     [AudioBibleChapter.timings] holds the timings for that chapter.
  * @property copyright The recording's copyright notice, or `null` when it has none.
  * @property organizationId The id of the organization that publishes the recording, or `null` when it is not known.
- * @property bibleIds The ids of the Bible versions whose text the recording reads.
+ * @property versionIds The ids of the Bible versions whose text the recording reads.
  * @property languageTag The BCP 47 language tag of the recording.
  */
 @Serializable
@@ -28,7 +28,7 @@ public class AudioBible
         @SerialName("has_timings") public val hasTimings: Boolean,
         @SerialName("copyright") public val copyright: String? = null,
         @SerialName("organization_id") public val organizationId: String? = null,
-        @SerialName("bible_ids") public val bibleIds: List<Int>,
+        @SerialName("bible_ids") public val versionIds: List<Int>,
         @SerialName("language_tag") public val languageTag: String,
     ) {
         override fun equals(other: Any?): Boolean {
@@ -40,7 +40,7 @@ public class AudioBible
                 hasTimings == other.hasTimings &&
                 copyright == other.copyright &&
                 organizationId == other.organizationId &&
-                bibleIds == other.bibleIds &&
+                versionIds == other.versionIds &&
                 languageTag == other.languageTag
         }
 
@@ -51,12 +51,12 @@ public class AudioBible
             result = 31 * result + hasTimings.hashCode()
             result = 31 * result + copyright.hashCode()
             result = 31 * result + organizationId.hashCode()
-            result = 31 * result + bibleIds.hashCode()
+            result = 31 * result + versionIds.hashCode()
             result = 31 * result + languageTag.hashCode()
             return result
         }
 
         override fun toString(): String =
             "AudioBible(id=$id, title=$title, isDramatized=$isDramatized, hasTimings=$hasTimings, " +
-                "copyright=$copyright, organizationId=$organizationId, bibleIds=$bibleIds, languageTag=$languageTag)"
+                "copyright=$copyright, organizationId=$organizationId, versionIds=$versionIds, languageTag=$languageTag)"
     }

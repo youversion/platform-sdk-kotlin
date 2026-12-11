@@ -8,20 +8,18 @@ internal const val AUDIO_BIBLES_PATH = "/v1-beta/audio-bibles"
 
 private const val AUDIO_BIBLES_MARKER = "$AUDIO_BIBLES_PATH/"
 private const val REDACTED_SEGMENT = "%5Bredacted%5D"
-
-/**
- * A decoded id shorter than this stays in the rest of the line. Replacing it everywhere would also
- * remove a bible id, a host label, or the word `index` when the recording id happens to match.
- */
+private const val REDACTED_ECHO = "[redacted]"
+private val REDACTION_MARKERS = listOf(REDACTED_SEGMENT, REDACTED_ECHO)
 private const val MINIMUM_ECHO_LENGTH = 8
 
 /**
  * Removes each Audio Bible recording id from an HTTP client log line.
  *
  * The id is the first path segment after [AUDIO_BIBLES_PATH]. That segment is always replaced, including
- * when it is short. A catalog URL has no segment, so its query stays. A decoded copy is removed from the
- * rest of the line only when it is at least [MINIMUM_ECHO_LENGTH] characters. A segment that cannot be
- * percent-decoded is still replaced, and the logger does not throw.
+ * when it is short. A catalog URL has no segment, so its query stays. In the rest of the line, the raw segment
+ * and, when it can be percent-decoded, its decoded form are each replaced with `[redacted]` when it is at least
+ * [MINIMUM_ECHO_LENGTH] characters. A segment that cannot be percent-decoded is still replaced, and the logger
+ * does not throw. Redaction markers already in the line stay intact.
  */
 internal fun redactAudioBibleRecordingIds(message: String): String {
     val echoes = mutableListOf<String>()
@@ -57,7 +55,33 @@ internal fun redactAudioBibleRecordingIds(message: String): String {
         redacted.append(REDACTED_SEGMENT)
         cursor = segmentEnd
     }
-    return echoes.distinct().fold(redacted.toString()) { current, echo ->
-        current.replace(echo, "[redacted]")
+    return redacted.toString().replaceEchoes(echoes)
+}
+
+private fun String.replaceEchoes(echoes: List<String>): String {
+    if (echoes.isEmpty()) return this
+    val longestFirst = echoes.distinct().sortedByDescending { it.length }
+    val replaced = StringBuilder()
+    var cursor = 0
+    while (cursor < length) {
+        val echo = longestFirst.firstOrNull { startsWith(it, cursor) }
+        val marker = REDACTION_MARKERS.firstOrNull { startsWith(it, cursor) }
+        when {
+            marker != null && (echo == null || marker.length >= echo.length) -> {
+                replaced.append(marker)
+                cursor += marker.length
+            }
+
+            echo != null -> {
+                replaced.append(REDACTED_ECHO)
+                cursor += echo.length
+            }
+
+            else -> {
+                replaced.append(this[cursor])
+                cursor++
+            }
+        }
     }
+    return replaced.toString()
 }

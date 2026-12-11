@@ -30,17 +30,19 @@ internal object AudioBiblesEndpoints : AudioBiblesApi {
         get() = PlatformCoreKoinComponent.httpClient
 
     override suspend fun audioBibles(
-        bibleId: Int?,
+        versionId: Int?,
         languageRanges: List<String>,
         pageSize: Int?,
         pageToken: String?,
     ): PaginatedResponse<AudioBible> {
+        versionId?.let { require(it > 0) { "versionId must be positive" } }
+        require(languageRanges.all { it.isNotBlank() }) { "languageRanges must not contain blank values" }
         requireValidPageSize(pageSize)
         pageToken?.let { require(it.isNotBlank()) { "pageToken must not be blank" } }
         val url =
             buildYouVersionUrlString {
                 path(AUDIO_BIBLES_PATH)
-                parameter("bible_id", bibleId)
+                parameter("bible_id", versionId)
                 languageRanges(languageRanges)
                 pageSize(pageSize)
                 pageToken(pageToken)

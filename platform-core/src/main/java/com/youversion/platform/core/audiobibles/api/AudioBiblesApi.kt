@@ -13,32 +13,33 @@ import com.youversion.platform.core.bibles.models.BibleVersionIndex
  * A valid `YouVersionPlatformConfiguration.appKey` must be set. Which recordings are available depends on the app,
  * not the user, so every call works signed out.
  *
- * Every id is opaque. Each is sent as given, as one path segment. An id of `.` or `..` is rejected, because the
- * HTTP client collapses that segment onto a different path even when it is percent-encoded. Use the recording id
- * from the response in hand, because it can change between catalog responses.
+ * Every recording, book, and chapter id is opaque. Each is sent as given, as one path segment. An id of `.` or `..`
+ * is rejected, because the HTTP client collapses that segment onto a different path even when it is
+ * percent-encoded. Use the recording id from the response in hand, because it can change between catalog responses.
  */
 public interface AudioBiblesApi {
     /**
      * Fetches one page of the Audio Bible recordings the app can access, in the server's order.
      *
-     * The client does not remember filters. To continue with a [pageToken], send the same [bibleId] and the same
+     * The client does not remember filters. To continue with a [pageToken], send the same [versionId] and the same
      * [languageRanges] in the same order; [pageSize] may change. The server answers `400` when they differ. Follow
      * [PaginatedResponse.nextPageToken] until it is `null`. A response with no content is an empty last page.
      *
-     * @param bibleId Only recordings of this Bible version. `null` does not filter by version.
+     * @param versionId Only recordings of this Bible version. `null` does not filter by version.
      * @param languageRanges BCP 47 language ranges in preference order, each sent as a `language_ranges[]` query
      *     value. The server returns recordings from the first range that matches any; `*` matches every language.
      *     Empty does not filter by language.
      * @param pageSize The number of recordings to return. When supplied, it must be between 1 and 99. `null` uses the
      *     platform default.
      * @param pageToken The [PaginatedResponse.nextPageToken] of the previous page.
-     * @return The page of [AudioBible]s. [PaginatedResponse.totalSize] is the number across all pages, or `null` for
-     *     a response with no content.
-     * @throws IllegalArgumentException if [pageSize] is outside the range stated above or [pageToken] is blank.
+     * @return The page of [AudioBible]s. [PaginatedResponse.totalSize] is the number across all pages, or `null`
+     *     when the server omits it or for a response with no content.
+     * @throws IllegalArgumentException if [versionId] is not positive, [languageRanges] contains a blank value,
+     *     [pageSize] is outside the range stated above, or [pageToken] is blank.
      * @throws [com.youversion.platform.core.api.YouVersionNetworkException] for any invalid request or response.
      */
     public suspend fun audioBibles(
-        bibleId: Int? = null,
+        versionId: Int? = null,
         languageRanges: List<String> = emptyList(),
         pageSize: Int? = null,
         pageToken: String? = null,

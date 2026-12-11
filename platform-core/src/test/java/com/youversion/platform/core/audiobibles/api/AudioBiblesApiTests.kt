@@ -3,7 +3,6 @@ package com.youversion.platform.core.audiobibles.api
 import co.touchlab.kermit.LogWriter
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
-import co.touchlab.kermit.platformLogWriter
 import com.youversion.platform.core.YouVersionPlatformConfiguration
 import com.youversion.platform.core.api.PaginatedResponse
 import com.youversion.platform.core.api.YouVersionApi
@@ -51,7 +50,7 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
             hasTimings = true,
             copyright = "Example Audio Credit",
             organizationId = "84069737-b409-40cc-95d5-c819edbe9a05",
-            bibleIds = listOf(111, 222),
+            versionIds = listOf(111, 222),
             languageTag = "en",
         )
 
@@ -113,7 +112,7 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
     }
 
     @Test
-    fun `test audio bibles sends the bible filter and paging and decodes the page in server order`() =
+    fun `test audio bibles sends the version filter and paging and decodes the page in server order`() =
         runTest {
             val pageToken = "next+opaque/=&?% fragment"
             start { request ->
@@ -132,7 +131,7 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
                 )
             }
 
-            val page = YouVersionApi.audioBibles.audioBibles(bibleId = 111, pageSize = 99, pageToken = pageToken)
+            val page = YouVersionApi.audioBibles.audioBibles(versionId = 111, pageSize = 99, pageToken = pageToken)
 
             assertEquals(
                 PaginatedResponse(
@@ -146,7 +145,7 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
                                 hasTimings = false,
                                 copyright = null,
                                 organizationId = null,
-                                bibleIds = listOf(111),
+                                versionIds = listOf(111),
                                 languageTag = "en",
                             ),
                         ),
@@ -181,10 +180,10 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
                 }
 
             val firstPage =
-                YouVersionApi.audioBibles.audioBibles(bibleId = 111, languageRanges = languageRanges, pageSize = 1)
+                YouVersionApi.audioBibles.audioBibles(versionId = 111, languageRanges = languageRanges, pageSize = 1)
             val nextPage =
                 YouVersionApi.audioBibles.audioBibles(
-                    bibleId = 111,
+                    versionId = 111,
                     languageRanges = languageRanges,
                     pageSize = 2,
                     pageToken = firstPage.nextPageToken,
@@ -222,6 +221,40 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
         }
 
     @Test
+    fun `test audio bibles rejects a non positive version id and blank language ranges before sending`() =
+        runTest {
+            val engine = start { error("no request expected") }
+
+            listOf(0, -1).forEach { versionId ->
+                assertFailsWith<IllegalArgumentException> {
+                    YouVersionApi.audioBibles.audioBibles(versionId = versionId)
+                }
+            }
+            listOf(listOf(""), listOf(" "), listOf("en", "")).forEach { languageRanges ->
+                assertFailsWith<IllegalArgumentException> {
+                    YouVersionApi.audioBibles.audioBibles(languageRanges = languageRanges)
+                }
+            }
+            assertEquals(0, engine.requestHistory.size)
+        }
+
+    @Test
+    fun `test audio bibles sends a page token of dot or dot dot in the query`() =
+        runTest {
+            val pageTokens = mutableListOf<String?>()
+            start { request ->
+                assertEquals("/v1-beta/audio-bibles", request.url.encodedPath)
+                pageTokens += request.url.parameters["page_token"]
+                respondJson("""{"data":[]}""")
+            }
+
+            YouVersionApi.audioBibles.audioBibles(pageToken = ".")
+            YouVersionApi.audioBibles.audioBibles(pageToken = "..")
+
+            assertEquals(listOf<String?>(".", ".."), pageTokens)
+        }
+
+    @Test
     fun `test audio bibles decodes omitted copyright and organization id as null`() =
         runTest {
             start {
@@ -246,7 +279,7 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
                                 hasTimings = false,
                                 copyright = null,
                                 organizationId = null,
-                                bibleIds = listOf(111),
+                                versionIds = listOf(111),
                                 languageTag = "en",
                             ),
                         ),
@@ -358,6 +391,69 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
         }
 
     @Test
+    fun `test three dots and an encoded dot are sent as path segments`() =
+        runTest {
+            start { request ->
+                assertEquals(
+                    "/v1-beta/audio-bibles/.../books/%252e/chapters/...",
+                    request.url.encodedPathAndQuery,
+                )
+                respondJson(chapterJson("null"))
+            }
+
+            val chapter = YouVersionApi.audioBibles.chapter(audioBibleId = "...", bookId = "%2e", chapterId = "...")
+
+            assertEquals(expectedChapter(null), chapter)
+        }
+
+    @Test
+    fun `test books and chapters decode an empty list`() =
+        runTest {
+            start { respondJson("""{"data":[]}""") }
+
+            assertEquals(emptyList(), YouVersionApi.audioBibles.books(audioBibleId = "opaque"))
+            assertEquals(emptyList(), YouVersionApi.audioBibles.chapters(audioBibleId = "opaque", bookId = "JHN"))
+        }
+
+    @Test
+    fun `test chapter decodes empty playback sources and empty timings`() =
+        runTest {
+            start {
+                respondJson("""{"id":"3","passage_id":"JHN.3","duration_ms":0,"playback_sources":[],"timings":[]}""")
+            }
+
+            val chapter =
+                YouVersionApi.audioBibles.chapter(audioBibleId = "opaque.recording", bookId = "JHN", chapterId = "3")
+
+            assertEquals(
+                AudioBibleChapter(
+                    id = "3",
+                    passageId = "JHN.3",
+                    durationMilliseconds = 0,
+                    playbackSources = emptyList(),
+                    timings = emptyList(),
+                ),
+                chapter,
+            )
+        }
+
+    @Test
+    fun `test chapter decodes a timing that starts at zero`() =
+        runTest {
+            start { respondJson(chapterJson("""[{"passage_id":"JHN.3.1","start_ms":0,"end_ms":287}]""")) }
+
+            val chapter =
+                YouVersionApi.audioBibles.chapter(audioBibleId = "opaque.recording", bookId = "JHN", chapterId = "3")
+
+            assertEquals(
+                expectedChapter(
+                    listOf(AudioBibleTiming(passageId = "JHN.3.1", startMilliseconds = 0, endMilliseconds = 287)),
+                ),
+                chapter,
+            )
+        }
+
+    @Test
     fun `test chapter encodes reserved characters in recording book and chapter ids`() =
         runTest {
             val audioBibleId = "rec/1?a=b#c"
@@ -435,6 +531,7 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
                     HttpStatusCode.TooManyRequests to YouVersionNetworkException.Reason.RATE_LIMITED,
                     HttpStatusCode.InternalServerError to YouVersionNetworkException.Reason.SERVER_ERROR,
                     HttpStatusCode.Forbidden to YouVersionNetworkException.Reason.NOT_PERMITTED,
+                    HttpStatusCode.BadRequest to YouVersionNetworkException.Reason.REQUEST_REJECTED,
                 )
             var status = HttpStatusCode.OK
             start { respond("", status) }
@@ -480,17 +577,6 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
                     { YouVersionApi.audioBibles.chapter(audioBibleId = "opaque", bookId = dotted, chapterId = "3") },
                     { YouVersionApi.audioBibles.chapter(audioBibleId = "opaque", bookId = "JHN", chapterId = dotted) },
                 ).forEach { assertFailsWith<IllegalArgumentException> { it() } }
-            }
-            assertEquals(0, engine.requestHistory.size)
-        }
-
-    @Test
-    fun `test a blank chapter id fails before sending`() =
-        runTest {
-            val engine = start { error("no request expected") }
-
-            assertFailsWith<IllegalArgumentException> {
-                YouVersionApi.audioBibles.chapter(audioBibleId = "opaque", bookId = "JHN", chapterId = "")
             }
             assertEquals(0, engine.requestHistory.size)
         }
@@ -554,6 +640,7 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
     fun `test request logs redact the recording id and keep the rest of the path`() =
         runTest {
             val writer = CollectingLogWriter()
+            val previousWriters = Logger.config.logWriterList
             Logger.setLogWriters(writer)
             val id = "signed/id+.value%2F"
             try {
@@ -567,9 +654,9 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
                 }
                 YouVersionApi.audioBibles.audioBible(audioBibleId = id)
                 YouVersionApi.audioBibles.index(audioBibleId = id)
-                YouVersionApi.audioBibles.audioBibles(bibleId = 111)
+                YouVersionApi.audioBibles.audioBibles(versionId = 111)
             } finally {
-                Logger.setLogWriters(platformLogWriter())
+                Logger.setLogWriters(previousWriters)
             }
 
             val logged = writer.messages.joinToString("\n")
@@ -581,9 +668,10 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
         }
 
     @Test
-    fun `test a short recording id stays in the bible id query`() =
+    fun `test a short recording id stays in the version id query`() =
         runTest {
             val writer = CollectingLogWriter()
+            val previousWriters = Logger.config.logWriterList
             Logger.setLogWriters(writer)
             try {
                 start { request ->
@@ -593,9 +681,9 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
                     }
                 }
                 YouVersionApi.audioBibles.audioBible(audioBibleId = "111")
-                YouVersionApi.audioBibles.audioBibles(bibleId = 111)
+                YouVersionApi.audioBibles.audioBibles(versionId = 111)
             } finally {
-                Logger.setLogWriters(platformLogWriter())
+                Logger.setLogWriters(previousWriters)
             }
 
             val logged = writer.messages.joinToString("\n")

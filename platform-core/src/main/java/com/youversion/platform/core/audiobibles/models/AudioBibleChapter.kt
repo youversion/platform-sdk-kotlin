@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
  * A chapter of an Audio Bible recording that has audio.
  *
  * @property id The chapter's id within its book.
- * @property passageId The chapter's passage in USFM, such as `JHN.3`.
+ * @property passageId The chapter's passage id in USFM, such as `JHN.3`.
  * @property durationMilliseconds The length of the chapter's audio in milliseconds.
  * @property playbackSources The chapter's audio, one entry per format.
  * @property timings The verse timings in playback order, or `null` when the recording has no timings for this
@@ -76,8 +76,8 @@ public class AudioBiblePlaybackSource
 /**
  * The span of an [AudioBibleChapter]'s audio that reads a verse or a group of verses.
  *
- * @property passageId The verses read in this span in USFM, kept as the platform issued it. It can combine verses,
- *     as in `JHN.3.16+JHN.3.18`, or name a range, as in `JHN.3.19-20`.
+ * @property passageId The passage id of the verses read in this span in USFM, kept as the platform issued it. It
+ *     can combine verses, as in `JHN.3.16+JHN.3.18`, or name a range, as in `JHN.3.19-20`.
  * @property startMilliseconds Where the span starts, in milliseconds from the start of the chapter. `0` is valid.
  * @property endMilliseconds The instant after the last included audio, in milliseconds from the start of the chapter.
  *     The next span can start at this same instant.
