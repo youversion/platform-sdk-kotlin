@@ -20,6 +20,8 @@ import com.youversion.platform.core.highlights.models.isSameHighlightColor
 import com.youversion.platform.core.languages.domain.LanguageRepository
 import com.youversion.platform.core.notes.api.NoteChanges
 import com.youversion.platform.core.notes.api.NotesApi
+import com.youversion.platform.core.notes.domain.BibleChapterNotes
+import com.youversion.platform.core.notes.domain.BibleChapterNotesRepository
 import com.youversion.platform.core.notes.models.Note
 import com.youversion.platform.core.users.model.YouVersionPermissions
 import com.youversion.platform.reader.domain.BibleReaderRepository
@@ -35,6 +37,7 @@ import com.youversion.platform.ui.theme.ui.BibleReaderTheme
 import com.youversion.platform.ui.views.components.LanguageRowItem
 import com.youversion.platform.ui.views.rendering.BibleVersionRendering
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +45,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -69,6 +73,8 @@ internal class BibleReaderViewModel(
     },
     private val isSignInEnabled: () -> Boolean = { YouVersionPlatformConfiguration.isSignInEnabled },
     private val notesApi: NotesApi = YouVersionApi.notes,
+    private val chapterNotes: (BibleReference) -> Flow<BibleChapterNotes?> =
+        BibleChapterNotesRepository(notesApi, bibleHighlightsRepository)::chapterNotes,
     private val hasValidToken: suspend () -> Boolean = { YouVersionApi.hasValidToken() },
     private val currentSessionId: () -> String? = { YouVersionApi.currentSessionId },
     sessionIdChanges: Flow<String?> = YouVersionPlatformConfiguration.configState.map { currentSessionId() },
@@ -140,6 +146,46 @@ internal class BibleReaderViewModel(
         observeHighlightSwatches()
         restoreHighlightRequest()
         sessionIdChanges.onEach(::dropNoteDraftsOfOtherSessions).launchIn(viewModelScope)
+        observeChapterNotes()
+        observeNoteDraftSavedNotes()
+    }
+
+    /** Keeps [State.chapterNotes] holding the notes in the displayed chapter, reloading them when the chapter changes. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeChapterNotes() {
+        _state
+            .map { BibleReference(it.bibleReference.versionId, it.bibleReference.bookUSFM, it.bibleReference.chapter) }
+            .distinctUntilChanged()
+            .flatMapLatest { chapterNotes(it) }
+            .onEach { notes -> _state.update { it.copy(chapterNotes = notes) } }
+            .launchIn(viewModelScope)
+    }
+
+    /**
+     * Lists the loaded notes touching the open draft's passage below it whenever the notes load or the draft's passage
+     * or session changes. Notes loaded for another session or chapter, or not loaded at all, leave the list as it is,
+     * so a failed load or a version switch never empties it.
+     */
+    private fun observeNoteDraftSavedNotes() {
+        _state
+            .map { Triple(it.chapterNotes, it.noteDraft?.references, it.noteDraft?.sessionId) }
+            .distinctUntilChanged()
+            .onEach {
+                _state.update { state ->
+                    val draft = state.noteDraft
+                    val notes = state.chapterNotes
+                    if (draft == null ||
+                        notes == null ||
+                        draft.sessionId == null ||
+                        draft.sessionId != notes.sessionId ||
+                        !draft.references.all(notes.chapter::contains)
+                    ) {
+                        state
+                    } else {
+                        state.copy(noteDraft = draft.listing(notes.notes(draft.references)))
+                    }
+                }
+            }.launchIn(viewModelScope)
     }
 
     /**
@@ -439,11 +485,7 @@ internal class BibleReaderViewModel(
             }
 
             is Action.ShowSavedNotes -> {
-                showSavedNotes(action.reference, action.notes)
-            }
-
-            is Action.SyncSavedNotes -> {
-                syncSavedNotes(action.references, action.sessionId, action.savedNotes)
+                showSavedNotes(action.reference)
             }
 
             is Action.NoteSignInCompleted -> {
@@ -767,14 +809,18 @@ internal class BibleReaderViewModel(
     }
 
     /**
-     * Opens the composer for [reference] with the [notes] already attached to it listed below, unless they are empty,
-     * nobody is signed in, or a draft is open or held with changes while the reader grants the notes permission.
-     * Opening leaves the verse selection as it is; closing or saving the composer clears it, as in the Swift SDK.
+     * Opens the composer for [reference] with the loaded notes attached to it listed below, unless there are none,
+     * they were loaded for another session, nobody is signed in, or a draft is open or held with changes while the
+     * reader grants the notes permission. Opening leaves the verse selection as it is; closing or saving the composer
+     * clears it, as in the Swift SDK.
      */
-    private fun showSavedNotes(
-        reference: BibleReference,
-        notes: List<Note>,
-    ) {
+    private fun showSavedNotes(reference: BibleReference) {
+        val sessionId = currentSessionId()
+        val notes =
+            _state.value.chapterNotes
+                ?.takeIf { it.sessionId == sessionId }
+                ?.notes(reference)
+                .orEmpty()
         if (notes.isEmpty() || !isSignedIn() || _state.value.noteDraft != null) return
         if (pendingNoteDraft?.hasChanges == true) return
         pendingNoteDraft = null
@@ -784,29 +830,10 @@ internal class BibleReaderViewModel(
                 references = references,
                 selection = setOf(reference),
                 referenceTitle = _state.value.noteReferenceTitle(references),
-                sessionId = currentSessionId(),
+                sessionId = sessionId,
                 savedNotes = notes,
             )
         _state.update { it.copy(noteDraft = draft, showVerseActionSheet = false) }
-    }
-
-    /**
-     * Lists [savedNotes] below the open draft when it is still for [references] and belongs to [sessionId], the
-     * session the notes were loaded for, so notes from another passage or account never appear in it.
-     */
-    private fun syncSavedNotes(
-        references: List<BibleReference>,
-        sessionId: String?,
-        savedNotes: List<Note>,
-    ) {
-        _state.update { state ->
-            val draft = state.noteDraft
-            if (draft == null || draft.references != references || draft.sessionId != sessionId) {
-                state
-            } else {
-                state.copy(noteDraft = draft.listing(savedNotes))
-            }
-        }
     }
 
     /** Applies [change] to the open draft, unless there is none or a save or deletion is in flight. */
@@ -1251,7 +1278,13 @@ internal class BibleReaderViewModel(
          * as one the user created. Rebuilt when the selection or the cached highlights change.
          */
         val highlightSwatches: List<HighlightSwatch> = emptyList(),
+        /** The signed-in user's notes in the displayed chapter, or `null` until they have loaded. */
+        val chapterNotes: BibleChapterNotes? = null,
     ) {
+        /** How many saved notes touch [selectedVerses], each counted once, shown on the Save action. */
+        val savedNoteCount: Int
+            get() = chapterNotes?.notes(selectedVerses)?.size ?: 0
+
         val isViewingIntro: Boolean
             get() = introBookUSFM != null && introPassageId != null
 
@@ -1402,17 +1435,9 @@ internal class BibleReaderViewModel(
         /** Open the notes composer for the selection, signing in first when the reader cannot save notes yet. */
         data object StartNote : Action
 
-        /** Open the composer for [reference] with the saved [notes] attached to it, from a tapped note indicator. */
+        /** Open the composer for [reference] with the saved notes attached to it, from a tapped note indicator. */
         data class ShowSavedNotes(
             val reference: BibleReference,
-            val notes: List<Note>,
-        ) : Action
-
-        /** The [savedNotes] touching [references], as loaded for [sessionId], to list below the open composer. */
-        data class SyncSavedNotes(
-            val references: List<BibleReference>,
-            val sessionId: String?,
-            val savedNotes: List<Note>,
         ) : Action
 
         /** The sign-in [State.shouldStartNoteSignIn] asked for finished, whether or not it succeeded. */

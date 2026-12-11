@@ -6,6 +6,7 @@ import com.youversion.platform.core.di.PlatformInternalApi
 import com.youversion.platform.core.highlights.domain.BibleHighlightsRepository
 import com.youversion.platform.core.notes.api.NoteChanges
 import com.youversion.platform.core.notes.api.NotesApi
+import com.youversion.platform.core.notes.domain.BibleChapterNotes
 import com.youversion.platform.core.notes.models.Note
 import com.youversion.platform.core.notes.models.NoteCreateRequest
 import com.youversion.platform.core.notes.models.NoteStatus
@@ -19,6 +20,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -64,7 +66,11 @@ class BibleReaderViewModelNotesTests {
         )
     private val otherNote =
         Note("n2", null, "Wind", null, listOf(verse7), null, null, NoteStatus.PRIVATE, null, null)
+    private val loadedNotes = MutableStateFlow<BibleChapterNotes?>(null)
     private lateinit var highlightsRepository: BibleHighlightsRepository
+    private lateinit var bibleReaderRepository: BibleReaderRepository
+    private lateinit var userSettingsRepository: UserSettingsRepository
+    private lateinit var notesApi: NotesApi
     private lateinit var viewModel: BibleReaderViewModel
 
     private val state get() = viewModel.state.value
@@ -72,13 +78,13 @@ class BibleReaderViewModelNotesTests {
     @BeforeTest
     fun setup() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        val bibleReaderRepository = mockk<BibleReaderRepository>(relaxed = true)
+        bibleReaderRepository = mockk(relaxed = true)
         every { bibleReaderRepository.produceBibleReference(any()) } returns chapter
         every { bibleReaderRepository.highlightRequest } returns null
-        val userSettingsRepository = mockk<UserSettingsRepository>(relaxed = true)
+        userSettingsRepository = mockk(relaxed = true)
         every { userSettingsRepository.readerLineSpacingFraction } returns null
         highlightsRepository = mockk(relaxed = true) { every { highlights } returns MutableStateFlow(emptyList()) }
-        val notesApi = mockk<NotesApi>()
+        notesApi = mockk()
         coEvery { notesApi.createNote(any()) } coAnswers {
             val request = firstArg<NoteCreateRequest>()
             createdRequests += request
@@ -94,32 +100,43 @@ class BibleReaderViewModelNotesTests {
             deletedIds += firstArg<String>()
             deleteNote()
         }
-        viewModel =
-            BibleReaderViewModel(
-                bibleReference = null,
-                fontDefinitionProvider = null,
-                bibleVersionRepository = mockk(relaxed = true),
-                bibleReaderRepository = bibleReaderRepository,
-                userSettingsRepository = userSettingsRepository,
-                bibleChapterRepository = mockk(relaxed = true),
-                languageRepository = mockk(relaxed = true),
-                bibleHighlightsRepository = highlightsRepository,
-                copyManager = mockk(relaxed = true),
-                shareManager = mockk(relaxed = true),
-                isSignedIn = { isSignedIn },
-                hasHighlightsPermission = { true },
-                hasWriteNotesPermission = { hasWriteNotes },
-                isSignInEnabled = { isSignInEnabled },
-                notesApi = notesApi,
-                hasValidToken = { true },
-                currentSessionId = { sessionId.value },
-                sessionIdChanges = sessionId,
-            )
+        viewModel = buildViewModel { loadedNotes }
     }
+
+    private fun buildViewModel(chapterNotes: (BibleReference) -> Flow<BibleChapterNotes?>) =
+        BibleReaderViewModel(
+            bibleReference = null,
+            fontDefinitionProvider = null,
+            bibleVersionRepository = mockk(relaxed = true),
+            bibleReaderRepository = bibleReaderRepository,
+            userSettingsRepository = userSettingsRepository,
+            bibleChapterRepository = mockk(relaxed = true),
+            languageRepository = mockk(relaxed = true),
+            bibleHighlightsRepository = highlightsRepository,
+            copyManager = mockk(relaxed = true),
+            shareManager = mockk(relaxed = true),
+            isSignedIn = { isSignedIn },
+            hasHighlightsPermission = { true },
+            hasWriteNotesPermission = { hasWriteNotes },
+            isSignInEnabled = { isSignInEnabled },
+            notesApi = notesApi,
+            chapterNotes = chapterNotes,
+            hasValidToken = { true },
+            currentSessionId = { sessionId.value },
+            sessionIdChanges = sessionId,
+        )
 
     @AfterTest
     fun tearDown() {
         Dispatchers.resetMain()
+    }
+
+    private fun load(
+        vararg notes: Note,
+        sessionId: String? = "user:a",
+        chapter: BibleReference = this.chapter,
+    ) {
+        loadedNotes.value = BibleChapterNotes(chapter, sessionId, notes.toList())
     }
 
     private fun select(vararg references: BibleReference) {
@@ -358,26 +375,37 @@ class BibleReaderViewModelNotesTests {
         viewModel.onAction(Action.StartNote)
         viewModel.onAction(Action.UpdateNote("typed", isPublic = false, hexColor = null))
 
-        viewModel.onAction(
-            Action.SyncSavedNotes(listOf(BibleReference(111, "JHN", 3, 1, 2)), "user:a", listOf(savedNote)),
-        )
+        load(savedNote)
 
         val draft = assertNotNull(state.noteDraft)
         assertEquals(listOf(savedNote), draft.savedNotes)
         assertEquals("typed", draft.content)
 
-        viewModel.onAction(Action.SyncSavedNotes(listOf(BibleReference(111, "JHN", 3, 1, 2)), "user:a", emptyList()))
+        load()
         assertTrue(assertNotNull(state.noteDraft).savedNotes.isEmpty())
     }
 
     @Test
-    fun `the open composer ignores notes loaded for another account or passage`() {
+    fun `the open composer ignores notes loaded for another account or chapter`() {
+        select(verse1)
+        viewModel.onAction(Action.StartNote)
+        load(savedNote)
+
+        load(sessionId = "user:b")
+        load(sessionId = null)
+        load(chapter = BibleReference(versionId = 222, bookUSFM = "JHN", chapter = 3))
+        loadedNotes.value = null
+
+        assertEquals(listOf(savedNote), assertNotNull(state.noteDraft).savedNotes)
+    }
+
+    @Test
+    fun `a composer without a session lists no notes loaded without one`() {
+        sessionId.value = null
         select(verse1)
         viewModel.onAction(Action.StartNote)
 
-        viewModel.onAction(Action.SyncSavedNotes(listOf(verse1), "user:b", listOf(savedNote)))
-        viewModel.onAction(Action.SyncSavedNotes(listOf(verse1), null, listOf(savedNote)))
-        viewModel.onAction(Action.SyncSavedNotes(listOf(verse1, verse2), "user:a", listOf(savedNote)))
+        load(savedNote, sessionId = null)
 
         assertTrue(assertNotNull(state.noteDraft).savedNotes.isEmpty())
     }
@@ -393,7 +421,7 @@ class BibleReaderViewModelNotesTests {
         viewModel.onAction(Action.StartNote)
         viewModel.onAction(Action.SaveNote)
 
-        viewModel.onAction(Action.SyncSavedNotes(listOf(verse1), "user:a", listOf(savedNote)))
+        load(savedNote)
         response.complete(Unit)
 
         val draft = assertNotNull(state.noteDraft)
@@ -414,7 +442,7 @@ class BibleReaderViewModelNotesTests {
         viewModel.onAction(Action.UpdateNote("Changed", isPublic = true, hexColor = "FFEC5B"))
         viewModel.onAction(Action.SaveNote)
 
-        viewModel.onAction(Action.SyncSavedNotes(listOf(verse1), "user:a", listOf(savedNote, otherNote, newNote)))
+        load(savedNote, otherNote, newNote)
         response.complete(Unit)
 
         val draft = assertNotNull(state.noteDraft)
@@ -427,9 +455,10 @@ class BibleReaderViewModelNotesTests {
 
     @Test
     fun `editing a note that is no longer listed keeps what was typed`() {
-        viewModel.onAction(Action.ShowSavedNotes(verse1, listOf(savedNote)))
+        load(savedNote)
+        viewModel.onAction(Action.ShowSavedNotes(verse1))
         viewModel.onAction(Action.UpdateNote("typed", isPublic = false, hexColor = null))
-        viewModel.onAction(Action.SyncSavedNotes(listOf(verse1), "user:a", emptyList()))
+        load()
 
         viewModel.onAction(Action.EditSavedNote(savedNote))
 
@@ -446,13 +475,7 @@ class BibleReaderViewModelNotesTests {
         viewModel.onAction(Action.UpdateNote("Changed", isPublic = false, hexColor = null))
         viewModel.onAction(Action.SaveNote)
 
-        viewModel.onAction(
-            Action.SyncSavedNotes(
-                listOf(BibleReference(111, "JHN", 3, 1, 2)),
-                "user:a",
-                listOf(savedNote, verse2Note),
-            ),
-        )
+        load(savedNote, verse2Note)
 
         assertEquals(listOf(verse2Note), assertNotNull(state.noteDraft).savedNotes)
     }
@@ -461,10 +484,10 @@ class BibleReaderViewModelNotesTests {
     fun `deleting a saved note a refresh replaced still deletes it`() {
         select(verse7)
         viewModel.onAction(Action.StartNote)
-        viewModel.onAction(Action.SyncSavedNotes(listOf(verse7), "user:a", listOf(otherNote)))
+        load(otherNote)
         val refreshed =
             Note("n2", null, "Wind", null, listOf(verse7), null, null, NoteStatus.PRIVATE, null, "2026-10-01T00:00:00Z")
-        viewModel.onAction(Action.SyncSavedNotes(listOf(verse7), "user:a", listOf(refreshed)))
+        load(refreshed)
 
         viewModel.onAction(Action.DeleteSavedNote(otherNote))
 
@@ -487,7 +510,7 @@ class BibleReaderViewModelNotesTests {
         updateNote = { throw mockk<YouVersionNetworkException> { every { statusCode } returns 404 } }
         select(verse1, verse7)
         viewModel.onAction(Action.StartNote)
-        viewModel.onAction(Action.SyncSavedNotes(listOf(verse1, verse7), "user:a", listOf(savedNote, otherNote)))
+        load(savedNote, otherNote)
         viewModel.onAction(Action.EditSavedNote(savedNote))
         viewModel.onAction(Action.UpdateNote("my text", isPublic = false, hexColor = null))
 
@@ -501,27 +524,63 @@ class BibleReaderViewModelNotesTests {
 
     @Test
     fun `notes loaded without an open composer change nothing`() {
-        viewModel.onAction(Action.SyncSavedNotes(listOf(verse1), "user:a", listOf(savedNote)))
+        load(savedNote)
 
         assertNull(state.noteDraft)
     }
 
     @Test
-    fun `tapping a note indicator opens the composer for that verse with its saved notes`() {
-        val note = mockk<Note>()
+    fun `the saved note count counts each loaded note touching the selection once`() {
+        val spread =
+            Note(
+                "spread",
+                null,
+                "",
+                null,
+                listOf(verse1, verse2, BibleReference(111, "JHN", 3, 4)),
+                null,
+                null,
+                NoteStatus.PRIVATE,
+                null,
+                null,
+            )
+        val second = Note("second", null, "", null, listOf(verse2), null, null, NoteStatus.PRIVATE, null, null)
 
-        viewModel.onAction(Action.ShowSavedNotes(verse7, listOf(note)))
+        fun countFor(vararg verses: Int): Int {
+            viewModel.onAction(Action.ClearVerseSelection)
+            select(*verses.map { BibleReference(111, "JHN", 3, it) }.toTypedArray())
+            return state.savedNoteCount
+        }
+        assertEquals(0, countFor(1))
+        load(spread, second)
+
+        assertEquals(1, countFor(1))
+        assertEquals(1, countFor(4))
+        assertEquals(2, countFor(2))
+        assertEquals(1, countFor(1, 4))
+        assertEquals(2, countFor(2, 3))
+        assertEquals(0, countFor(3))
+        assertEquals(0, countFor())
+        assertEquals(0, state.copy(selectedVerses = setOf(BibleReference(222, "JHN", 3, 2))).savedNoteCount)
+    }
+
+    @Test
+    fun `tapping a note indicator opens the composer for that verse with its saved notes`() {
+        load(savedNote, otherNote)
+
+        viewModel.onAction(Action.ShowSavedNotes(verse7))
 
         val draft = assertNotNull(state.noteDraft)
         assertEquals(listOf(verse7), draft.references)
-        assertEquals(listOf(note), draft.savedNotes)
+        assertEquals(listOf(otherNote), draft.savedNotes)
         assertEquals("user:a", draft.sessionId)
     }
 
     @Test
     fun `saving from a note indicator without write access keeps the typed note through a cancelled grant`() {
         hasWriteNotes = false
-        viewModel.onAction(Action.ShowSavedNotes(verse7, listOf(mockk<Note>())))
+        load(savedNote, otherNote)
+        viewModel.onAction(Action.ShowSavedNotes(verse7))
         viewModel.onAction(Action.UpdateNote("kept", isPublic = false, hexColor = null))
 
         viewModel.onAction(Action.SaveNote)
@@ -532,7 +591,7 @@ class BibleReaderViewModelNotesTests {
 
         viewModel.onAction(Action.NoteSignInCompleted)
         assertTrue(state.showVerseActionSheet)
-        viewModel.onAction(Action.ShowSavedNotes(verse1, listOf(mockk<Note>())))
+        viewModel.onAction(Action.ShowSavedNotes(verse1))
         assertNull(state.noteDraft)
         viewModel.onAction(Action.StartNote)
         assertTrue(state.shouldStartNoteSignIn)
@@ -547,23 +606,64 @@ class BibleReaderViewModelNotesTests {
 
     @Test
     fun `a note indicator opens nothing while signed out, without notes, or over an open draft`() {
-        val note = mockk<Note>()
-        viewModel.onAction(Action.ShowSavedNotes(verse7, emptyList()))
+        viewModel.onAction(Action.ShowSavedNotes(verse7))
+        assertNull(state.noteDraft)
+
+        load(otherNote)
+        viewModel.onAction(Action.ShowSavedNotes(verse2))
         assertNull(state.noteDraft)
 
         isSignedIn = false
-        viewModel.onAction(Action.ShowSavedNotes(verse7, listOf(note)))
+        viewModel.onAction(Action.ShowSavedNotes(verse7))
         assertNull(state.noteDraft)
 
         isSignedIn = true
         select(verse1)
         viewModel.onAction(Action.StartNote)
-        viewModel.onAction(Action.ShowSavedNotes(verse7, listOf(note)))
+        viewModel.onAction(Action.ShowSavedNotes(verse7))
         assertEquals(listOf(verse1), assertNotNull(state.noteDraft).references)
     }
 
+    @Test
+    fun `a note indicator opens nothing from notes another account loaded`() {
+        load(otherNote, sessionId = "user:b")
+
+        viewModel.onAction(Action.ShowSavedNotes(verse7))
+
+        assertNull(state.noteDraft)
+    }
+
+    @Test
+    fun `notes load for the displayed chapter and a late result for the previous one is ignored`() {
+        val john4 = BibleReference(versionId = 111, bookUSFM = "JHN", chapter = 4)
+        val john4Verse = BibleReference(111, "JHN", 4, 1)
+        val john4Note = Note("n4", null, "Four", null, listOf(john4Verse), null, null, NoteStatus.PRIVATE, null, null)
+        val flows =
+            mapOf(
+                chapter to MutableStateFlow<BibleChapterNotes?>(null),
+                john4 to MutableStateFlow<BibleChapterNotes?>(null),
+            )
+        val requested = mutableListOf<BibleReference>()
+        viewModel =
+            buildViewModel {
+                requested += it
+                flows.getValue(it)
+            }
+
+        viewModel.onAction(Action.SelectReference(john4))
+        flows.getValue(chapter).value = BibleChapterNotes(chapter, "user:a", listOf(otherNote))
+        flows.getValue(john4).value = BibleChapterNotes(john4, "user:a", listOf(john4Note))
+        flows.getValue(chapter).value = BibleChapterNotes(chapter, "user:a", listOf(savedNote))
+
+        assertEquals(listOf(chapter, john4), requested)
+        assertEquals(john4, state.chapterNotes?.chapter)
+        assertEquals(listOf(john4Note), state.chapterNotes?.notes(john4Verse))
+    }
+
     private fun editSavedNote() {
-        viewModel.onAction(Action.ShowSavedNotes(verse1, listOf(savedNote, otherNote)))
+        load(savedNote, otherNote)
+        select(verse1, verse7)
+        viewModel.onAction(Action.StartNote)
         viewModel.onAction(Action.EditSavedNote(savedNote))
     }
 
@@ -686,9 +786,12 @@ class BibleReaderViewModelNotesTests {
     @Test
     fun `deleting without write access holds the draft through a cancelled grant`() {
         hasWriteNotes = false
-        editSavedNote()
+        val verse1Note = Note("n2", null, "Wind", null, listOf(verse1), null, null, NoteStatus.PRIVATE, null, null)
+        load(savedNote, verse1Note)
+        viewModel.onAction(Action.ShowSavedNotes(verse1))
+        viewModel.onAction(Action.EditSavedNote(savedNote))
 
-        viewModel.onAction(Action.DeleteSavedNote(otherNote))
+        viewModel.onAction(Action.DeleteSavedNote(verse1Note))
 
         assertTrue(deletedIds.isEmpty())
         assertNull(state.noteDraft)
@@ -700,14 +803,15 @@ class BibleReaderViewModelNotesTests {
 
         val draft = assertNotNull(state.noteDraft)
         assertEquals(savedNote, draft.editingNote)
-        viewModel.onAction(Action.DeleteSavedNote(otherNote))
+        viewModel.onAction(Action.DeleteSavedNote(verse1Note))
         assertEquals(listOf("n2"), deletedIds)
     }
 
     @Test
     fun `deleting the edited note starts a new note under a new request id`() {
         createNote = { throw YouVersionNetworkException(YouVersionNetworkException.Reason.SERVER_ERROR) }
-        viewModel.onAction(Action.ShowSavedNotes(verse1, listOf(savedNote, otherNote)))
+        load(savedNote, otherNote)
+        viewModel.onAction(Action.ShowSavedNotes(verse1))
         viewModel.onAction(Action.SaveNote)
         viewModel.onAction(Action.DismissNoteSaveError)
         viewModel.onAction(Action.EditSavedNote(savedNote))

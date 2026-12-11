@@ -371,7 +371,8 @@ public fun BibleText(
     onBlocksChange: (List<BibleTextBlock>) -> Unit = {},
     onNoteIndicatorTap: (reference: BibleReference, notes: List<Note>) -> Unit,
 ) {
-    val noteIndicators = rememberBibleNoteIndicators(reference = reference, textOptions = textOptions)
+    val chapterNotes = rememberBibleChapterNotes(reference = reference)
+    val noteIndicators = rememberBibleNoteIndicators(chapterNotes = chapterNotes, textOptions = textOptions)
     BibleTextContent(
         reference = reference,
         textOptions = textOptions,
@@ -384,7 +385,7 @@ public fun BibleText(
         onBlocksChange = onBlocksChange,
         verseIndicatorStyle = noteIndicators::style,
         onVerseIndicatorTap = { verse ->
-            noteIndicators.notes(verse).takeIf { it.isNotEmpty() }?.let { onNoteIndicatorTap(verse, it) }
+            chapterNotes?.notes(verse)?.takeIf { it.isNotEmpty() }?.let { onNoteIndicatorTap(verse, it) }
         },
     )
 }

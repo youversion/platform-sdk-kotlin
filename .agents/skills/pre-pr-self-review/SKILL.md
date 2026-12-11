@@ -48,6 +48,8 @@ Read every untracked file that `git status` lists with `??`.
 
 Check it against every must-fix item in `.github/pull_request_template.md` and against AGENTS.md. Then:
 
+- For every `remember`, `derivedStateOf`, `LaunchedEffect`, and computed local value the diff adds to a composable, ask whether it is business logic as the Architecture section of AGENTS.md defines it. Move business logic into the ViewModel's `State`, or into a `platform-core` repository for a reusable component, before you open the PR.
+- Every new public type is a plain class with hand-written `equals`, `hashCode`, and `toString`, never a data class, as the Kotlin section of AGENTS.md says. `bash scripts/check-no-public-data-classes.sh` catches the ones that reach the API dumps.
 - Read every KDoc you added or changed, and every KDoc on a declaration whose behavior you changed. Each must state what the code does now.
 - Read every sentence of the PR body. Each claim must match the diff. Remove or fix any claim you cannot point to in the diff.
 - Read the matching Swift code in https://github.com/youversion/platform-sdk-swift and fill in the PR template's Swift parity line. When the behavior differs, apply the parity order in AGENTS.md and name the level that wins.
