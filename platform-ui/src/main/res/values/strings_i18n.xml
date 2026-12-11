@@ -12,6 +12,8 @@
     <string name="yv_audio_collapse_controls">Collapse audio controls</string>
     <string name="yv_audio_dramatized_narrator">%1$s (Dramatized)</string>
     <string name="yv_audio_expand_controls">Expand audio controls</string>
+    <string name="yv_audio_pause">Pause</string>
+    <string name="yv_audio_play">Play</string>
     <string name="yv_audio_sleep_timer">Sleep Timer</string>
     <string name="yv_audio_sleep_timer_off">Off</string>
     <string name="yv_audio_switch_narrator">Switch Narrator</string>
