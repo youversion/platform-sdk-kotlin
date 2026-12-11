@@ -197,6 +197,25 @@ class BibleTextNoteIndicatorsTests {
     }
 
     @Test
+    fun `lists each note touching a selection once`() {
+        signIn()
+        val spread = note("spread", verse(1), verse(2), verse(4))
+        val second = note("second", verse(2))
+        val indicators = render(FakeNotesApi { PaginatedResponse(listOf(spread, second)) })
+
+        fun savedIds(vararg verses: Int) = indicators().notes(verses.map(::verse)).map { it.id }
+
+        assertEquals(listOf("spread"), savedIds(1))
+        assertEquals(listOf("spread"), savedIds(4))
+        assertEquals(listOf("spread", "second"), savedIds(2))
+        assertEquals(listOf("spread"), savedIds(1, 4))
+        assertEquals(listOf("spread", "second"), savedIds(2, 3))
+        assertTrue(savedIds(3).isEmpty())
+        assertTrue(savedIds().isEmpty())
+        assertTrue(indicators().notes(listOf(BibleReference(222, "JHN", 3, 2))).isEmpty())
+    }
+
+    @Test
     fun `a highlighted verse gets a different marker color`() {
         signIn()
         highlights.value = listOf(BibleHighlight(verse(2), "#ffec5b"))
@@ -243,11 +262,16 @@ class BibleTextNoteIndicatorsTests {
 
         val accountBNotes = CompletableDeferred<PaginatedResponse<Note>>()
         api.page = { accountBNotes.await() }
+        every { YouVersionApi.currentSessionId } returns "session-b"
         signIn("user:b")
         assertNull(indicators().style(verse(1)))
+        assertNull(indicators().sessionId)
+        assertNull(indicators().chapter)
 
         accountBNotes.complete(PaginatedResponse(listOf(note("b", verse(5)))))
         assertEquals(listOf("b"), indicators().notes(verse(5)).map { it.id })
+        assertEquals("session-b", indicators().sessionId)
+        assertEquals(chapter, indicators().chapter)
 
         configState.value = null
         assertTrue(indicators().notes(verse(5)).isEmpty())

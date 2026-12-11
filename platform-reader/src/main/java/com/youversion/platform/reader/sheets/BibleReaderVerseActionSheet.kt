@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,11 +25,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -36,12 +40,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.os.ConfigurationCompat
 import com.youversion.platform.core.highlights.models.highlightRgbOrNull
 import com.youversion.platform.reader.BibleReaderVerseAction
 import com.youversion.platform.reader.icons.BookmarkIcon
 import com.youversion.platform.reader.icons.CopyIcon
 import com.youversion.platform.ui.theme.ReaderColorScheme
 import com.youversion.platform.ui.theme.readerColorScheme
+import java.text.NumberFormat
+import java.util.Locale
 import com.youversion.platform.ui.R as UiR
 
 /**
@@ -50,12 +57,16 @@ import com.youversion.platform.ui.R as UiR
  * Copy and share need no account. Highlighting does, so [showsHighlightColors] hides the color picker entirely when
  * the reader has no account and no way to get one — a control that could never work is not shown. When the reader is
  * signed out but sign-in is available, the colors are shown and tapping one asks them to sign in.
+ *
+ * Save carries a badge with [savedNoteCount], the number of saved notes touching the selection, and screen readers
+ * hear it after the button's label. At zero there is no badge.
  */
 @Composable
 internal fun BibleReaderVerseActionSheet(
     actions: List<BibleReaderVerseAction>,
     highlightSwatches: List<HighlightSwatch>,
     showsHighlightColors: Boolean,
+    savedNoteCount: Int,
     onAddHighlight: (String) -> Unit,
     onRemoveHighlight: (String) -> Unit,
     onSave: () -> Unit,
@@ -90,6 +101,7 @@ internal fun BibleReaderVerseActionSheet(
                             icon = BookmarkIcon,
                             label = stringResource(UiR.string.notes_save),
                             onClick = onSave,
+                            savedNoteCount = savedNoteCount,
                         )
                     }
 
@@ -220,6 +232,7 @@ private fun VerseActionButton(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
+    savedNoteCount: Int = 0,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -233,14 +246,30 @@ private fun VerseActionButton(
                     interactionSource = null,
                     indication = ripple(),
                     onClick = onClick,
-                ).padding(horizontal = 12.dp),
+                ).padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(16.dp),
-        )
+        Layout(
+            content = {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
+                )
+                if (savedNoteCount > 0) {
+                    SavedNoteCountBadge(savedNoteCount = savedNoteCount)
+                }
+            },
+        ) { measurables, constraints ->
+            val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+            val iconPlaceable = measurables.first().measure(looseConstraints)
+            val badgePlaceable = measurables.getOrNull(1)?.measure(looseConstraints)
+            val width = maxOf(iconPlaceable.width, 2 * (badgePlaceable?.width ?: 0))
+            layout(width, iconPlaceable.height) {
+                iconPlaceable.placeRelative((width - iconPlaceable.width) / 2, 0)
+                badgePlaceable?.placeRelative(width / 2, (-6).dp.roundToPx())
+            }
+        }
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = label,
@@ -248,6 +277,33 @@ private fun VerseActionButton(
             lineHeight = 14.sp,
             fontWeight = FontWeight.Normal,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * A pill with [savedNoteCount] formatted for the locale, in the sheet's inverted colors, announced as "Previously Saved"
+ * and the count.
+ */
+@Composable
+private fun SavedNoteCountBadge(savedNoteCount: Int) {
+    val locale = ConfigurationCompat.getLocales(LocalConfiguration.current)[0] ?: Locale.getDefault()
+    val countText = remember(locale, savedNoteCount) { NumberFormat.getIntegerInstance(locale).format(savedNoteCount) }
+    val spokenCount = stringResource(UiR.string.notes_previously_saved) + " " + countText
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier
+                .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
+                .background(MaterialTheme.colorScheme.onSurface, CircleShape)
+                .padding(horizontal = 4.dp)
+                .semantics { contentDescription = spokenCount },
+    ) {
+        Text(
+            text = countText,
+            fontSize = 10.sp,
+            lineHeight = 10.sp,
+            color = MaterialTheme.colorScheme.surface,
         )
     }
 }

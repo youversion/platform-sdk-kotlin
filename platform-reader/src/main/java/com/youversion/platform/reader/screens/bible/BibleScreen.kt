@@ -262,6 +262,26 @@ internal fun BibleScreen(
     val chapterLayout = chapterBlocks?.let { rememberBibleTextLayoutState(it) }
     val noteIndicators =
         rememberBibleNoteIndicators(reference = state.bibleReference, textOptions = bibleTextOptions)
+    val noteDraftReferences = state.noteDraft?.references
+    val noteDraftSavedNotes =
+        remember(noteIndicators, noteDraftReferences) { noteDraftReferences?.let(noteIndicators::notes) }
+    val notesSessionId = noteIndicators.sessionId
+    val notesChapter = noteIndicators.chapter
+    val isDraftInLoadedChapter =
+        notesChapter != null && noteDraftReferences?.all { notesChapter.contains(it) } == true
+    LaunchedEffect(noteDraftReferences, notesSessionId, noteDraftSavedNotes, isDraftInLoadedChapter) {
+        if (noteDraftReferences != null && noteDraftSavedNotes != null && notesSessionId != null &&
+            isDraftInLoadedChapter
+        ) {
+            viewModel.onAction(
+                BibleReaderViewModel.Action.SyncSavedNotes(
+                    references = noteDraftReferences,
+                    sessionId = notesSessionId,
+                    savedNotes = noteDraftSavedNotes,
+                ),
+            )
+        }
+    }
     val loadingPhase = chapterBlocks?.loadingPhase ?: introLoadingPhase
     val chapterListState = rememberLazyListState()
 
@@ -397,10 +417,20 @@ internal fun BibleScreen(
                                     shape = RoundedCornerShape(2.dp),
                                 ),
                     )
+                    val showsSave = shownVerseActions.any { it.kind == BibleReaderVerseAction.Kind.SAVE }
+                    val savedNoteCount =
+                        remember(noteIndicators, state.selectedVerses, showsSave) {
+                            if (showsSave && state.selectedVerses.isNotEmpty()) {
+                                noteIndicators.notes(state.selectedVerses).size
+                            } else {
+                                0
+                            }
+                        }
                     BibleReaderVerseActionSheet(
                         actions = shownVerseActions,
                         highlightSwatches = state.highlightSwatches,
                         showsHighlightColors = showsHighlightColors,
+                        savedNoteCount = savedNoteCount,
                         onAddHighlight = {
                             requestHighlight(BibleReaderViewModel.Action.AddHighlight(it))
                         },

@@ -442,6 +442,10 @@ internal class BibleReaderViewModel(
                 showSavedNotes(action.reference, action.notes)
             }
 
+            is Action.SyncSavedNotes -> {
+                syncSavedNotes(action.references, action.sessionId, action.savedNotes)
+            }
+
             is Action.NoteSignInCompleted -> {
                 continuePendingNote()
             }
@@ -455,7 +459,9 @@ internal class BibleReaderViewModel(
             }
 
             is Action.EditSavedNote -> {
-                updateNoteDraft { it.editing(action.note) }
+                updateNoteDraft { draft ->
+                    draft.savedNotes.find { it.id == action.note.id }?.let(draft::editing) ?: draft
+                }
             }
 
             is Action.DeleteSavedNote -> {
@@ -784,6 +790,25 @@ internal class BibleReaderViewModel(
         _state.update { it.copy(noteDraft = draft, showVerseActionSheet = false) }
     }
 
+    /**
+     * Lists [savedNotes] below the open draft when it is still for [references] and belongs to [sessionId], the
+     * session the notes were loaded for, so notes from another passage or account never appear in it.
+     */
+    private fun syncSavedNotes(
+        references: List<BibleReference>,
+        sessionId: String?,
+        savedNotes: List<Note>,
+    ) {
+        _state.update { state ->
+            val draft = state.noteDraft
+            if (draft == null || draft.references != references || draft.sessionId != sessionId) {
+                state
+            } else {
+                state.copy(noteDraft = draft.listing(savedNotes))
+            }
+        }
+    }
+
     /** Applies [change] to the open draft, unless there is none or a save or deletion is in flight. */
     private fun updateNoteDraft(change: (NoteDraft) -> NoteDraft) {
         _state.update { state ->
@@ -798,7 +823,8 @@ internal class BibleReaderViewModel(
      * lands. A failure keeps the draft, request id included, so retrying cannot create the note twice. Success closes
      * the composer; the note indicators then reload the chapter's notes and highlights. An edited note the server no
      * longer has, such as one deleted on another device, leaves the list and its edit becomes a new note on the same
-     * passage, with the error shown, so saving again creates it instead of failing forever.
+     * passage, listing only the saved notes on that passage, with the error shown, so saving again creates it instead
+     * of failing forever.
      */
     private fun saveNote() {
         val draft = _state.value.noteDraft ?: return
@@ -821,13 +847,24 @@ internal class BibleReaderViewModel(
         mutateNote(draft, draft.copy(isSaving = true), "Failed to save note", save) {
             if (editingNote != null && isEditingNoteGone) {
                 val references = editingNote.references.orEmpty().ifEmpty { draft.references }
-                val newNote =
-                    draft.forgetting(editingNote).copy(
-                        references = references,
-                        referenceTitle = _state.value.noteReferenceTitle(references),
-                        showsSaveError = true,
+                _state.update { state ->
+                    val recovered = state.noteDraft?.forgetting(editingNote)
+                    state.copy(
+                        noteDraft =
+                            recovered?.copy(
+                                savedNotes =
+                                    recovered.savedNotes.filter { saved ->
+                                        saved.references.orEmpty().any { attached ->
+                                            references.any(attached::overlaps)
+                                        }
+                                    },
+                                references = references,
+                                referenceTitle = state.noteReferenceTitle(references),
+                                isSaving = false,
+                                showsSaveError = true,
+                            ),
                     )
-                _state.update { it.copy(noteDraft = newNote) }
+                }
             } else {
                 _state.update { it.copy(noteDraft = null) }
                 clearVerseSelection()
@@ -836,24 +873,28 @@ internal class BibleReaderViewModel(
     }
 
     /**
-     * Deletes [note], one of the open draft's saved notes, keeping the composer and anything the reader typed. It
-     * needs the write permission as saving does, and a failure leaves the note listed. A note the server no longer
-     * has counts as deleted, so retrying a delete whose response was lost does not fail forever.
+     * Deletes the open draft's saved note with [note]'s id, even when a refresh has since replaced it, keeping the
+     * composer and anything the reader typed. Nothing happens when no listed note has that id. It needs the write
+     * permission as saving does, and a failure leaves the note listed. A note the server no longer has counts as
+     * deleted, so retrying a delete whose response was lost does not fail forever.
      */
     private fun deleteSavedNote(note: Note) {
         val draft = _state.value.noteDraft ?: return
-        if (draft.isBusy || draft.sessionId != currentSessionId() || note !in draft.savedNotes) return
+        if (draft.isBusy || draft.sessionId != currentSessionId()) return
+        val listedNote = draft.savedNotes.find { it.id == note.id } ?: return
         if (!holdNoteDraftUnlessWritable(draft)) return
         val delete: suspend () -> Unit = {
             try {
-                notesApi.deleteNote(note.id)
+                notesApi.deleteNote(listedNote.id)
             } catch (e: YouVersionNetworkException) {
                 if (e.statusCode != HttpURLConnection.HTTP_NOT_FOUND) throw e
                 NoteChanges.notifyChanged()
             }
         }
         mutateNote(draft, draft.copy(isDeleting = true), "Failed to delete note", delete) {
-            _state.update { state -> state.copy(noteDraft = state.noteDraft?.deleting(note)?.copy(isDeleting = false)) }
+            _state.update { state ->
+                state.copy(noteDraft = state.noteDraft?.deleting(listedNote)?.copy(isDeleting = false))
+            }
         }
     }
 
@@ -873,8 +914,9 @@ internal class BibleReaderViewModel(
     }
 
     /**
-     * Shows [busyDraft] while [mutation] runs, then calls [onSuccess] or shows the error over [draft]. A result that
-     * returns after the draft closed or the account changed is ignored.
+     * Shows [busyDraft] while [mutation] runs, then calls [onSuccess] or shows the error on the open draft, keeping
+     * the saved notes listed since it started. A result that returns after the draft closed or the account changed is
+     * ignored.
      */
     private fun mutateNote(
         draft: NoteDraft,
@@ -904,7 +946,12 @@ internal class BibleReaderViewModel(
                 if (isMutated) {
                     onSuccess()
                 } else {
-                    _state.update { it.copy(noteDraft = draft.copy(showsSaveError = true)) }
+                    _state.update { state ->
+                        state.copy(
+                            noteDraft =
+                                state.noteDraft?.copy(isSaving = false, isDeleting = false, showsSaveError = true),
+                        )
+                    }
                 }
             }
     }
@@ -1361,6 +1408,13 @@ internal class BibleReaderViewModel(
             val notes: List<Note>,
         ) : Action
 
+        /** The [savedNotes] touching [references], as loaded for [sessionId], to list below the open composer. */
+        data class SyncSavedNotes(
+            val references: List<BibleReference>,
+            val sessionId: String?,
+            val savedNotes: List<Note>,
+        ) : Action
+
         /** The sign-in [State.shouldStartNoteSignIn] asked for finished, whether or not it succeeded. */
         data object NoteSignInCompleted : Action
 
@@ -1373,7 +1427,10 @@ internal class BibleReaderViewModel(
 
         data object SaveNote : Action
 
-        /** Load the saved [note] into the composer for editing, replacing any unsaved changes. */
+        /**
+         * Load the saved [note] into the composer for editing, replacing any unsaved changes, unless it is no longer
+         * listed below the composer.
+         */
         data class EditSavedNote(
             val note: Note,
         ) : Action

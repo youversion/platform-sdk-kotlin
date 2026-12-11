@@ -34,18 +34,28 @@ private val HighlightedNoteIndicatorColor = Color(0xFF8E8E93).copy(alpha = 0.25f
 /**
  * The signed-in user's notes in one chapter and the verse indicators that mark them. Build one with
  * [rememberBibleNoteIndicators] and pass [style] as a verse indicator style.
+ *
+ * @property sessionId The session the notes were loaded for, or `null` until they have loaded for the current one.
+ * @property chapter The chapter the notes were loaded for, or `null` until they have loaded for the current session.
  */
 @PlatformInternalApi
 @Immutable
 public class BibleNoteIndicators internal constructor(
+    public val sessionId: String?,
+    public val chapter: BibleReference?,
     private val chapterNotes: List<Note>,
     private val highlights: List<BibleHighlight>,
     private val numberColor: Color,
     private val accessibilityLabelFormat: String,
 ) {
     /** The notes attached to a verse [reference] covers, newest first. */
-    public fun notes(reference: BibleReference): List<Note> =
-        chapterNotes.filter { note -> note.references.orEmpty().any { it.overlaps(reference) } }
+    public fun notes(reference: BibleReference): List<Note> = notes(listOf(reference))
+
+    /** The notes attached to any verse [references] cover, each note once, newest first. */
+    public fun notes(references: Collection<BibleReference>): List<Note> =
+        chapterNotes.filter { note ->
+            note.references.orEmpty().any { attached -> references.any(attached::overlaps) }
+        }
 
     /** The indicator for [reference]'s number, or null when no note is attached to it. */
     public fun style(reference: BibleReference): BibleVerseIndicatorStyle? {
@@ -112,19 +122,18 @@ public fun rememberBibleNoteIndicators(
         handledChangeCount = changeCount
     }
 
-    val notes =
-        loaded
-            ?.takeIf { hasReadAccess && it.chapter == chapter && it.sessionId == sessionId }
-            ?.notes
-            .orEmpty()
+    val currentNotes = loaded?.takeIf { hasReadAccess && it.chapter == chapter && it.sessionId == sessionId }
+    val notesSessionId = currentNotes?.sessionId
+    val notesChapter = currentNotes?.chapter
+    val notes = currentNotes?.notes.orEmpty()
     val highlights =
         remember(cachedHighlights, chapter, hasHighlightsAccess) {
             if (hasHighlightsAccess) cachedHighlights.filter { it.bibleReference.overlaps(chapter) } else emptyList()
         }
     val numberColor = textOptions.resolvedTextColor()
     val accessibilityLabelFormat = stringResource(R.string.notes_verse_indicator_accessibility_label)
-    return remember(notes, highlights, numberColor, accessibilityLabelFormat) {
-        BibleNoteIndicators(notes, highlights, numberColor, accessibilityLabelFormat)
+    return remember(notesSessionId, notesChapter, notes, highlights, numberColor, accessibilityLabelFormat) {
+        BibleNoteIndicators(notesSessionId, notesChapter, notes, highlights, numberColor, accessibilityLabelFormat)
     }
 }
 

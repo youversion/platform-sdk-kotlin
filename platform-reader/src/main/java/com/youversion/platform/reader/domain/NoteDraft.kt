@@ -21,8 +21,10 @@ import java.util.UUID
  * @property selection The verses as the reader selected them, restored when composing is abandoned before it opens.
  * @property referenceTitle The passage shown at the top of the composer.
  * @property sessionId The session the draft belongs to, or `null` while signed out.
- * @property savedNotes The notes already attached to the passage, newest first, listed below the composer when it was
- *     opened from a verse indicator.
+ * @property savedNotes The notes already attached to the passage, newest first, listed below the composer and kept in
+ *     step with the notes the reader has loaded for it.
+ * @property forgottenNoteIds The ids of saved notes this draft learned are gone from the server, kept out of
+ *     [savedNotes] even while the loaded notes still list them.
  * @property editingNote The saved note the composer is editing, or `null` while composing a new one. Its text,
  *     visibility, and color are what [hasChanges] compares against.
  * @property content The note's text; empty saves the passage alone.
@@ -40,6 +42,7 @@ internal data class NoteDraft(
     val referenceTitle: String,
     val sessionId: String?,
     val savedNotes: List<Note> = emptyList(),
+    val forgottenNoteIds: Set<String> = emptySet(),
     val editingNote: Note? = null,
     val content: String = "",
     val isPublic: Boolean = false,
@@ -156,13 +159,20 @@ internal data class NoteDraft(
         )
     }
 
+    /** This draft listing [notes] below it, leaving out the ones it learned are gone from the server. */
+    fun listing(notes: List<Note>): NoteDraft = copy(savedNotes = notes.filterNot { it.id in forgottenNoteIds })
+
     /**
      * This draft once [note] is gone from the server: gone from [savedNotes], and no longer edited. When it was being
      * edited, every field is kept for a new note, under a new [requestId] so an earlier create that may have reached
      * the server is not reused.
      */
     fun forgetting(note: Note): NoteDraft {
-        val remaining = copy(savedNotes = savedNotes.filterNot { it.id == note.id })
+        val remaining =
+            copy(
+                savedNotes = savedNotes.filterNot { it.id == note.id },
+                forgottenNoteIds = forgottenNoteIds + note.id,
+            )
         if (editingNote?.id != note.id) return remaining
         return remaining.copy(editingNote = null, requestId = UUID.randomUUID().toString())
     }
