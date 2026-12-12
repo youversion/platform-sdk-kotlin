@@ -1,8 +1,8 @@
 package com.youversion.platform.ui.views.votd
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import co.touchlab.kermit.Logger
 import com.youversion.platform.core.api.YouVersionApi
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.bibles.domain.BibleVersionRepository
@@ -40,13 +40,13 @@ internal class VerseOfTheDayViewModel(
                     _state.update { it.copy(bibleReference = reference, bibleVersion = bibleVersion) }
                 } else {
                     _events.send(Event.OnErrorLoadingVerseOfTheDay)
-                    Log.e("VerseOfTheDay", "Error Invalid reference")
+                    Logger.e("Error Invalid reference", tag = "VerseOfTheDay")
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _events.send(Event.OnErrorLoadingVerseOfTheDay)
-                Log.e("VerseOfTheDay", "Error loading VOTD", e)
+                Logger.e("Error loading VOTD", e, tag = "VerseOfTheDay")
             } finally {
                 _state.update { it.copy(isLoading = false) }
             }
