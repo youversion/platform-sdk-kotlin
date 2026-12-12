@@ -88,6 +88,10 @@
     <ID>ForbiddenMethodCall:EndpointExtensions.kt:locale.language</ID>
     <ID>ForbiddenMethodCall:LanguageRepository.kt:LanguageRepository$Locale.getDefault().language</ID>
     <ID>ForbiddenMethodCall:LanguageRepository.kt:LanguageRepository$locale.language</ID>
+    <ID>InjectDispatcher:BibleHighlightsRepository.kt:BibleHighlightsRepository$Unconfined</ID>
+    <ID>InjectDispatcher:BibleVersionFileCache.kt:BibleVersionFileCache$IO</ID>
+    <ID>InjectDispatcher:BibleVersionFileCache.kt:BibleVersionPersistentCache$IO</ID>
+    <ID>InjectDispatcher:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$Default</ID>
     <ID>PropertiesBeforeFunctions:BibleContentResponse.kt:internal val HttpResponse.allowsCaching: Boolean get() = cacheControlDirectives.none { val name = it.substringBefore('=').lowercase() name == "no-cache" || name == "no-store" }</ID>
     <ID>PropertiesBeforeFunctions:BibleContentResponse.kt:private val HttpResponse.cacheControlDirectives: List&lt;String&gt; get() = headers[HttpHeaders.CacheControl]?.split(',')?.map { it.trim() } ?: emptyList()</ID>
     <ID>PropertiesBeforeFunctions:BibleVersion.kt:BibleVersion$public val bookUSFMs: List&lt;String&gt; get() = books?.let { it.mapNotNull { book -&gt; book.usfm } } ?: emptyList()</ID>
