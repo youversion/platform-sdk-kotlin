@@ -35,6 +35,24 @@ class DetektConfigTest {
     }
 
     @Test
+    fun composableDerivesState_checksPlatformUiAndPlatformReaderOnly() {
+        writeInEachModule(
+            "ProbeScreen.kt",
+            """
+            package probe
+
+            @Composable
+            internal fun ProbeScreen(state: ProbeViewModel.State, modifier: Modifier = Modifier) {
+                Sheet(count = state.selectedVerses.size, modifier = modifier)
+            }
+
+            """.trimIndent(),
+        )
+
+        assertEquals(setOf("platform-ui", "platform-reader"), modulesReporting("ComposableDerivesState"))
+    }
+
+    @Test
     fun composeRulesAndGlobalCoroutineUsage_checkEveryModule() {
         writeInEachModule(
             "Probe.kt",
