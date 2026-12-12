@@ -19,6 +19,7 @@ mavenPublish = "0.37.0"
 binaryCompatibilityValidator = "0.18.2"
 detekt = "2.0.0-alpha.7"
 composeRules = "0.6.10"
+konsist = "0.18.1"
 androidXBrowser = "1.10.0"
 
 # Dependencies
@@ -96,6 +97,7 @@ detekt-tooling = { module = "dev.detekt:detekt-tooling", version.ref = "detekt" 
 detekt-core = { module = "dev.detekt:detekt-core", version.ref = "detekt" }
 detekt-rules = { module = "dev.detekt:detekt-rules", version.ref = "detekt" }
 compose-rules-detekt = { module = "io.nlopez.compose.rules:detekt", version.ref = "composeRules" }
+konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -202,6 +202,8 @@ The project is structured into several modules:
    - Standalone app build on the oldest supported toolchain that CI uses to verify the published SDK still compiles for it.
 - **detekt-rules**
    - The project's own detekt rules. Not published. See Static Analysis.
+- **architecture-tests**
+   - Konsist tests that check class-level structure across the SDK. Not published. See Static Analysis.
 
 ### Branches
 
@@ -361,6 +363,13 @@ The `youversion` rules live in `detekt-rules`:
 - `PropertiesBeforeFunctions`, `CommentInFunctionBody`, `TimeNameUnitSuffix`, `SuspendApiKDocTags`, `SwallowedCancellation` and `RememberUpdatedStateReference` enforce the Kotlin rules in AGENTS.md and past review findings. Each class's KDoc says what it reports.
 
 Every `youversion` rule's finding says what to change, such as "Move `x` above the first function", not only what is wrong, because agents act on the message text. A new rule's tests assert its full message.
+
+[Konsist](https://docs.konsist.lemonappdev.com) checks class-level structure in `architecture-tests`, which `check` and CI run with `./gradlew :architecture-tests:test`:
+
+- A ViewModel, any class with a direct or indirect supertype whose name ends in `ViewModel`, imports no `Context`, `Resources` or `android.util.Log`. Log with kermit's `Logger`.
+- A composable in platform-reader imports no API client (a class named `…Api` in an `api` package, or a member of one) and no repository; its screen's ViewModel loads the data. Reusable platform-ui components may load through a `platform-core` repository, as AGENTS.md describes.
+
+No guardrail is checked by two tools. detekt checks function bodies and anything that needs a baseline; Konsist checks class structure and has no baseline, so a new Konsist rule holds for all production code the day it lands. Working rules are not moved between tools. Each Konsist rule also runs on files in `architecture-tests/src/test/fixtures` that break it and that keep it.
 
 The detekt Gradle plugin keeps loaded rules in the Gradle daemon, so after changing `detekt-rules`, run `./gradlew --stop` before `./gradlew detekt`. `:detekt-rules:test` and CI always use the current rules.
 

@@ -1,0 +1,7 @@
+package probe
+
+import androidx.compose.runtime.Composable
+import com.youversion.platform.core.api.YouVersionApi
+
+@Composable
+internal fun ProbeScreen() {}
