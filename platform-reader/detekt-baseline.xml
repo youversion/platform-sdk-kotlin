@@ -94,7 +94,15 @@
     <ID>CommentInFunctionBody:BibleScreen.kt:// when it is dismissed after a deep link the reader has yet to process. Everything else settles on the resume,</ID>
     <ID>CommentInFunctionBody:BibleScreen.kt:// which reads the permission both routes persist before the reader can resume: a grant applies the pending</ID>
     <ID>CommentInFunctionBody:ReferencesScreen.kt:// There are 2 items for each book (header and chapters)</ID>
+    <ID>ComposableParamOrder:BibleReader.kt:@Composable public fun BibleReader</ID>
+    <ID>ComposableParamOrder:BibleScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable internal fun BibleScreen</ID>
+    <ID>CompositionLocalAllowlist:ReaderLyrics.kt:/** Called each time the Lyrics text composes, so a test can count how often it does. */ internal val LocalLyricsTextCompositionObserver = staticCompositionLocalOf&lt;(() -&gt; Unit)?&gt; { null }</ID>
     <ID>ForbiddenMethodCall:BibleReaderSearchViewModel.kt:BibleReaderSearchViewModel$Locale.getDefault().language</ID>
+    <ID>LambdaParameterInRestartableEffect:BibleReaderSearchSheet.kt:onRequestResultText: (BibleReference) -&gt; Unit</ID>
+    <ID>MissingReadOnlyComposable:ReaderLyrics.kt:@Composable private fun narratorTitle: String</ID>
+    <ID>ModifierClickableOrder:BibleReaderBanner.kt:clickable( interactionSource = null, indication = null, onClick = {}, )</ID>
+    <ID>ModifierClickableOrder:BibleReaderFontSettingsSheet.kt:clickable( interactionSource = null, enabled = true, indication = ripple(color = { colorScheme.foreground }), onClick = onClick, )</ID>
+    <ID>ModifierWithoutDefault:ReaderLyrics.kt:modifier: Modifier</ID>
     <ID>PropertiesBeforeFunctions:BibleReaderNoteComposerSheet.kt:private val noteTimeRegex = Regex("""(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:?\d{2})?""")</ID>
     <ID>PropertiesBeforeFunctions:BibleReaderRepository.kt:BibleReaderRepository$/** * A highlight change the reader requested that is waiting on the highlights permission, persisted so it outlives * the reader being recreated during the browser grant flow. Stamped on the way in with the session that asked for * it, and reads as absent under any other, so correctness does not depend on the clear having run. */ internal var highlightRequest: HighlightRequest? get() = highlightRequestState.value?.takeIf { it.belongsToCurrentSession() } set(value) { val stamped = value?.copy(sessionId = currentSessionId()) storage.putString(KEY_HIGHLIGHT_REQUEST, stamped?.let { Json.encodeToString(it) }) highlightRequestState.value = stamped }</ID>
     <ID>PropertiesBeforeFunctions:BibleReaderRepository.kt:BibleReaderRepository$/** * Emits the current [highlightRequest] and every later change to it. Collect this instead of holding a copy: it is * cleared when the session changes, and a separately held copy would go stale. */ internal val highlightRequestChanges: StateFlow&lt;HighlightRequest?&gt; = highlightRequestState.asStateFlow()</ID>
@@ -102,6 +110,7 @@
     <ID>PropertiesBeforeFunctions:BibleReaderSearchSheet.kt:@get:StringRes private val CanonFilter.label: Int get() = when (this) { CanonFilter.OLD_TESTAMENT -&gt; UiR.string.bible_search_filter_old_testament CanonFilter.NEW_TESTAMENT -&gt; UiR.string.bible_search_filter_new_testament CanonFilter.BOTH -&gt; UiR.string.bible_search_filter_both }</ID>
     <ID>PropertiesBeforeFunctions:NoteDraft.kt:NoteDraft$private val status: NoteStatus get() = if (isPublic) NoteStatus.PUBLIC else NoteStatus.PRIVATE</ID>
     <ID>PropertiesBeforeFunctions:SearchRepository.kt:SearchRepository$/** Newest first. */ val recentSearches: List&lt;String&gt; get() = storage .getStringOrNull(KEY_RECENT_SEARCHES) ?.let { runCatching { Json.decodeFromString&lt;List&lt;String&gt;&gt;(it) }.getOrNull() } .orEmpty()</ID>
+    <ID>StateParam:BibleScreen.kt:state: State&lt;ReaderLyricsViewModel.State&gt;</ID>
     <ID>SwallowedCancellation:BibleReaderViewModel.kt:BibleReaderViewModel$catch (e: Exception) { Logger.w("Failed to get languages", e) }</ID>
     <ID>SwallowedCancellation:BibleScreen.kt:catch (_: Exception) { showSignInError = true }</ID>
     <ID>UndocumentedPublicClass:BibleReaderVerseAction.kt:BibleReaderVerseAction$Companion</ID>
@@ -110,5 +119,8 @@
     <ID>UndocumentedPublicFunction:FontDefinitionProvider.kt:FontDefinitionProvider$public fun fonts: List&lt;FontDefinition&gt;</ID>
     <ID>UndocumentedPublicProperty:ReaderFontSettings.kt:FontDefinition$public val fontFamily: FontFamily</ID>
     <ID>UndocumentedPublicProperty:ReaderFontSettings.kt:FontDefinition$public val fontName: String</ID>
+    <ID>ViewModelInjection:BibleScreen.kt:val searchViewModel = viewModel&lt;BibleReaderSearchViewModel&gt;()</ID>
+    <ID>ViewModelInjection:BibleScreen.kt:val signInViewModel = viewModel&lt;SignInViewModel&gt;()</ID>
+    <ID>ViewModelInjection:ReferencesScreen.kt:val viewModel: ReferencesViewModel = viewModel(factory = ReferencesViewModel.factory(bibleVersion, bibleReference))</ID>
   </CurrentIssues>
 </SmellBaseline>

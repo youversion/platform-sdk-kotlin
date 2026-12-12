@@ -348,6 +348,11 @@ detekt is on 2.0.0-alpha.7 because the last stable release, 1.23.8, targets Kotl
 ./gradlew :detekt-rules:test
 ```
 
+Besides detekt's own rules, `config/detekt/detekt.yml` turns on:
+
+- The `Compose` rules from [compose-rules](https://mrmans0n.github.io/compose-rules/rules/), which check Google's Compose API guidelines, such as a `modifier` parameter on every component and no ViewModels passed to child composables. compose-rules is pinned in `gradle/libs.versions.toml` to the release built against our detekt version; move both together.
+- The `coroutines` rules `InjectDispatcher` and `GlobalCoroutineUsage`: a class takes its `CoroutineDispatcher` as a constructor parameter instead of naming `Dispatchers.IO` or `Dispatchers.Default`, and nothing launches in `GlobalScope`. `InjectDispatcher` needs type resolution, so only `./gradlew detekt` runs it, not `:detekt-rules:test`.
+
 The `youversion` rules live in `detekt-rules`:
 
 - `MviViewModelSurface` (platform-ui and platform-reader only): a ViewModel exposes nothing public or internal besides `state`, `events` and `onAction`. `state` is a non-null `val state: StateFlow<…>`, which every ViewModel has; `events`, when present, is a non-null `val events: Flow<…>`; and `onAction` takes exactly one parameter of the ViewModel's own `Action`, a nested sealed type. Nested types are allowed, and the companion object holds only functions returning `ViewModelProvider.Factory`. Anything else needs `@Suppress("MviViewModelSurface")` with a reason.
