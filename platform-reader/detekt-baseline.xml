@@ -8,7 +8,6 @@
     <ID>BooleanPropertyNaming:BibleReaderViewModel.kt:BibleReaderViewModel.State$val showCopyright: Boolean = false</ID>
     <ID>BooleanPropertyNaming:BibleReaderViewModel.kt:BibleReaderViewModel.State$val showDataExchangeConfirmation: Boolean = false</ID>
     <ID>BooleanPropertyNaming:BibleReaderViewModel.kt:BibleReaderViewModel.State$val showVerseActionSheet: Boolean = false</ID>
-    <ID>BooleanPropertyNaming:BibleScreen.kt:val canWriteNotes = signInState.isSignedIn &amp;&amp; isWriteNotesGranted</ID>
     <ID>BooleanPropertyNaming:BibleScreen.kt:val wasBrowserNeverOpened = result == null || result.status == DataExchangeStatus.NotStarted</ID>
     <ID>BooleanPropertyNaming:BibleScreen.kt:var showSignInError by rememberSaveable { mutableStateOf(false) }</ID>
     <ID>BooleanPropertyNaming:NoteDraft.kt:NoteDraft$/** * Whether Save can run: always for a new note, which may save the passage alone, and for a saved note only once a * field changed, without emptying text the server requires. */ val canSave: Boolean get() = !isBusy &amp;&amp; (editingNote == null || (hasChanges &amp;&amp; (content.isNotEmpty() || !hasTextChanges)))</ID>
@@ -59,10 +58,8 @@
     <ID>CommentInFunctionBody:BibleReaderViewModel.kt:BibleReaderViewModel$// older app version (or otherwise nudged out of range) still renders correctly on</ID>
     <ID>CommentInFunctionBody:BibleReaderViewModel.kt:BibleReaderViewModel$// should not use an arbitrary fraction.</ID>
     <ID>CommentInFunctionBody:BibleReaderViewModel.kt:BibleReaderViewModel$// which can land before the search sheet has closed over the move that staged it.</ID>
-    <ID>CommentInFunctionBody:BibleScreen.kt:// A highlight change needs an account, so the view model holds it and raises shouldStartSignIn for a signed-out</ID>
     <ID>CommentInFunctionBody:BibleScreen.kt:// A highlight requested before a grant is held by the view model and reapplied once highlights access lands. The</ID>
     <ID>CommentInFunctionBody:BibleScreen.kt:// A null result means there was no launcher to open the browser with, and NotStarted means the flow could not</ID>
-    <ID>CommentInFunctionBody:BibleScreen.kt:// A signed-in reader keeps the colors even where sign-in is disabled: they already have the account the</ID>
     <ID>CommentInFunctionBody:BibleScreen.kt:// A tap that no verse took is how the reader puts a selection down, so it is read here rather than off</ID>
     <ID>CommentInFunctionBody:BibleScreen.kt:// A target the load never reached is left staged rather than consumed. A chapter that failed renders no</ID>
     <ID>CommentInFunctionBody:BibleScreen.kt:// Any Sheets or Dialogs</ID>
@@ -73,15 +70,12 @@
     <ID>CommentInFunctionBody:BibleScreen.kt:// The flow can end on two routes, so it is completed by whichever reports first. The launcher returning a grant is</ID>
     <ID>CommentInFunctionBody:BibleScreen.kt:// The verse action sheet is a standard sheet, which draws no scrim of its own, so the reader behind it is dimmed</ID>
     <ID>CommentInFunctionBody:BibleScreen.kt:// a second verse to what they have already selected.</ID>
-    <ID>CommentInFunctionBody:BibleScreen.kt:// app has disabled sign-in the colors are hidden, so the guard here only stops a tap that should not be possible.</ID>
     <ID>CommentInFunctionBody:BibleScreen.kt:// be started; either way nothing was asked and no resume will follow, so end the flow here rather than leaving</ID>
     <ID>CommentInFunctionBody:BibleScreen.kt:// consumed — and the chapter revealed — only once the verse is actually on screen.</ID>
     <ID>CommentInFunctionBody:BibleScreen.kt:// grant arrives synchronously through data exchange but asynchronously through sign-in, so observe the persisted</ID>
     <ID>CommentInFunctionBody:BibleScreen.kt:// here with the same color the modal sheets use.</ID>
-    <ID>CommentInFunctionBody:BibleScreen.kt:// highlight needs, so there is nothing left to prompt for.</ID>
     <ID>CommentInFunctionBody:BibleScreen.kt:// highlight, a dismissal or cancellation reads no grant and clears it.</ID>
     <ID>CommentInFunctionBody:BibleScreen.kt:// permission and apply when it becomes available — this also covers a request that outlived the reader being</ID>
-    <ID>CommentInFunctionBody:BibleScreen.kt:// reader; the change is dispatched regardless of sign-in state so the view model can capture it. Where the host</ID>
     <ID>CommentInFunctionBody:BibleScreen.kt:// recreated during either browser flow.</ID>
     <ID>CommentInFunctionBody:BibleScreen.kt:// somewhere the list travels to from the top. Suspends until the item is placed, so the target is</ID>
     <ID>CommentInFunctionBody:BibleScreen.kt:// somewhere the reader had moved on from; moving off the chapter drops the target in the view model.</ID>

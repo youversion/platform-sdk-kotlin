@@ -15,6 +15,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -222,6 +223,82 @@ class BibleReaderViewModelStateTests {
         viewModel.onAction(BibleReaderViewModel.Action.SetFontDefinition(monoFont))
 
         assertEquals(FontFamily.Monospace, viewModel.state.value.fontFamily)
+    }
+
+    @Test
+    fun `a signed-in reader sees highlight colors, and Save only once the notes permission is granted`() {
+        val signedIn = BibleReaderViewModel.State(defaultReference, isSignedIn = true, isSignInEnabled = false)
+
+        assertTrue(signedIn.showsHighlightColors)
+        assertFalse(signedIn.showsSaveAction)
+        assertTrue(signedIn.copy(isWriteNotesGranted = true).showsSaveAction)
+    }
+
+    @Test
+    fun `a signed-out reader who can sign in sees highlight colors and Save`() {
+        val signedOut = BibleReaderViewModel.State(defaultReference, isSignedIn = false, isSignInEnabled = true)
+
+        assertTrue(signedOut.showsHighlightColors)
+        assertTrue(signedOut.showsSaveAction)
+    }
+
+    @Test
+    fun `a signed-out reader who cannot sign in sees neither highlight colors nor Save`() {
+        val signedOut =
+            BibleReaderViewModel.State(
+                defaultReference,
+                isSignedIn = false,
+                isSignInEnabled = false,
+                isWriteNotesGranted = true,
+            )
+
+        assertFalse(signedOut.showsHighlightColors)
+        assertFalse(signedOut.showsSaveAction)
+    }
+
+    @Test
+    fun `state follows sign-in, sign-in availability and the notes permission as the configuration changes`() {
+        var isUserSignedIn = true
+        var isSignInAllowed = false
+        var isWriteNotesAllowed = true
+        val configChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        val accountViewModel =
+            BibleReaderViewModel(
+                bibleReference = null,
+                fontDefinitionProvider = null,
+                bibleVersionRepository = bibleVersionRepository,
+                bibleReaderRepository =
+                    mockk(relaxed = true) {
+                        every { produceBibleReference(any()) } returns defaultReference
+                    },
+                userSettingsRepository = mockk(relaxed = true) { every { readerFontSize } returns null },
+                bibleChapterRepository = mockk(relaxed = true),
+                languageRepository = mockk(relaxed = true),
+                bibleHighlightsRepository =
+                    mockk(relaxed = true) { every { highlights } returns MutableStateFlow(emptyList()) },
+                copyManager = mockk(relaxed = true),
+                shareManager = mockk(relaxed = true),
+                isSignedIn = { isUserSignedIn },
+                hasWriteNotesPermission = { isWriteNotesAllowed },
+                isSignInEnabled = { isSignInAllowed },
+                configChanges = configChanges,
+            )
+        val initial = accountViewModel.state.value
+        assertEquals(
+            Triple(true, false, true),
+            Triple(initial.isSignedIn, initial.isSignInEnabled, initial.isWriteNotesGranted),
+        )
+
+        isUserSignedIn = false
+        isSignInAllowed = true
+        isWriteNotesAllowed = false
+        configChanges.tryEmit(Unit)
+
+        val changed = accountViewModel.state.value
+        assertEquals(
+            Triple(false, true, false),
+            Triple(changed.isSignedIn, changed.isSignInEnabled, changed.isWriteNotesGranted),
+        )
     }
 
     private fun showVersion(version: BibleVersion) {
