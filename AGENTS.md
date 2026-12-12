@@ -32,10 +32,12 @@ Consumer docs: README.md and https://developers.youversion.com/sdks/kotlin.
 - `./gradlew verifyModuleBoundaries`, part of every SDK module's `check`, enforces the three rules above and `platform-reader`'s `api()` and `implementation` rules in Modules.
 - Account and session guards go in the Reader layer, because only the caller knows who wrote a draft.
 - Screens use MVI, shaped like `BibleReaderSearchViewModel`: one `StateFlow<State>`, user input only through `onAction(action: Action)` with a sealed `Action`, and one-off effects, when needed, through a `Channel<Event>`, all nested in the ViewModel. A value derived from state is a computed property on `State`, not a ViewModel function. When you touch a ViewModel that breaks this, move what you touch into the pattern.
-- Composables render state and send `Action`s; they hold no business logic. This follows Google's UI layer guide (https://developer.android.com/topic/architecture/ui-layer/stateholders): business logic runs before UI logic, in the state holder. Business logic is anything computed from app data: loading, filtering, counting, matching notes or highlights to a selection, and session or account guards. A screen's ViewModel runs it and calls the API clients or repositories for the data; it reaches the UI as `State`, never computed in a composable and sent back through an `Action`.
-- Composables keep only UI logic: layout and measurement, animation, focus, scroll and sheet state, and formatting that needs the composition's locale or resources. A `remember`, `derivedStateOf`, or `LaunchedEffect` holding anything else is business logic in the wrong place.
-- A reusable component, such as `BibleText`, gets no ViewModel. It takes its data as parameters, or loads through a repository in `platform-core` collected by a small `remember…` function, so the screen's ViewModel can use the same repository.
-- Existing composables that compute data are not a pattern to copy. Move what you touch into the ViewModel or a repository.
+- Composables render state and send `Action`s; they hold no business logic, following Google's UI layer guide (https://developer.android.com/topic/architecture/ui-layer/stateholders). A count like `selectedVerses.size` is a derived value: put it on `State`. Do not reuse a sign-in check found in a composable; move it to the ViewModel.
+- ViewModels hold no `Context`, `Resources` or `android.util.Log`; log with kermit's `Logger`.
+- What the user entered, such as a selection or a draft, survives process death through `SavedStateHandle` or `rememberSaveable`.
+- `State` is immutable: `val`s of read-only types, and every type passed to a composable is stable or `@Immutable`.
+- The detailed Compose and ViewModel rules, with the check that enforces each, are in @.claude/rules/compose-and-viewmodels.md. Amp and Claude Code load it once you read or edit a file in `platform-ui` or `platform-reader`.
+- No guardrail is checked by two tools: detekt checks function bodies and anything that needs a baseline, and Konsist in `architecture-tests` checks class structure. The pre-PR skill covers what neither can check. CONTRIBUTING.md's Static Analysis section lists the checks.
 
 ## Swift parity
 
@@ -79,6 +81,7 @@ Consumer docs: README.md and https://developers.youversion.com/sdks/kotlin.
 
 - Follow https://developer.android.com/kotlin/style-guide. Do not make whitespace-only changes.
 - Prefer suspend functions over callback-based APIs. An asynchronous function that returns a value is a noun phrase and does not start with "get", "load", or "request".
+- Suspend functions are main-safe (https://developer.android.com/kotlin/coroutines/coroutines-best-practices). Code that blocks or does heavy work switches to a `CoroutineDispatcher` the class takes as a constructor parameter, never a hardcoded `Dispatchers.IO` or `Dispatchers.Default`, and callers never wrap a suspend call in `withContext`. detekt's `InjectDispatcher` reports hardcoded dispatchers.
 - Document new non-private functions. Do not add inline comments inside functions, and do not delete existing ones.
 - Use the strictest access. Prefer `val`. Properties come before functions. Do not leave unused code or commented-out code.
 - A Boolean starts with "is", "has", "should", "shows", or "showing". A non-Boolean name ends with its type, as in `shadowColor`.

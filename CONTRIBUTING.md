@@ -374,3 +374,16 @@ No guardrail is checked by two tools. detekt checks function bodies and anything
 The detekt Gradle plugin keeps loaded rules in the Gradle daemon, so after changing `detekt-rules`, run `./gradlew --stop` before `./gradlew detekt`. `:detekt-rules:test` and CI always use the current rules.
 
 Each module's `detekt-baseline.xml` records the findings that existed when detekt was added, so only new code fails. A PR that touches a baselined finding fixes it and removes its entry instead of re-recording it: the baseline only shrinks, and a PR that grows it says why. Renaming a baselined declaration or changing its signature makes it a new finding. To remove fixed entries, run `./gradlew detektBaseline` and check that the diff only deletes lines.
+
+### Agent Guidance
+
+AGENTS.md is an overview for coding agents and people. Detailed rules live in files it @-mentions, such as `.claude/rules/compose-and-viewmodels.md`, whose `paths` front matter loads them only once an agent reads or edits a matching file. Amp and Claude Code both read these files. Prefer a check over a rule: agents act on build failures and their messages more reliably than on guidance text.
+
+#### Checking that agents follow a guidance change
+
+Wording that reads clearly can still leave agents copying the code next to them, so check a significant change to AGENTS.md, a rules file, or the pre-PR skill before merging it:
+
+1. Pick a task that tempts the mistake the change targets, such as adding a verse action that shows how many verses are selected. Do not tell the agents it is a test.
+2. Start 6 agents on the same commit. In 3 of them, apply the guidance change locally as an uncommitted edit and reload the agent's configuration before giving the task. The other 3 run without it. Nothing needs to be pushed.
+3. Compare where each agent put the logic: in the ViewModel's `State` or in a composable, and whether it reused a check it found nearby.
+4. Keep the change when the agents with it do better than those without. Put the counts, such as "3 of 3 with the rule, 1 of 3 without", in the PR body. When both groups make the same mistake, the wording is not enough: add a check, or change the code agents copy.
