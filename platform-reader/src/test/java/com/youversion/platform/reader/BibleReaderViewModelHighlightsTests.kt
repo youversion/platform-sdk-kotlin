@@ -51,6 +51,7 @@ class BibleReaderViewModelHighlightsTests {
     // exercise the immediate-apply path; the permission-flow and sign-in tests flip them before acting.
     private var isUserSignedIn = true
     private var isHighlightsPermissionGranted = true
+    private var isSignInAllowed = true
 
     @BeforeTest
     fun setup() {
@@ -84,6 +85,7 @@ class BibleReaderViewModelHighlightsTests {
                 shareManager = mockk(relaxed = true),
                 isSignedIn = { isUserSignedIn },
                 hasHighlightsPermission = { isHighlightsPermissionGranted },
+                isSignInEnabled = { isSignInAllowed },
             )
     }
 
@@ -329,6 +331,31 @@ class BibleReaderViewModelHighlightsTests {
     }
 
     // ----- Signed-out continuation
+
+    @Test
+    fun `a signed-out highlight change is dropped where sign-in is disabled`() {
+        isUserSignedIn = false
+        isSignInAllowed = false
+        selectVerses(verseOne)
+
+        viewModel.onAction(BibleReaderViewModel.Action.AddHighlight(yellow))
+        viewModel.onAction(BibleReaderViewModel.Action.RemoveHighlight(yellow))
+
+        assertFalse(viewModel.state.value.shouldStartSignIn)
+        assertFalse(viewModel.state.value.hasHighlightRequest)
+        verify(exactly = 0) { bibleHighlightsRepository.addHighlights(any(), any()) }
+        verify(exactly = 0) { bibleHighlightsRepository.removeHighlights(any(), any<String>()) }
+    }
+
+    @Test
+    fun `a signed-in highlight change applies where sign-in is disabled`() {
+        isSignInAllowed = false
+        selectVerses(verseOne)
+
+        viewModel.onAction(BibleReaderViewModel.Action.AddHighlight(yellow))
+
+        verify { bibleHighlightsRepository.addHighlights(listOf(verseOne), yellow) }
+    }
 
     @Test
     fun `a signed-out tap starts sign-in and shows no confirmation yet`() {

@@ -78,6 +78,7 @@ internal class BibleReaderViewModel(
     private val hasValidToken: suspend () -> Boolean = { YouVersionApi.hasValidToken() },
     private val currentSessionId: () -> String? = { YouVersionApi.currentSessionId },
     sessionIdChanges: Flow<String?> = YouVersionPlatformConfiguration.configState.map { currentSessionId() },
+    configChanges: Flow<*> = YouVersionPlatformConfiguration.configState,
 ) : ViewModel() {
     /**
      * A highlight change the reader asked for but that is waiting on the highlights permission. Captured when the
@@ -138,7 +139,7 @@ internal class BibleReaderViewModel(
                 State(
                     bibleReference = reference,
                     providedFontDefinitions = fontDefinitionProvider?.fonts() ?: listOf(),
-                ),
+                ).withAccount(),
             )
 
         loadUserSettingsFromStorage()
@@ -149,7 +150,16 @@ internal class BibleReaderViewModel(
         sessionIdChanges.onEach(::dropNoteDraftsOfOtherSessions).launchIn(viewModelScope)
         observeChapterNotes()
         observeNoteDraftSavedNotes()
+        configChanges.onEach { _state.update { it.withAccount() } }.launchIn(viewModelScope)
     }
+
+    /** Copies the reader's sign-in, sign-in availability and notes permission into this state. */
+    private fun State.withAccount(): State =
+        copy(
+            isSignedIn = isSignedIn(),
+            isSignInEnabled = isSignInEnabled(),
+            isWriteNotesGranted = hasWriteNotesPermission(),
+        )
 
     /** Keeps [State.chapterNotes] holding the notes in the displayed chapter, reloading them when the chapter changes. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -662,16 +672,21 @@ internal class BibleReaderViewModel(
 
     /**
      * Resolves a highlight change against the reader's state, holding it as [highlightRequest] whenever it cannot be
-     * applied yet. A signed-out reader is sent to sign in first; a signed-in reader without highlights access is asked
-     * to grant it; otherwise the change applies at once. Add, remove, and recolor all pass through here, so each is
-     * gated the same way.
+     * applied yet. A signed-out reader is sent to sign in first, or ignored where the host app disables sign-in; a
+     * signed-in reader without highlights access is asked to grant it; otherwise the change applies at once. Add,
+     * remove, and recolor all pass through here, so each is gated the same way.
      *
      * Sign-in and the permission prompt are never raised together: a signed-out reader only reaches the permission
      * check after signing in, via [continueAfterSignIn].
      */
     private fun highlightOrRequestPermission(request: HighlightRequest) {
+        val isSignedIn = isSignedIn()
         when {
-            !isSignedIn() -> {
+            !isSignedIn && !isSignInEnabled() -> {
+                return
+            }
+
+            !isSignedIn -> {
                 highlightRequest = request
                 _state.update { it.copy(shouldStartSignIn = true) }
             }
@@ -1283,7 +1298,24 @@ internal class BibleReaderViewModel(
         val highlightSwatches: List<HighlightSwatch> = emptyList(),
         /** The signed-in user's notes in the displayed chapter, or `null` until they have loaded. */
         val chapterNotes: BibleChapterNotes? = null,
+        val isSignedIn: Boolean = false,
+        /** Whether the host app lets the reader sign in, so a signed-out reader can be sent to do so. */
+        val isSignInEnabled: Boolean = true,
+        /** Whether the signed-in account has granted the notes permission. */
+        val isWriteNotesGranted: Boolean = false,
     ) {
+        /**
+         * Whether the verse action sheet offers highlight colors. A signed-in reader keeps them even where sign-in is
+         * disabled, since they already have the account a highlight needs; a signed-out reader sees them only when
+         * they can sign in.
+         */
+        val showsHighlightColors: Boolean
+            get() = isSignedIn || isSignInEnabled
+
+        /** Whether the verse action sheet offers Save: the reader can write notes now, or can sign in to. */
+        val showsSaveAction: Boolean
+            get() = (isSignedIn && isWriteNotesGranted) || isSignInEnabled
+
         /** How many saved notes touch [selectedVerses], each counted once, shown on the Save action. */
         val savedNoteCount: Int
             get() = chapterNotes?.notes(selectedVerses)?.size ?: 0

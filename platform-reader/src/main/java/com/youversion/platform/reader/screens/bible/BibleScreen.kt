@@ -140,10 +140,6 @@ internal fun BibleScreen(
     val searchViewModel = viewModel<BibleReaderSearchViewModel>()
     val searchState by searchViewModel.state.collectAsStateWithLifecycle()
 
-    // A signed-in reader keeps the colors even where sign-in is disabled: they already have the account the
-    // highlight needs, so there is nothing left to prompt for.
-    val showsHighlightColors = signInState.isSignedIn || signInState.isSignInEnabled
-
     var showSignInError by rememberSaveable { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
@@ -224,7 +220,6 @@ internal fun BibleScreen(
     val isHighlightsGranted =
         config?.grantedPermissionValues?.contains(YouVersionPermissions.HIGHLIGHTS) == true
     val isWriteNotesGranted = config?.grantedPermissionValues?.contains(YouVersionPermissions.WRITE_NOTES) == true
-    val canWriteNotes = signInState.isSignedIn && isWriteNotesGranted
 
     LaunchedEffect(isWriteNotesGranted) {
         if (isWriteNotesGranted) {
@@ -240,15 +235,6 @@ internal fun BibleScreen(
     LaunchedEffect(isHighlightsGranted, state.hasHighlightRequest) {
         if (isHighlightsGranted && state.hasHighlightRequest) {
             viewModel.onAction(BibleReaderViewModel.Action.HighlightsPermissionGranted)
-        }
-    }
-
-    // A highlight change needs an account, so the view model holds it and raises shouldStartSignIn for a signed-out
-    // reader; the change is dispatched regardless of sign-in state so the view model can capture it. Where the host
-    // app has disabled sign-in the colors are hidden, so the guard here only stops a tap that should not be possible.
-    val requestHighlight: (BibleReaderViewModel.Action) -> Unit = { action ->
-        if (signInState.isSignedIn || signInState.isSignInEnabled) {
-            viewModel.onAction(action)
         }
     }
 
@@ -345,8 +331,8 @@ internal fun BibleScreen(
     val shownVerseActions =
         verseActions.filter {
             when (it.kind) {
-                BibleReaderVerseAction.Kind.HIGHLIGHT -> showsHighlightColors
-                BibleReaderVerseAction.Kind.SAVE -> canWriteNotes || signInState.isSignInEnabled
+                BibleReaderVerseAction.Kind.HIGHLIGHT -> state.showsHighlightColors
+                BibleReaderVerseAction.Kind.SAVE -> state.showsSaveAction
                 else -> true
             }
         }
@@ -415,13 +401,13 @@ internal fun BibleScreen(
                     BibleReaderVerseActionSheet(
                         actions = shownVerseActions,
                         highlightSwatches = state.highlightSwatches,
-                        showsHighlightColors = showsHighlightColors,
+                        showsHighlightColors = state.showsHighlightColors,
                         savedNoteCount = state.savedNoteCount,
                         onAddHighlight = {
-                            requestHighlight(BibleReaderViewModel.Action.AddHighlight(it))
+                            viewModel.onAction(BibleReaderViewModel.Action.AddHighlight(it))
                         },
                         onRemoveHighlight = {
-                            requestHighlight(BibleReaderViewModel.Action.RemoveHighlight(it))
+                            viewModel.onAction(BibleReaderViewModel.Action.RemoveHighlight(it))
                         },
                         onSave = { viewModel.onAction(BibleReaderViewModel.Action.StartNote) },
                         onCopy = { viewModel.onAction(BibleReaderViewModel.Action.CopySelectedVerses) },
