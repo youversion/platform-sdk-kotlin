@@ -131,6 +131,9 @@ style:
 youversion:
   CommentInFunctionBody:
     active: true
+  ComposableDerivesState:
+    active: true
+    includes: ['**/platform-ui/src/**', '**/platform-reader/src/**']
   DrawableResource:
     active: true
   MviViewModelSurface:
