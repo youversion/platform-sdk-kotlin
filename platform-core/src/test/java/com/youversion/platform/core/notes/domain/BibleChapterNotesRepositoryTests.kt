@@ -226,7 +226,9 @@ class BibleChapterNotesRepositoryTests {
     fun `a failed refresh keeps the notes and a refused one clears them`() =
         runTest {
             signIn()
-            val api = FakeNotesApi { PaginatedResponse(listOf(note("n", verse(1)))) }
+            val loadedPage: suspend (String?) -> PaginatedResponse<Note> =
+                { PaginatedResponse(listOf(note("n", verse(1)))) }
+            val api = FakeNotesApi(loadedPage)
             val notes = collect(api)
             assertEquals(1, assertNotNull(notes()).notes(verse(1)).size)
 
@@ -235,6 +237,14 @@ class BibleChapterNotesRepositoryTests {
             assertEquals(1, assertNotNull(notes()).notes(verse(1)).size)
 
             api.page = { throw YouVersionNetworkException(YouVersionNetworkException.Reason.NOT_PERMITTED) }
+            noteChangeCount.value++
+            assertNull(notes())
+
+            api.page = loadedPage
+            noteChangeCount.value++
+            assertEquals(1, assertNotNull(notes()).notes(verse(1)).size)
+
+            api.page = { throw YouVersionNetworkException(YouVersionNetworkException.Reason.MISSING_AUTHENTICATION) }
             noteChangeCount.value++
             assertNull(notes())
         }
