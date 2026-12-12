@@ -359,6 +359,8 @@ The `youversion` rules live in `detekt-rules`:
 - `DrawableResource`: icons are `ImageVector`s, so Kotlin never references `R.drawable`. `ForbiddenMethodCall` also blocks `getDrawable`.
 - `PropertiesBeforeFunctions`, `CommentInFunctionBody`, `TimeNameUnitSuffix`, `SuspendApiKDocTags`, `SwallowedCancellation` and `RememberUpdatedStateReference` enforce the Kotlin rules in AGENTS.md and past review findings. Each class's KDoc says what it reports.
 
+Every `youversion` rule's finding says what to change, such as "Move `x` above the first function", not only what is wrong, because agents act on the message text. A new rule's tests assert its full message.
+
 The detekt Gradle plugin keeps loaded rules in the Gradle daemon, so after changing `detekt-rules`, run `./gradlew --stop` before `./gradlew detekt`. `:detekt-rules:test` and CI always use the current rules.
 
 Each module's `detekt-baseline.xml` records the findings that existed when detekt was added, so only new code fails. A PR that touches a baselined finding fixes it and removes its entry instead of re-recording it: the baseline only shrinks, and a PR that grows it says why. Renaming a baselined declaration or changing its signature makes it a new finding. To remove fixed entries, run `./gradlew detektBaseline` and check that the diff only deletes lines.

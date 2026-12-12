@@ -67,6 +67,11 @@ class MviViewModelSurfaceTest {
             )
 
         assertEquals(listOf("signIn", "refresh"), findings.names())
+        assertEquals(
+            "`signIn` is part of SignInViewModel's surface. Make it private, then take its input as an `Action` " +
+                "through `onAction`, or expose its value as a property on `State`.",
+            findings.first().message,
+        )
     }
 
     @Test
@@ -143,9 +148,15 @@ class MviViewModelSurfaceTest {
             "val state: MutableStateFlow<State> = TODO()",
             "val state: StateFlow<State>? = null",
             "fun state(): StateFlow<State> = TODO()",
-        ).forEach { assertMessages(listOf("`state` is declared as"), lintViewModel(it), it) }
+        ).forEach {
+            assertMessages(
+                listOf("Declare `state` as `val state: StateFlow<State>`, with its type written out."),
+                lintViewModel(it),
+                it,
+            )
+        }
         assertMessages(
-            listOf("`state` is declared as"),
+            listOf("Declare `state` as `val state: StateFlow<State>`, with its type written out."),
             lintViewModel("", constructor = "var state: StateFlow<State>"),
         )
         listOf(
@@ -167,7 +178,13 @@ class MviViewModelSurfaceTest {
             "val events: Channel<Event> = TODO()",
             "val events: Flow<Event>? = null",
             "fun events(): Flow<Event> = TODO()",
-        ).forEach { assertMessages(listOf("`events` is declared as"), lintViewModel(state + it), it) }
+        ).forEach {
+            assertMessages(
+                listOf("Declare `events` as `val events: Flow<Event>`, with its type written out."),
+                lintViewModel(state + it),
+                it,
+            )
+        }
         listOf(
             "",
             "val events: Flow<Event> = TODO()",
@@ -188,7 +205,13 @@ class MviViewModelSurfaceTest {
             "fun onAction(action: OtherViewModel.Action) {}",
             "fun onAction(action: com.example.Action) {}",
             "val onAction: (Action) -> Unit = {}",
-        ).forEach { assertMessages(listOf("`onAction` is a function"), lintViewModel(state + it + sealedAction), it) }
+        ).forEach {
+            assertMessages(
+                listOf("Make `onAction` a function taking exactly one parameter, `action: Action`."),
+                lintViewModel(state + it + sealedAction),
+                it,
+            )
+        }
         listOf(
             "",
             "\ninterface Action",
@@ -196,7 +219,9 @@ class MviViewModelSurfaceTest {
             "\ndata class State(val title: String) { sealed interface Action }",
         ).forEach {
             assertMessages(
-                listOf("`onAction` takes ProbeViewModel's own `Action`"),
+                listOf(
+                    "Nest a `sealed interface Action` in ProbeViewModel, because `onAction` takes its own `Action`.",
+                ),
                 lintViewModel(state + "fun onAction(action: Action) {}" + it),
                 it,
             )

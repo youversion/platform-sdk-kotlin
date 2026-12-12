@@ -73,6 +73,11 @@ class StyleRulesTest {
             )
 
         assertEquals(listOf(3, 4, 17), findings.map { it.entity.location.source.line })
+        assertEquals(
+            "Remove this comment. Rename the code it explains so the names say it, and move any why into the " +
+                "function's KDoc.",
+            findings.first().message,
+        )
     }
 
     @Test
