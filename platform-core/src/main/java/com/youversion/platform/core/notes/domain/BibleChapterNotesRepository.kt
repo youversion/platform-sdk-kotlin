@@ -102,12 +102,15 @@ public class BibleChapterNotesRepository internal constructor(
         noteChangeCount = NoteChanges.changeCount,
     )
 
+    private var lastLoaded: LoadedChapterNotes? = null
+
     /**
      * The notes in the chapter holding [reference], or `null` until every page of them has loaded for the current
      * session. Notes load only while a user is signed in and has granted
      * [READ_NOTES][YouVersionPermissions.READ_NOTES]. A refresh keeps the notes until it succeeds and a failed one
      * leaves them as they were; signing out, another account signing in, or the server refusing access makes them
-     * `null`. A note change reported by [NoteChanges] reloads them and, with the highlights permission, the chapter's
+     * `null`. Returning to the chapter this repository last loaded starts from those notes, so a failed reload keeps
+     * them. A note change reported by [NoteChanges] reloads them and, with the highlights permission, the chapter's
      * highlights, since a note's color can set them.
      */
     public fun chapterNotes(reference: BibleReference): Flow<BibleChapterNotes?> {
@@ -143,12 +146,15 @@ public class BibleChapterNotesRepository internal constructor(
             }.distinctUntilChanged()
                 .collectLatest { request ->
                     if (!request.hasReadAccess) {
+                        lastLoaded = null
                         send(null)
                         return@collectLatest
                     }
                     try {
                         hasValidToken()
-                        send(LoadedChapterNotes(request.sessionId, notesApi.chapterNotes(chapter)))
+                        val loaded = LoadedChapterNotes(chapter, request.sessionId, notesApi.chapterNotes(chapter))
+                        lastLoaded = loaded
+                        send(loaded)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -157,11 +163,12 @@ public class BibleChapterNotesRepository internal constructor(
                         if (reason == YouVersionNetworkException.Reason.NOT_PERMITTED ||
                             reason == YouVersionNetworkException.Reason.MISSING_AUTHENTICATION
                         ) {
+                            lastLoaded = null
                             send(null)
                         }
                     }
                 }
-        }.onStart { emit(null) }
+        }.onStart { emit(lastLoaded?.takeIf { it.chapter == chapter }) }
 
     private data class NotesRequest(
         val sessionId: String?,
@@ -170,6 +177,7 @@ public class BibleChapterNotesRepository internal constructor(
     )
 
     private class LoadedChapterNotes(
+        val chapter: BibleReference,
         val sessionId: String?,
         val notes: List<Note>,
     )

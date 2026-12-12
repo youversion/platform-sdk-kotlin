@@ -107,20 +107,25 @@ class BibleChapterNotesRepositoryTests {
             )
     }
 
-    private fun TestScope.collect(api: NotesApi): () -> BibleChapterNotes? {
-        val repository =
-            BibleChapterNotesRepository(
-                notesApi = api,
-                highlights = highlights,
-                reloadHighlights = { reloadedHighlights += it },
-                configState = configState,
-                currentSessionId = { sessionId },
-                hasValidToken = { true },
-                noteChangeCount = noteChangeCount,
-            )
+    private fun repository(api: NotesApi) =
+        BibleChapterNotesRepository(
+            notesApi = api,
+            highlights = highlights,
+            reloadHighlights = { reloadedHighlights += it },
+            configState = configState,
+            currentSessionId = { sessionId },
+            hasValidToken = { true },
+            noteChangeCount = noteChangeCount,
+        )
+
+    private fun TestScope.collect(
+        api: NotesApi,
+        repository: BibleChapterNotesRepository = repository(api),
+        reference: BibleReference = verse(16),
+    ): () -> BibleChapterNotes? {
         var latest: BibleChapterNotes? = null
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            repository.chapterNotes(verse(16)).collect { latest = it }
+            repository.chapterNotes(reference).collect { latest = it }
         }
         return { latest }
     }
@@ -256,6 +261,26 @@ class BibleChapterNotesRepositoryTests {
             val notes = collect(FakeNotesApi { throw java.io.IOException("offline") })
 
             assertNull(notes())
+        }
+
+    @Test
+    fun `returning offline to a chapter shows its last loaded notes until access is refused`() =
+        runTest {
+            signIn()
+            val api = FakeNotesApi { PaginatedResponse(listOf(note("a", verse(1)))) }
+            val repository = repository(api)
+            assertNotNull(collect(api, repository)())
+
+            api.page = { throw java.io.IOException("offline") }
+            assertNull(collect(api, repository, BibleReference(111, "JHN", 4, 1))())
+
+            val returned = assertNotNull(collect(api, repository)())
+            assertEquals(listOf("a"), returned.notes(verse(1)).map { it.id })
+
+            api.page = { throw YouVersionNetworkException(YouVersionNetworkException.Reason.NOT_PERMITTED) }
+            noteChangeCount.value++
+            api.page = { throw java.io.IOException("offline") }
+            assertNull(collect(api, repository)())
         }
 
     @Test
