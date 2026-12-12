@@ -7,6 +7,7 @@ import com.youversion.platform.core.api.YouVersionApi
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.bibles.domain.BibleVersionRepository
 import com.youversion.platform.core.bibles.models.BibleVersion
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +42,8 @@ internal class VerseOfTheDayViewModel(
                     _events.send(Event.OnErrorLoadingVerseOfTheDay)
                     Log.e("VerseOfTheDay", "Error Invalid reference")
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _events.send(Event.OnErrorLoadingVerseOfTheDay)
                 Log.e("VerseOfTheDay", "Error loading VOTD", e)

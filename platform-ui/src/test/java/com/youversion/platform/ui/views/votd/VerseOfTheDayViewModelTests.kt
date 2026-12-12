@@ -12,6 +12,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -126,6 +127,17 @@ class VerseOfTheDayViewModelTests {
             viewModel.events.test {
                 advanceUntilIdle()
                 assertEquals(VerseOfTheDayViewModel.Event.OnErrorLoadingVerseOfTheDay, awaitItem())
+            }
+        }
+
+    @Test
+    fun `a cancelled load emits no error event`() =
+        runTest(testDispatcher) {
+            coEvery { mockVotdApi.verseOfTheDay(any()) } throws CancellationException("cancelled")
+            val viewModel = createViewModel()
+            viewModel.events.test {
+                advanceUntilIdle()
+                expectNoEvents()
             }
         }
 

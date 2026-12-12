@@ -112,7 +112,6 @@
     <ID>SwallowedCancellation:BibleVersionRendering.kt:BibleVersionRendering$catch (_: Exception) { return@withContext null }</ID>
     <ID>SwallowedCancellation:SignInViewModel.kt:SignInViewModel$catch (_: Exception) { _events.send(Event.AuthenticationError) }</ID>
     <ID>SwallowedCancellation:SignInWithYouVersionButton.kt:catch (_: Exception) { showSignInError = true }</ID>
-    <ID>SwallowedCancellation:VerseOfTheDayViewModel.kt:VerseOfTheDayViewModel$catch (e: Exception) { _events.send(Event.OnErrorLoadingVerseOfTheDay) Log.e("VerseOfTheDay", "Error loading VOTD", e) }</ID>
     <ID>UndocumentedPublicClass:BibleAnnotatedString.kt:BibleReferenceAttribute</ID>
     <ID>UndocumentedPublicClass:BibleAnnotatedString.kt:BibleTextCategoryAttribute</ID>
     <ID>UndocumentedPublicClass:BibleReaderColorScheme.kt:BibleReaderColorScheme</ID>
