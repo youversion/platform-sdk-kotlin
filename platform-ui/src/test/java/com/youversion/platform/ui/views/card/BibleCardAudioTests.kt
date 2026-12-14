@@ -431,10 +431,10 @@ class BibleCardAudioTests {
         composeTestRule.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
         composeTestRule.waitForIdle()
 
-        audioButton.performClick()
+        composeTestRule.runOnIdle { playerFactory.latest.listener.onCompleted() }
         composeTestRule.waitForIdle()
 
-        assertEquals(BibleAudioPlaybackPhase.Paused, state.phase)
+        assertEquals(BibleAudioPlaybackPhase.Idle, state.phase)
         assertEquals(listOf("started", "returned stopped"), callbacks)
     }
 
