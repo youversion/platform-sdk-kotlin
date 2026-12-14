@@ -121,6 +121,30 @@ class ComposableDerivesStateTest {
     }
 
     @Test
+    fun reportsAChainFromANameThatIsNotAModifier() {
+        val findings =
+            rule.lint(
+                """
+                @Composable
+                fun Screen(state: State, sizeModifier: Int, modifier: Modifier = Modifier) {
+                    Text(sizeModifier.coerceAtLeast(state.notes.size).toString())
+                    val labelModifier = "x"
+                    Text(labelModifier.padStart(state.drafts.size))
+                    if (state.isReady) {
+                        val modifier = state.titles
+                        Text(modifier.take(state.labels.size).toString())
+                    }
+                }
+                """.trimIndent(),
+            )
+
+        assertEquals(
+            listOf("state.notes.size", "state.drafts.size", "state.labels.size"),
+            findings.map { it.entity.ktElement.text },
+        )
+    }
+
+    @Test
     fun matchesEachNameToItsNearestDeclaration() {
         val findings =
             rule.lint(
@@ -177,7 +201,12 @@ class ComposableDerivesStateTest {
             rule.lint(
                 """
                 @Composable
-                fun Screen(viewModel: ReaderViewModel, state: ReaderViewModel.State, modifier: Modifier = Modifier) {
+                fun Screen(
+                    viewModel: ReaderViewModel,
+                    state: ReaderViewModel.State,
+                    modifier: Modifier = Modifier,
+                    contentModifier: Modifier = Modifier,
+                ) {
                     val collected by viewModel.state.collectAsStateWithLifecycle()
                     val holder = viewModel.state.collectAsState()
                     Sheet(count = collected.selectedVerseCount, shows = collected.isSignedIn || state.isSignInEnabled)
@@ -188,6 +217,10 @@ class ComposableDerivesStateTest {
                     val alpha by animateFloatAsState(if (state.notes.isEmpty()) 0f else 1f)
                     Box(modifier = Modifier.height(state.notes.size.dp))
                     Box(modifier = modifier.padding(state.notes.size.dp))
+                    Box(modifier = contentModifier.height(state.notes.size.dp))
+                    val rowModifier = Modifier.fillMaxWidth()
+                    val paddedModifier = rowModifier.padding(8.dp)
+                    Box(modifier = paddedModifier.height(state.notes.size.dp))
                     LaunchedEffect(state.notes.size) { scroll() }
                     LazyColumn { items(state.notes.size) { Row() } }
                     state.notes.forEach { Note(it) }
