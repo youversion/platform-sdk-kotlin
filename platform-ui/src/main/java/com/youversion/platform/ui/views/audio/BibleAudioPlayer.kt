@@ -80,8 +80,9 @@ internal class ExoPlayerBibleAudioPlayerFactory(
 /**
  * Plays a [BibleAudioClip] with Media3, from its start to its end in the chapter audio.
  *
- * While audio is playing, the position is reported from player events and a poll of at most 250 milliseconds.
- * The next poll arrives sooner when the clip end is closer than that, so playback stops at the clip's end.
+ * The media ends at the clip's end, so playback stops there even when the main thread is busy. While audio is
+ * playing, the position is reported from player events and a poll of at most 250 milliseconds. The next poll arrives
+ * sooner when the clip end is closer than that.
  * Media3 requests audio focus and pauses when headphones are unplugged; both report
  * [BibleAudioPlayerListener.onPausedExternally].
  */
@@ -110,7 +111,12 @@ internal class ExoPlayerBibleAudioPlayer(
             MediaItem
                 .Builder()
                 .setUri(clip.url)
-                .apply { if (clip.format == HLS_FORMAT) setMimeType(MimeTypes.APPLICATION_M3U8) }
+                .setClippingConfiguration(
+                    MediaItem.ClippingConfiguration
+                        .Builder()
+                        .setEndPositionMs(clip.endMilliseconds)
+                        .build(),
+                ).apply { if (clip.format == HLS_FORMAT) setMimeType(MimeTypes.APPLICATION_M3U8) }
                 .build()
         player.setMediaItem(mediaItem, clip.startMilliseconds)
         player.prepare()

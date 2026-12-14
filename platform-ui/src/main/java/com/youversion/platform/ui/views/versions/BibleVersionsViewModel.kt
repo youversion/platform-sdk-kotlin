@@ -13,6 +13,7 @@ import com.youversion.platform.core.languages.domain.LanguageRepository
 import com.youversion.platform.core.organizations.models.Organization
 import com.youversion.platform.ui.views.components.LanguageRowItem
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,11 +35,20 @@ public class BibleVersionsViewModel(
     private val _state = MutableStateFlow(State())
     public val state: StateFlow<State> by lazy { _state.asStateFlow() }
 
+    private var requestedVersionId: Int? = initialVersionId
+    private var versionJob: Job? = null
+
     init {
-        viewModelScope.launch {
-            loadVersion(versionId = initialVersionId)
-        }
+        loadRequestedVersion(initialVersionId)
         loadVersions()
+    }
+
+    private fun loadRequestedVersion(versionId: Int?) {
+        versionJob?.cancel()
+        versionJob =
+            viewModelScope.launch {
+                loadVersion(versionId = versionId)
+            }
     }
 
     private suspend fun loadVersion(versionId: Int?) {
@@ -59,7 +69,14 @@ public class BibleVersionsViewModel(
         }
     }
 
+    private fun syncInitialVersion(versionId: Int) {
+        if (versionId == requestedVersionId) return
+        requestedVersionId = versionId
+        loadRequestedVersion(versionId)
+    }
+
     private fun setCurrentVersion(version: BibleVersion) {
+        requestedVersionId = version.id
         _state.update { it.copy(currentVersion = version) }
         onVersionChange(version)
     }
@@ -221,6 +238,10 @@ public class BibleVersionsViewModel(
                 _state.update { it.copy(versionSearchQuery = "") }
             }
 
+            is Action.SyncInitialVersion -> {
+                syncInitialVersion(action.versionId)
+            }
+
             is Action.LanguageSelected -> {
                 loadVersionsForLanguage(action.languageTag)
             }
@@ -376,6 +397,12 @@ public class BibleVersionsViewModel(
         @PlatformInternalApi
         public data class VersionSelected(
             val bibleVersion: BibleVersion,
+        ) : Action
+
+        /** Shows [versionId] when the host changes the passage's version after the picker was created. */
+        @PlatformInternalApi
+        public data class SyncInitialVersion(
+            val versionId: Int,
         ) : Action
 
         /** Lists the versions in the language with [languageTag], clearing both search queries. */

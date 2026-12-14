@@ -23,7 +23,8 @@ internal val LocalBibleCardAudioScopeId = staticCompositionLocalOf<String?> { nu
  * By default a [BibleCard] stops its audio when it leaves the composition, and a lazy list such as a `LazyColumn`
  * removes a card that scrolls out of view. Wrap the screen that holds the cards, outside the list's items, so the
  * playing card can scroll away without cutting the audio short. Playback stops when this scope leaves the
- * composition or its screen stops, as when the app goes to the background.
+ * composition or its screen stops, as when the app goes to the background, and when the playing card's item is
+ * removed from its lazy list.
  *
  * ```
  * BibleCardAudioPlaybackScope {

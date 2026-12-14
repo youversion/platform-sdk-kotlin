@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
@@ -40,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -162,7 +164,8 @@ public fun BibleCard(
  * With [audioOptions], a Play button appears beside the reference once a recording of the passage's version has
  * audio and verse timings for the whole passage. One card plays at a time: playing another card stops this one. The
  * card stops its audio when its passage changes, when it leaves the composition, and when its screen stops. Inside
- * [BibleCardAudioPlaybackScope], audio instead keeps playing while the card scrolls away, until the scope ends.
+ * [BibleCardAudioPlaybackScope], audio keeps playing while the card scrolls away, until the scope ends. Removing the
+ * card's item from a lazy list, as when a keyed passage is replaced, stops the audio.
  *
  * @param reference The passage to show.
  * @param textOptions How the passage's text is drawn.
@@ -263,7 +266,14 @@ public fun BibleCard(
                 )
             }
         }
-        if (scopeId == null) {
+        val pinnableContainer = LocalPinnableContainer.current
+        if (scopeId != null && pinnableContainer != null && playbackState.activeOwnerId == cardId) {
+            DisposableEffect(pinnableContainer) {
+                val pinnedHandle = pinnableContainer.pin()
+                onDispose { pinnedHandle.release() }
+            }
+        }
+        if (scopeId == null || pinnableContainer != null) {
             StopBibleAudioOnLeave { playbackController.stop(ownerId = cardId) }
         }
 

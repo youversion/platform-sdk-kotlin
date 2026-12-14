@@ -65,6 +65,10 @@ internal fun BibleVersionPickingButton(
         val state by viewModel.state.collectAsStateWithLifecycle()
         val currentVersion = state.currentVersion
 
+        LaunchedEffect(initialVersionId) {
+            viewModel.onAction(BibleVersionsViewModel.Action.SyncInitialVersion(initialVersionId))
+        }
+
         LaunchedEffect(currentVersion) {
             currentVersion?.let { latestOnVersionChange.value?.invoke(it) }
         }
