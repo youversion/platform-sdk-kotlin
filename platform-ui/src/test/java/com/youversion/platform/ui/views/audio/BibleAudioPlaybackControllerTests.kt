@@ -70,6 +70,22 @@ class BibleAudioPlaybackControllerTests {
         }
 
     @Test
+    fun `replacing callbacks leaves playback playing and the next stop uses the new one`() {
+        toggle(onStopped = { callbacks += "old stopped" })
+        factory.latest.listener.onPlaying()
+
+        controller.replaceCallbacks(
+            ownerId = "card-a",
+            onStarted = { callbacks += "new started" },
+            onStopped = { callbacks += "new stopped" },
+        )
+        factory.latest.listener.onCompleted()
+
+        assertEquals(BibleAudioPlaybackPhase.Idle, state.phase)
+        assertEquals(listOf("card-a started", "new stopped"), callbacks)
+    }
+
+    @Test
     fun `progress follows the position within the clip`() {
         toggle()
         factory.latest.listener.onPlaying()

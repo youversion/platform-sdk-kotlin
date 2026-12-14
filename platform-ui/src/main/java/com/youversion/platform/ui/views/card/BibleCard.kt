@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -252,6 +253,15 @@ public fun BibleCard(
         }
         LaunchedEffect(audioClip == null) {
             if (audioClip == null) playbackController.stop(ownerId = cardId)
+        }
+        if (playbackState.activeOwnerId == cardId) {
+            SideEffect {
+                playbackController.replaceCallbacks(
+                    ownerId = cardId,
+                    onStarted = { latestAudioOptions.value?.onPlaybackStarted?.invoke() },
+                    onStopped = { latestAudioOptions.value?.onPlaybackStopped?.invoke() },
+                )
+            }
         }
         if (scopeId == null) {
             StopBibleAudioOnLeave { playbackController.stop(ownerId = cardId) }

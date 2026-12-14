@@ -120,6 +120,23 @@ internal class BibleAudioPlaybackController(
         started.player.start()
     }
 
+    /**
+     * Replaces [ownerId]'s start and stop callbacks when that owner is the one playing.
+     *
+     * Playback is left as it is. A card that returns to the screen uses this so later pause, completion, and stop
+     * call the callbacks from the composition that is showing.
+     */
+    fun replaceCallbacks(
+        ownerId: String,
+        onStarted: (() -> Unit)?,
+        onStopped: (() -> Unit)?,
+    ) {
+        val current = session ?: return
+        if (current.ownerId != ownerId) return
+        current.onStarted = onStarted
+        current.onStopped = onStopped
+    }
+
     /** Stops [ownerId]'s clip. Another owner's clip keeps playing. */
     fun stop(ownerId: String) {
         if (session?.ownerId == ownerId) endPlayback()

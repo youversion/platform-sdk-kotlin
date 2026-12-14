@@ -383,6 +383,61 @@ class BibleCardAudioTests {
         assertEquals(listOf("card started"), callbacks)
     }
 
+    @Test
+    fun `a card that scrolls back stops with the callbacks from its return`() {
+        var usesReturnedCallbacks by mutableStateOf(false)
+        composeTestRule.setContent {
+            val stopped =
+                if (usesReturnedCallbacks) {
+                    ({ callbacks += "returned stopped" })
+                } else {
+                    (
+                        {
+                            callbacks +=
+                                "first stopped"
+                        }
+                    )
+                }
+            MaterialTheme {
+                BibleCardAudioPlaybackScope {
+                    LazyColumn(modifier = Modifier.height(240.dp)) {
+                        item {
+                            BibleCard(
+                                reference = genesis1v1,
+                                version = testBibleVersion,
+                                audioOptions =
+                                    BibleCardAudioOptions(
+                                        onPlaybackStarted = { callbacks += "started" },
+                                        onPlaybackStopped = stopped,
+                                    ),
+                            )
+                        }
+                        items(40) { index ->
+                            Text(
+                                text = "Row $index",
+                                modifier = Modifier.height(80.dp).fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        waitForAudioButtons()
+        startPlaying()
+
+        composeTestRule.onNode(hasScrollToIndexAction()).performScrollToIndex(20)
+        composeTestRule.waitForIdle()
+        usesReturnedCallbacks = true
+        composeTestRule.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+        composeTestRule.waitForIdle()
+
+        audioButton.performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(BibleAudioPlaybackPhase.Paused, state.phase)
+        assertEquals(listOf("started", "returned stopped"), callbacks)
+    }
+
     private fun stopScreenWhilePlaying(isScoped: Boolean) {
         val lifecycleOwner =
             object : LifecycleOwner {
