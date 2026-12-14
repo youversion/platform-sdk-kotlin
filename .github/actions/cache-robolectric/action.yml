@@ -1,0 +1,26 @@
+name: Cache Robolectric Android runtime jars
+description: >-
+  Restores and saves the Android runtime jars Robolectric downloads from Maven
+  Central at test time. The key covers the Robolectric version and the Android
+  API levels tests run on, so a release's version bump keeps the cache and a
+  new API level saves a new one. Callers must run `actions/checkout` first.
+
+runs:
+  using: composite
+  steps:
+    - name: Compute Robolectric cache key
+      id: key
+      shell: bash
+      run: |
+        {
+          grep -E '^(robolectric|compileSdk|targetSdk) =' gradle/libs.versions.toml
+          grep -rhoE --include='*.kt' 'sdk = \[[0-9, ]+\]' platform-*/src examples/*/src | sort -u
+        } | sha256sum | cut -c1-16 | sed 's/^/hash=/' >> "$GITHUB_OUTPUT"
+
+    - name: Cache Robolectric Android runtime jars
+      uses: actions/cache@v4
+      with:
+        path: ~/.m2/repository/org/robolectric
+        key: ${{ runner.os }}-robolectric-${{ steps.key.outputs.hash }}
+        restore-keys: |
+          ${{ runner.os }}-robolectric-
