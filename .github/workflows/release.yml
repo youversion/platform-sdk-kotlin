@@ -50,13 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-release
-      - name: Cache Robolectric Android runtime jars
-        uses: actions/cache@v4
-        with:
-          path: ~/.m2/repository/org/robolectric
-          key: ${{ runner.os }}-robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
-          restore-keys: |
-            ${{ runner.os }}-robolectric-
+      - uses: ./.github/actions/cache-robolectric
       - name: Run tests
         run: ./gradlew test
 
