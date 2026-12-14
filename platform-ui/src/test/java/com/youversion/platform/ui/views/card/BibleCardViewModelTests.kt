@@ -134,6 +134,21 @@ class BibleCardViewModelTests {
             assertNull(viewModel.state.value.bibleVersion)
         }
 
+    @Test
+    fun `switching to the shown version loads it after the first lookup failed`() =
+        runTest {
+            coEvery { bibleVersionRepository.version(id = 1) } throws RuntimeException("offline")
+            val viewModel = createViewModel(bibleVersion = null, reference = genesis1v1)
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertNull(viewModel.state.value.bibleVersion)
+
+            coEvery { bibleVersionRepository.version(id = 1) } returns testBibleVersion
+            viewModel.onAction(BibleCardViewModel.Action.SwitchToVersion(1))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertEquals(testBibleVersion, viewModel.state.value.bibleVersion)
+        }
+
     // endregion
 
     // region Actions

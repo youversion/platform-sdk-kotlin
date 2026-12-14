@@ -76,6 +76,7 @@ internal class BibleCardViewModel(
         if (versionId == _state.value.reference.versionId) {
             versionJob?.cancel()
             versionJob = null
+            if (_state.value.bibleVersion == null) loadMissingBibleVersion()
             if (isAudioEnabled && _state.value.availableAudioClip == null) startAudioLookup()
             return
         }
