@@ -102,6 +102,25 @@ class ComposableDerivesStateTest {
     }
 
     @Test
+    fun reportsACallbackInsideAModifierChain() {
+        val findings =
+            rule.lint(
+                """
+                @Composable
+                fun Screen(state: State, onSelect: (List<Note>) -> Unit) {
+                    Box(modifier = Modifier.height(state.notes.size.dp).clickable { onSelect(state.notes.filter { it.isNew }) })
+                    LaunchedEffect(run { state.drafts.size }) {}
+                }
+                """.trimIndent(),
+            )
+
+        assertEquals(
+            listOf("state.notes.filter { it.isNew }", "state.drafts.size"),
+            findings.map { it.entity.ktElement.text },
+        )
+    }
+
+    @Test
     fun matchesEachNameToItsNearestDeclaration() {
         val findings =
             rule.lint(
@@ -123,6 +142,9 @@ class ComposableDerivesStateTest {
                     for (state in state.titles) {
                         Text(state.length.toString())
                     }
+                    when (val state = state.titles.first()) {
+                        else -> Text(state.length.toString())
+                    }
                     for ((_, state) in state.labels) {
                         Text(state.length.toString())
                     }
@@ -142,6 +164,7 @@ class ComposableDerivesStateTest {
                 "state.labels.containsKey(stringResource(R.string.title))",
                 "state.notes.size",
                 "state.drafts.size",
+                "state.titles.first()",
                 "state.labels.entries.single()",
             ),
             findings.map { it.entity.ktElement.text },
