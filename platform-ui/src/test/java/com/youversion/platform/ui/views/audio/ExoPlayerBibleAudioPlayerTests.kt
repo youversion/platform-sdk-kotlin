@@ -82,6 +82,8 @@ class ExoPlayerBibleAudioPlayerTests {
                 .toString(),
         )
         assertNull(mediaItem.captured.localConfiguration?.mimeType)
+        assertEquals(0L, mediaItem.captured.clippingConfiguration.startPositionMs)
+        assertEquals(5_000L, mediaItem.captured.clippingConfiguration.endPositionMs)
     }
 
     @Test

@@ -1,5 +1,8 @@
 package com.youversion.platform.ui.views.versions
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -13,6 +16,7 @@ import com.youversion.platform.ui.theme.BibleReaderMaterialTheme
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -35,6 +39,12 @@ class BibleVersionPickingButtonTests {
             id = 1,
             abbreviation = "KJV",
             localizedAbbreviation = "KJV",
+        )
+    private val niv =
+        BibleVersion(
+            id = 2,
+            abbreviation = "NIV",
+            localizedAbbreviation = "NIV",
         )
 
     @Before
@@ -71,6 +81,56 @@ class BibleVersionPickingButtonTests {
         }
 
         composeTestRule.onNodeWithText("KJV").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a later initial version replaces the abbreviation`() {
+        coEvery { mockVersionRepository.version(1) } returns testBibleVersion
+        coEvery { mockVersionRepository.version(2) } returns niv
+        var versionId by mutableStateOf(1)
+
+        composeTestRule.setContent {
+            BibleReaderMaterialTheme {
+                BibleVersionPickingButton(initialVersionId = versionId)
+            }
+        }
+        composeTestRule.waitUntil(conditionDescription = "The first version's abbreviation appears") {
+            composeTestRule.onAllNodesWithText("KJV").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        versionId = 2
+
+        composeTestRule.waitUntil(conditionDescription = "The host's new version replaces the abbreviation") {
+            composeTestRule.onAllNodesWithText("NIV").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithText("NIV").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a slow load of the previous initial version does not replace the later one`() {
+        val firstVersionLoad = CompletableDeferred<Unit>()
+        coEvery { mockVersionRepository.version(1) } coAnswers {
+            firstVersionLoad.await()
+            testBibleVersion
+        }
+        coEvery { mockVersionRepository.version(2) } returns niv
+        var versionId by mutableStateOf(1)
+        composeTestRule.setContent {
+            BibleReaderMaterialTheme {
+                BibleVersionPickingButton(initialVersionId = versionId)
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        versionId = 2
+        composeTestRule.waitUntil(conditionDescription = "The host's new version shows") {
+            composeTestRule.onAllNodesWithText("NIV").fetchSemanticsNodes().isNotEmpty()
+        }
+        firstVersionLoad.complete(Unit)
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("NIV").assertIsDisplayed()
+        assertEquals(0, composeTestRule.onAllNodesWithText("KJV").fetchSemanticsNodes().size)
     }
 
     @Test
@@ -159,6 +219,47 @@ class BibleVersionPickingButtonTests {
         ) {
             receivedVersions.lastOrNull() == newVersion
         }
+    }
+
+    @Test
+    fun `a version picked in the sheet stays when the host passes it back`() {
+        val listedVersion =
+            BibleVersion(
+                id = 2,
+                abbreviation = "NIV",
+                localizedAbbreviation = "NIV",
+                title = "New International Version",
+                languageTag = "en",
+            )
+        coEvery { mockVersionRepository.fullVersions("en") } returns listOf(listedVersion)
+        coEvery { mockVersionRepository.permittedVersionsListing() } returns listOf(listedVersion)
+        coEvery { mockVersionRepository.version(2) } throws IllegalStateException("offline")
+        every { mockVersionRepository.downloadedVersions } returns listOf(1)
+        val receivedVersionIds = mutableListOf<Int>()
+        var versionId by mutableStateOf(1)
+        composeTestRule.setContent {
+            BibleReaderMaterialTheme {
+                BibleVersionPickingButton(
+                    initialVersionId = versionId,
+                    onVersionChange = {
+                        receivedVersionIds += it.id
+                        versionId = it.id
+                    },
+                )
+            }
+        }
+        composeTestRule.waitUntil(conditionDescription = "The first version loads") {
+            receivedVersionIds.isNotEmpty()
+        }
+
+        composeTestRule.onNodeWithText("KJV").performClick()
+        composeTestRule.waitUntil(conditionDescription = "Version row visible inside sheet") {
+            composeTestRule.onAllNodesWithText("New International Version").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithText("New International Version").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(listOf(1, 2), receivedVersionIds)
     }
 
     @Test

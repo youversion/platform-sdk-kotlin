@@ -384,6 +384,72 @@ class BibleCardAudioTests {
     }
 
     @Test
+    fun `inside a playback scope scrolling to another card keeps the first playing`() {
+        composeTestRule.setContent {
+            MaterialTheme {
+                BibleCardAudioPlaybackScope {
+                    LazyColumn(modifier = Modifier.height(120.dp)) {
+                        item {
+                            BibleCard(
+                                reference = genesis1v1,
+                                version = testBibleVersion,
+                                audioOptions = audioOptions("first"),
+                                modifier = Modifier.height(400.dp),
+                            )
+                        }
+                        item {
+                            BibleCard(
+                                reference = genesis1v2,
+                                version = testBibleVersion,
+                                audioOptions = audioOptions("second"),
+                                modifier = Modifier.height(400.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        waitForAudioButtons()
+        startPlaying()
+
+        composeTestRule.onNode(hasScrollToIndexAction()).performScrollToIndex(1)
+        composeTestRule.waitForIdle()
+
+        assertEquals(BibleAudioPlaybackPhase.Playing, state.phase)
+        assertEquals(listOf("first started"), callbacks)
+    }
+
+    @Test
+    fun `replacing a keyed passage inside a playback scope stops the old audio`() {
+        var reference by mutableStateOf(genesis1v1)
+        composeTestRule.setContent {
+            MaterialTheme {
+                BibleCardAudioPlaybackScope {
+                    LazyColumn {
+                        item(key = reference.asUSFM) {
+                            BibleCard(
+                                reference = reference,
+                                version = testBibleVersion,
+                                audioOptions = audioOptions(),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        waitForAudioButtons()
+        startPlaying()
+
+        reference = genesis1v2
+        composeTestRule.waitForIdle()
+        waitForAudioButtons()
+
+        audioButton.assertContentDescriptionEquals("Play")
+        assertNull(state.activeOwnerId)
+        assertEquals(listOf("card started", "card stopped"), callbacks)
+    }
+
+    @Test
     fun `a card that scrolls back stops with the callbacks from its return`() {
         var usesReturnedCallbacks by mutableStateOf(false)
         composeTestRule.setContent {
