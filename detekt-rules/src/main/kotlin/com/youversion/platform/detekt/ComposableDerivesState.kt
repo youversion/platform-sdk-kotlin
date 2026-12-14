@@ -6,6 +6,7 @@ import dev.detekt.api.Finding
 import dev.detekt.api.Rule
 import org.jetbrains.kotlin.psi.KtBlockExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
+import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtDestructuringDeclaration
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtExpression
@@ -39,7 +40,8 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
  * `filter`. Each name means its nearest declaration, so a lambda parameter, loop variable, `when` subject or local
  * that reuses a state's name, including one inside a destructuring declaration, is not the state.
  *
- * Layout, animation and formatting stay in the composable, so a chain is not reported inside a `Modifier` chain, or
+ * Layout, animation and formatting stay in the composable, so a chain is not reported inside a `Modifier` chain, which
+ * starts at Compose's `Modifier` or at a name declared with type `Modifier` or initialized from a `Modifier` chain, or
  * in the arguments other than lambdas of `stringResource`, `pluralStringResource`, `format`, `LaunchedEffect`,
  * `DisposableEffect`, `items`, `itemsIndexed` or an `animate…` call. A lambda inside one of these, such as a
  * `clickable` callback, is checked.
@@ -114,10 +116,7 @@ class ComposableDerivesState(
         parents.takeWhile { it != function && it !is KtLambdaExpression }.any { ancestor ->
             when (ancestor) {
                 is KtDotQualifiedExpression -> {
-                    ancestor
-                        .links()
-                        .first()
-                        .receiverExpression.text in modifierNames
+                    ancestor.startsAtModifier()
                 }
 
                 is KtValueArgument -> {
@@ -132,6 +131,29 @@ class ComposableDerivesState(
                 else -> {
                     false
                 }
+            }
+        }
+
+    private fun KtExpression?.startsAtModifier(): Boolean =
+        when (this) {
+            is KtNameReferenceExpression -> isModifier()
+            is KtDotQualifiedExpression -> links().first().receiverExpression.startsAtModifier()
+            else -> false
+        }
+
+    private fun KtNameReferenceExpression.isModifier(): Boolean =
+        when (val declaration = nearestDeclaration()) {
+            null -> {
+                getReferencedName() == "Modifier"
+            }
+
+            is KtCallableDeclaration -> {
+                declaration.typeReference?.let { it.text.removeSuffix("?").substringAfterLast('.') == "Modifier" }
+                    ?: (declaration as? KtProperty)?.initializer.startsAtModifier()
+            }
+
+            else -> {
+                false
             }
         }
 
@@ -232,7 +254,6 @@ class ComposableDerivesState(
                 "none",
                 "startsWith",
             )
-        val modifierNames = setOf("Modifier", "modifier")
         val layoutAnimationAndFormattingCalls =
             setOf(
                 "stringResource",
