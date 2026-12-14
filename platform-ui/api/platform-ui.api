@@ -303,9 +303,31 @@ public final class com/youversion/platform/ui/views/SignInWithYouVersionButtonMo
 	public static fun values ()[Lcom/youversion/platform/ui/views/SignInWithYouVersionButtonMode;
 }
 
+public final class com/youversion/platform/ui/views/card/BibleCardAudioOptions {
+	public static final field $stable I
+	public fun <init> ()V
+	public synthetic fun <init> (Landroidx/compose/ui/graphics/Color;Landroidx/compose/ui/graphics/Color;Landroidx/compose/ui/graphics/Color;Landroidx/compose/ui/graphics/Color;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Landroidx/compose/ui/graphics/Color;Landroidx/compose/ui/graphics/Color;Landroidx/compose/ui/graphics/Color;Landroidx/compose/ui/graphics/Color;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getButtonBackgroundColor-QN2ZGVo ()Landroidx/compose/ui/graphics/Color;
+	public final fun getButtonForegroundColor-QN2ZGVo ()Landroidx/compose/ui/graphics/Color;
+	public final fun getOnPlaybackStarted ()Lkotlin/jvm/functions/Function0;
+	public final fun getOnPlaybackStopped ()Lkotlin/jvm/functions/Function0;
+	public final fun getProgressColor-QN2ZGVo ()Landroidx/compose/ui/graphics/Color;
+	public final fun getProgressTrackColor-QN2ZGVo ()Landroidx/compose/ui/graphics/Color;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/youversion/platform/ui/views/card/BibleCardAudioPlaybackScopeKt {
+	public static final fun BibleCardAudioPlaybackScope (Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+}
+
 public final class com/youversion/platform/ui/views/card/BibleCardKt {
-	public static final fun BibleCard (Lcom/youversion/platform/core/bibles/domain/BibleReference;Lcom/youversion/platform/ui/views/BibleTextOptions;Landroidx/compose/ui/Modifier;Lcom/youversion/platform/core/bibles/models/BibleVersion;ZLkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
-	public static final fun BibleCard-KgUXRuw (Lcom/youversion/platform/core/bibles/domain/BibleReference;Landroidx/compose/ui/Modifier;Lcom/youversion/platform/core/bibles/models/BibleVersion;JZLkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+	public static final synthetic fun BibleCard (Lcom/youversion/platform/core/bibles/domain/BibleReference;Lcom/youversion/platform/ui/views/BibleTextOptions;Landroidx/compose/ui/Modifier;Lcom/youversion/platform/core/bibles/models/BibleVersion;ZLkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+	public static final fun BibleCard (Lcom/youversion/platform/core/bibles/domain/BibleReference;Lcom/youversion/platform/ui/views/BibleTextOptions;Landroidx/compose/ui/Modifier;Lcom/youversion/platform/core/bibles/models/BibleVersion;ZLkotlin/jvm/functions/Function1;Lcom/youversion/platform/ui/views/card/BibleCardAudioOptions;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+	public static final synthetic fun BibleCard-KgUXRuw (Lcom/youversion/platform/core/bibles/domain/BibleReference;Landroidx/compose/ui/Modifier;Lcom/youversion/platform/core/bibles/models/BibleVersion;JZLkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+	public static final fun BibleCard-O8_xDFU (Lcom/youversion/platform/core/bibles/domain/BibleReference;Landroidx/compose/ui/Modifier;Lcom/youversion/platform/core/bibles/models/BibleVersion;JZLkotlin/jvm/functions/Function1;Lcom/youversion/platform/ui/views/card/BibleCardAudioOptions;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class com/youversion/platform/ui/views/card/ComposableSingletons$BibleCardKt {
