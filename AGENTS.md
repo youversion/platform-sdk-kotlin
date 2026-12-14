@@ -32,6 +32,10 @@ Consumer docs: README.md and https://developers.youversion.com/sdks/kotlin.
 - `./gradlew verifyModuleBoundaries`, part of every SDK module's `check`, enforces the three rules above and `platform-reader`'s `api()` and `implementation` rules in Modules.
 - Account and session guards go in the Reader layer, because only the caller knows who wrote a draft.
 - Screens use MVI, shaped like `BibleReaderSearchViewModel`: one `StateFlow<State>`, user input only through `onAction(action: Action)` with a sealed `Action`, and one-off effects, when needed, through a `Channel<Event>`, all nested in the ViewModel. A value derived from state is a computed property on `State`, not a ViewModel function. When you touch a ViewModel that breaks this, move what you touch into the pattern.
+- Composables render state and send `Action`s; they hold no business logic. This follows Google's UI layer guide (https://developer.android.com/topic/architecture/ui-layer/stateholders): business logic runs before UI logic, in the state holder. Business logic is anything computed from app data: loading, filtering, counting, matching notes or highlights to a selection, and session or account guards. A screen's ViewModel runs it and calls the API clients or repositories for the data; it reaches the UI as `State`, never computed in a composable and sent back through an `Action`.
+- Composables keep only UI logic: layout and measurement, animation, focus, scroll and sheet state, and formatting that needs the composition's locale or resources. A `remember`, `derivedStateOf`, or `LaunchedEffect` holding anything else is business logic in the wrong place.
+- A reusable component, such as `BibleText`, gets no ViewModel. It takes its data as parameters, or loads through a repository in `platform-core` collected by a small `remember…` function, so the screen's ViewModel can use the same repository.
+- Existing composables that compute data are not a pattern to copy. Move what you touch into the ViewModel or a repository.
 
 ## Swift parity
 

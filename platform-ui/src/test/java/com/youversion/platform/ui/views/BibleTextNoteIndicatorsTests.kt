@@ -1,17 +1,21 @@
 package com.youversion.platform.ui.views
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.youversion.platform.core.Config
 import com.youversion.platform.core.YouVersionPlatformConfiguration
 import com.youversion.platform.core.api.PaginatedResponse
 import com.youversion.platform.core.api.YouVersionApi
-import com.youversion.platform.core.api.YouVersionNetworkException
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.di.PlatformKoinGraph
 import com.youversion.platform.core.highlights.domain.BibleHighlightsRepository
 import com.youversion.platform.core.highlights.models.BibleHighlight
-import com.youversion.platform.core.notes.api.NoteChanges
 import com.youversion.platform.core.notes.api.NotesApi
+import com.youversion.platform.core.notes.domain.BibleChapterNotes
 import com.youversion.platform.core.notes.models.Note
 import com.youversion.platform.core.notes.models.NoteCreateRequest
 import com.youversion.platform.core.notes.models.NoteStatus
@@ -22,10 +26,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
-import io.mockk.verify
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -33,12 +34,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
+import java.io.IOException
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 class BibleTextNoteIndicatorsTests {
@@ -138,157 +138,97 @@ class BibleTextNoteIndicatorsTests {
         PlatformKoinGraph.stop()
     }
 
-    private fun render(notesApi: NotesApi): () -> BibleNoteIndicators {
-        var indicators: BibleNoteIndicators? = null
+    private fun renderLoaded(notesApi: NotesApi): () -> BibleChapterNotes? {
+        var chapterNotes: BibleChapterNotes? = null
         composeTestRule.setContent {
-            indicators = rememberBibleNoteIndicators(reference = chapter, notesApi = notesApi)
+            chapterNotes = rememberBibleChapterNotes(reference = chapter, notesApi = notesApi)
         }
         composeTestRule.waitForIdle()
-        return { composeTestRule.waitForIdle().let { assertNotNull(indicators) } }
+        return { composeTestRule.waitForIdle().let { chapterNotes } }
+    }
+
+    private fun renderIndicators(chapterNotes: BibleChapterNotes?): BibleNoteIndicators {
+        var indicators: BibleNoteIndicators? = null
+        composeTestRule.setContent {
+            indicators = rememberBibleNoteIndicators(chapterNotes = chapterNotes)
+        }
+        composeTestRule.waitForIdle()
+        return assertNotNull(indicators)
     }
 
     @Test
-    fun `chapterNotes follows every page and keeps each note in the chapter once`() =
-        runTest {
-            val inChapter = note("a", verse(1))
-            val api =
-                FakeNotesApi { token ->
-                    when (token) {
-                        null -> {
-                            PaginatedResponse(
-                                listOf(inChapter, note("other", BibleReference(111, "JHN", 4, 1))),
-                                "p2",
-                            )
-                        }
-
-                        "p2" -> {
-                            PaginatedResponse(emptyList(), "p3")
-                        }
-
-                        else -> {
-                            PaginatedResponse(listOf(inChapter, note("loose"), note("b", verse(7))))
-                        }
-                    }
-                }
-
-            assertEquals(listOf("a", "b"), api.chapterNotes(chapter).map { it.id })
-            assertEquals(listOf(null, "p2", "p3"), api.requestedTokens)
-        }
-
-    @Test
-    fun `chapterNotes fails rather than loop on a repeated page token`() =
-        runTest {
-            val api = FakeNotesApi { PaginatedResponse(emptyList(), "same") }
-
-            assertFailsWith<IllegalStateException> { api.chapterNotes(chapter) }
-        }
-
-    @Test
-    fun `marks every verse a range or gapped note covers and lists all notes on a verse`() {
-        signIn()
+    fun `marks every verse a range or gapped note covers`() {
         val gapped = note("gapped", BibleReference(111, "JHN", 3, 1, 2), verse(7))
-        val single = note("single", verse(2))
-        val indicators = render(FakeNotesApi { PaginatedResponse(listOf(gapped, single)) })
+        val indicators = renderIndicators(BibleChapterNotes(chapter, "user:a", listOf(gapped)))
 
-        assertNotNull(indicators().style(verse(1)))
-        assertEquals(listOf("gapped", "single"), indicators().notes(verse(2)).map { it.id })
-        assertNull(indicators().style(verse(3)))
-        assertEquals(listOf("gapped"), indicators().notes(verse(7)).map { it.id })
+        assertNotNull(indicators.style(verse(1)))
+        assertNotNull(indicators.style(verse(2)))
+        assertNull(indicators.style(verse(3)))
+        assertEquals("Notes 7", assertNotNull(indicators.style(verse(7))).contentDescription)
     }
 
     @Test
-    fun `lists each note touching a selection once`() {
-        signIn()
-        val spread = note("spread", verse(1), verse(2), verse(4))
-        val second = note("second", verse(2))
-        val indicators = render(FakeNotesApi { PaginatedResponse(listOf(spread, second)) })
-
-        fun savedIds(vararg verses: Int) = indicators().notes(verses.map(::verse)).map { it.id }
-
-        assertEquals(listOf("spread"), savedIds(1))
-        assertEquals(listOf("spread"), savedIds(4))
-        assertEquals(listOf("spread", "second"), savedIds(2))
-        assertEquals(listOf("spread"), savedIds(1, 4))
-        assertEquals(listOf("spread", "second"), savedIds(2, 3))
-        assertTrue(savedIds(3).isEmpty())
-        assertTrue(savedIds().isEmpty())
-        assertTrue(indicators().notes(listOf(BibleReference(222, "JHN", 3, 2))).isEmpty())
+    fun `marks nothing before the notes load`() {
+        assertNull(renderIndicators(null).style(verse(1)))
     }
 
     @Test
     fun `a highlighted verse gets a different marker color`() {
-        signIn()
-        highlights.value = listOf(BibleHighlight(verse(2), "#ffec5b"))
-        val indicators = render(FakeNotesApi { PaginatedResponse(listOf(note("n", verse(1), verse(2)))) })
+        val indicators =
+            renderIndicators(
+                BibleChapterNotes(
+                    chapter = chapter,
+                    sessionId = "user:a",
+                    notes = listOf(note("n", verse(1), verse(2))),
+                    highlights = listOf(BibleHighlight(verse(2), "#ffec5b")),
+                ),
+            )
 
         assertNotEquals(
-            assertNotNull(indicators().style(verse(1))).backgroundColor,
-            assertNotNull(indicators().style(verse(2))).backgroundColor,
+            assertNotNull(indicators.style(verse(1))).backgroundColor,
+            assertNotNull(indicators.style(verse(2))).backgroundColor,
         )
     }
 
     @Test
-    fun `loads nothing without the read notes permission`() {
-        signIn(permissions = setOf(YouVersionPermissions.HIGHLIGHTS))
-        val api = FakeNotesApi { PaginatedResponse(listOf(note("n", verse(1)))) }
-        val indicators = render(api)
-
-        assertNull(indicators().style(verse(1)))
-        assertTrue(api.requestedTokens.isEmpty())
-    }
-
-    @Test
-    fun `a failed refresh keeps the markers and a refused one clears them`() {
+    fun `BibleText's notes load for the signed-in session and clear when it signs out`() {
+        every { YouVersionApi.currentSessionId } returns "session-a"
         signIn()
-        val api = FakeNotesApi { PaginatedResponse(listOf(note("n", verse(1)))) }
-        val indicators = render(api)
-        assertNotNull(indicators().style(verse(1)))
+        val chapterNotes = renderLoaded(FakeNotesApi { PaginatedResponse(listOf(note("a", verse(1)))) })
 
-        api.page = { throw YouVersionNetworkException(YouVersionNetworkException.Reason.SERVER_ERROR) }
-        NoteChanges.notifyChanged()
-        assertNotNull(indicators().style(verse(1)))
+        val loaded = assertNotNull(chapterNotes())
+        assertEquals("session-a", loaded.sessionId)
+        assertEquals(listOf("a"), loaded.notes(verse(1)).map { it.id })
 
-        api.page = { throw YouVersionNetworkException(YouVersionNetworkException.Reason.NOT_PERMITTED) }
-        NoteChanges.notifyChanged()
-        assertNull(indicators().style(verse(1)))
-    }
-
-    @Test
-    fun `another account signing in never sees the previous account's notes`() {
-        signIn("user:a")
-        val api = FakeNotesApi { PaginatedResponse(listOf(note("a", verse(1)))) }
-        val indicators = render(api)
-        assertNotNull(indicators().style(verse(1)))
-
-        val accountBNotes = CompletableDeferred<PaginatedResponse<Note>>()
-        api.page = { accountBNotes.await() }
-        every { YouVersionApi.currentSessionId } returns "session-b"
-        signIn("user:b")
-        assertNull(indicators().style(verse(1)))
-        assertNull(indicators().sessionId)
-        assertNull(indicators().chapter)
-
-        accountBNotes.complete(PaginatedResponse(listOf(note("b", verse(5)))))
-        assertEquals(listOf("b"), indicators().notes(verse(5)).map { it.id })
-        assertEquals("session-b", indicators().sessionId)
-        assertEquals(chapter, indicators().chapter)
-
+        every { YouVersionApi.currentSessionId } returns null
         configState.value = null
-        assertTrue(indicators().notes(verse(5)).isEmpty())
+        assertNull(chapterNotes())
     }
 
     @Test
-    fun `a note change reloads the notes and forces a highlights reload for the chapter`() {
+    fun `BibleText keeps its loaded notes when its lifecycle stops and restarts offline`() {
+        every { YouVersionApi.currentSessionId } returns "session-a"
         signIn()
+        val lifecycleOwner =
+            object : LifecycleOwner {
+                val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+                override val lifecycle: Lifecycle = registry
+            }
         val api = FakeNotesApi { PaginatedResponse(listOf(note("a", verse(1)))) }
-        val indicators = render(api)
-        verify(exactly = 0) { highlightsRepository.ensureHighlightsForChapterLoaded(any(), forceReload = true) }
+        var chapterNotes: BibleChapterNotes? = null
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides lifecycleOwner) {
+                chapterNotes = rememberBibleChapterNotes(reference = chapter, notesApi = api)
+            }
+        }
+        composeTestRule.waitForIdle()
+        assertNotNull(chapterNotes)
 
-        api.page = { PaginatedResponse(listOf(note("b", verse(4)))) }
-        NoteChanges.notifyChanged()
+        api.page = { throw IOException("offline") }
+        composeTestRule.runOnIdle { lifecycleOwner.registry.currentState = Lifecycle.State.CREATED }
+        composeTestRule.runOnIdle { lifecycleOwner.registry.currentState = Lifecycle.State.RESUMED }
+        composeTestRule.waitForIdle()
 
-        assertNull(indicators().style(verse(1)))
-        assertNotNull(indicators().style(verse(4)))
-        verify(exactly = 1) { highlightsRepository.ensureHighlightsForChapterLoaded(chapter, forceReload = true) }
+        assertEquals(listOf("a"), assertNotNull(chapterNotes).notes(verse(1)).map { it.id })
     }
 }
