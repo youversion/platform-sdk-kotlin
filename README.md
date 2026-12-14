@@ -29,6 +29,7 @@ currently not available.
   - [Search API](#search-api)
   - [Verse Images API](#verse-images-api)
   - [Videos API](#videos-api)
+  - [Audio Bibles API](#audio-bibles-api)
   - [Notes API](#notes-api)
   - [Building SDK Models in Tests](#building-sdk-models-in-tests)
 - [Sample App](#sample-app)
@@ -47,6 +48,7 @@ currently not available.
 - 🔍 **Search** - Built-in search in `BibleReader`, plus API access to verse, topic, image, and video search, unified search (verses, topics, images, and videos in one request), and suggested and trending queries
 - 🖼️ **Verse Images** - API access to verse art, filtered by passage and language
 - 🎬 **Videos** - API access to an organization's playlists and to video metadata, thumbnails, and playback streams
+- 🎧 **Audio Bibles** - API access to the Audio Bible catalog, each recording's indexed books and chapters, and a chapter's playback sources and verse timings
 - 📝 **Notes** - API access to list, create, update, and delete the signed-in user's notes, attached to verses
 - 🖍️ **Highlights** - The signed-in user's YouVersion highlights are rendered in `BibleText` and can be created, recolored, and removed from the reader
 - 🔐 **User Authentication** - Seamless "Sign In with YouVersion" integration using `SignInWithYouVersionButton`, with a top-level toggle to disable all sign-in UI
@@ -771,6 +773,62 @@ A `Video` carries the `organizationId` that publishes it, its title, description
 
 - Invalid arguments throw `IllegalArgumentException` before any request is made: `organizationId` and `id` must not be empty, `fields` must not be empty or name an unknown field, and `pageSize` must be between 1 and 99.
 - A request that fails throws `YouVersionNetworkException`: `NOT_PERMITTED` when the app key is invalid or lacks access, `RATE_LIMITED` (429) or `SERVER_ERROR` (5xx), which a later retry may resolve, `REQUEST_REJECTED` for any other 4xx, which a retry usually will not, `REQUEST_FAILED` for any other error response, and `INVALID_RESPONSE` when the response cannot be read. An unreadable thumbnail URL makes `video` throw `INVALID_RESPONSE`, while `videos` leaves that video out of the page.
+
+### Audio Bibles API
+
+Audio Bible recordings, their indexed text, and their playable chapters are available through `YouVersionApi.audioBibles`, which is part of `platform-core`. All calls are suspend functions and need only a configured app key. The user does not have to be signed in.
+
+#### Listing Recordings
+
+```kotlin
+val languageRanges = listOf("es-MX", "en")
+val firstPage = YouVersionApi.audioBibles.audioBibles(versionId = 111, languageRanges = languageRanges, pageSize = 20)
+firstPage.data.forEach { recording -> println("${recording.title} (${recording.languageTag})") }
+
+val secondPage =
+    firstPage.nextPageToken?.let { token ->
+        YouVersionApi.audioBibles.audioBibles(
+            versionId = 111,
+            languageRanges = languageRanges,
+            pageSize = 20,
+            pageToken = token,
+        )
+    }
+```
+
+- `versionId` returns only recordings of that Bible version. Leave it `null` to list recordings of every version.
+- `languageRanges` are in preference order. The server returns recordings from the first range that matches any, and `*` matches every language. An empty list does not filter by language.
+- `pageSize` (1 to 99) and `pageToken` page through the recordings. Send the same `versionId` and the same `languageRanges` in the same order with each `pageToken`. The server answers `400` when they differ. Follow `nextPageToken` until it is `null`. `totalSize` counts recordings across all pages when the server includes it.
+- Each `AudioBible` carries `versionIds`, the Bible versions whose text it reads, plus `languageTag`, `isDramatized`, `hasTimings`, `copyright`, and `organizationId`.
+
+Recording ids are opaque and can change between catalog responses. Use the `id` from the response in hand rather than storing it.
+
+#### Reading a Recording's Books and Chapters
+
+```kotlin
+val recording = YouVersionApi.audioBibles.audioBible(audioBibleId = recordingId)
+val index = YouVersionApi.audioBibles.index(audioBibleId = recordingId)
+val books = YouVersionApi.audioBibles.books(audioBibleId = recordingId)
+val john = YouVersionApi.audioBibles.book(audioBibleId = recordingId, bookId = "JHN")
+val chapters = YouVersionApi.audioBibles.chapters(audioBibleId = recordingId, bookId = "JHN")
+```
+
+`index`, `books`, `book`, and `chapters` return the `BibleVersionIndex`, `BibleBook`, and `BibleChapter` types. A partly recorded book can list chapters that have no audio, so ask `chapter` whether a chapter plays.
+
+#### Playing a Chapter
+
+```kotlin
+val chapter = YouVersionApi.audioBibles.chapter(audioBibleId = recordingId, bookId = "JHN", chapterId = "3")
+val stream = chapter?.playbackSources?.firstOrNull { it.format == "hls" }
+val firstSpanStart = chapter?.timings?.firstOrNull()?.startMilliseconds
+```
+
+`chapter` returns `null` when the server answers `404` because the recording or chapter is not available to the app. `playbackSources` holds the chapter's audio, one entry per format such as `hls` or `mp3`. Load each `url` exactly as given. Playback does not add an app key. `timings` holds the verse spans in playback order, in milliseconds, or is `null` when the recording has no timings for the chapter. A timing's `passageId` can combine verses, as in `JHN.3.16+JHN.3.18`, or name a range, as in `JHN.3.19-20`.
+
+#### Audio Bibles Error Handling
+
+- Invalid arguments throw `IllegalArgumentException` before any request is made: `versionId` must be positive, `languageRanges` must not contain a blank value, `pageSize` must be between 1 and 99, `pageToken` must not be blank, and each recording, book, and chapter id must not be blank, `.`, or `..`.
+- A request that fails throws `YouVersionNetworkException`: `NOT_PERMITTED` when the app key is invalid or lacks access, `RATE_LIMITED` (429) or `SERVER_ERROR` (5xx), which a later retry may resolve, `REQUEST_REJECTED` for any other 4xx, including a `404` from any call except `chapter`, `REQUEST_FAILED` for any other error response, including a `204` from any call except `audioBibles`, and `INVALID_RESPONSE` when the response cannot be read.
 
 ### Notes API
 
