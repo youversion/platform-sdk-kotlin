@@ -263,6 +263,56 @@ class BibleVersionPickingButtonTests {
     }
 
     @Test
+    fun `a pick keeps the chosen version when an older load finishes`() {
+        val hostVersionLoad = CompletableDeferred<Unit>()
+        val esv =
+            BibleVersion(
+                id = 3,
+                abbreviation = "ESV",
+                localizedAbbreviation = "ESV",
+                title = "English Standard Version",
+                languageTag = "en",
+            )
+        coEvery { mockVersionRepository.version(2) } coAnswers {
+            hostVersionLoad.await()
+            niv
+        }
+        coEvery { mockVersionRepository.fullVersions("en") } returns listOf(esv)
+        coEvery { mockVersionRepository.permittedVersionsListing() } returns listOf(esv)
+        val receivedVersionIds = mutableListOf<Int>()
+        var versionId by mutableStateOf(1)
+        composeTestRule.setContent {
+            BibleReaderMaterialTheme {
+                BibleVersionPickingButton(
+                    initialVersionId = versionId,
+                    onVersionChange = {
+                        receivedVersionIds += it.id
+                        versionId = it.id
+                    },
+                )
+            }
+        }
+        composeTestRule.waitUntil(conditionDescription = "The first version loads") {
+            receivedVersionIds.isNotEmpty()
+        }
+        composeTestRule.onNodeWithText("KJV").performClick()
+        composeTestRule.waitUntil(conditionDescription = "Version row visible inside sheet") {
+            composeTestRule.onAllNodesWithText("English Standard Version").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        versionId = 2
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("English Standard Version").performClick()
+        composeTestRule.waitForIdle()
+        hostVersionLoad.complete(Unit)
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("ESV").assertIsDisplayed()
+        assertEquals(0, composeTestRule.onAllNodesWithText("NIV").fetchSemanticsNodes().size)
+        assertEquals(3, receivedVersionIds.last())
+    }
+
+    @Test
     fun `tapping Languages in the sheet navigates to the languages screen`() {
         val testVersion =
             BibleVersion(

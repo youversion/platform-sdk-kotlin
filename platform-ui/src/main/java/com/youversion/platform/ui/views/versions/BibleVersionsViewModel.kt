@@ -76,6 +76,8 @@ public class BibleVersionsViewModel(
     }
 
     private fun setCurrentVersion(version: BibleVersion) {
+        versionJob?.cancel()
+        versionJob = null
         requestedVersionId = version.id
         _state.update { it.copy(currentVersion = version) }
         onVersionChange(version)
