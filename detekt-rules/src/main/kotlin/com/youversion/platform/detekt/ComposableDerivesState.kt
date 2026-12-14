@@ -20,6 +20,7 @@ import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtTypeReference
 import org.jetbrains.kotlin.psi.KtValueArgument
+import org.jetbrains.kotlin.psi.KtWhenExpression
 import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.isAncestor
@@ -35,12 +36,13 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
  * call, or at its first `size`, `lastIndex`, `indices` or `length`, and only once when it reads the state again
  * inside. Rendering calls end the chain unreported: `forEach`, `forEachIndexed`, `let`, `toString`, `format`, and a
  * call that takes a `stringResource` or `pluralStringResource` argument, unless it is a check such as `contains` or
- * `filter`. Each name means its nearest declaration, so a lambda parameter, loop variable or local that reuses a
- * state's name, including one inside a destructuring declaration, is not the state.
+ * `filter`. Each name means its nearest declaration, so a lambda parameter, loop variable, `when` subject or local
+ * that reuses a state's name, including one inside a destructuring declaration, is not the state.
  *
  * Layout, animation and formatting stay in the composable, so a chain is not reported inside a `Modifier` chain, or
  * in the arguments other than lambdas of `stringResource`, `pluralStringResource`, `format`, `LaunchedEffect`,
- * `DisposableEffect`, `items`, `itemsIndexed` or an `animate…` call.
+ * `DisposableEffect`, `items`, `itemsIndexed` or an `animate…` call. A lambda inside one of these, such as a
+ * `clickable` callback, is checked.
  */
 class ComposableDerivesState(
     config: Config,
@@ -109,7 +111,7 @@ class ComposableDerivesState(
     }
 
     private fun KtExpression.isLayoutAnimationOrFormatting(function: KtNamedFunction): Boolean =
-        parents.takeWhile { it != function }.any { ancestor ->
+        parents.takeWhile { it != function && it !is KtLambdaExpression }.any { ancestor ->
             when (ancestor) {
                 is KtDotQualifiedExpression -> {
                     ancestor
@@ -147,6 +149,10 @@ class ComposableDerivesState(
                             .filter { it.textOffset < textOffset && !it.isAncestor(this) }
                             .flatMap { it.declaredNames() }
                             .lastOrNull { it.name == name }
+                    }
+
+                    is KtWhenExpression -> {
+                        ancestor.subjectVariable?.takeIf { it.name == name && !it.isAncestor(this) }
                     }
 
                     is KtForExpression -> {
