@@ -33,9 +33,7 @@ Consumer docs: README.md and https://developers.youversion.com/sdks/kotlin.
 - Account and session guards go in the Reader layer, because only the caller knows who wrote a draft.
 - Screens use MVI, shaped like `BibleReaderSearchViewModel`: one `StateFlow<State>`, user input only through `onAction(action: Action)` with a sealed `Action`, and one-off effects, when needed, through a `Channel<Event>`, all nested in the ViewModel. A value derived from state is a computed property on `State`, not a ViewModel function. When you touch a ViewModel that breaks this, move what you touch into the pattern.
 - Composables render state and send `Action`s; they hold no business logic, following Google's UI layer guide (https://developer.android.com/topic/architecture/ui-layer/stateholders). A count like `selectedVerses.size` is a derived value: put it on `State`. Do not reuse a sign-in check found in a composable; move it to the ViewModel.
-- ViewModels hold no `Context`, `Resources` or `android.util.Log`; log with kermit's `Logger`.
-- What the user entered, such as a selection or a draft, survives process death through `SavedStateHandle` or `rememberSaveable`.
-- `State` is immutable: `val`s of read-only types, and every type passed to a composable is stable or `@Immutable`.
+- ViewModels hold no `Context`, `Resources` or `android.util.Log` (log with kermit's `Logger`). What the user entered survives process death through `SavedStateHandle` or `rememberSaveable`. `State` is immutable: `val`s of read-only types, and every type passed to a composable is stable or `@Immutable`.
 - The detailed Compose and ViewModel rules, with the check that enforces each, are in @.claude/rules/compose-and-viewmodels.md. Amp and Claude Code load it once you read or edit a file in `platform-ui` or `platform-reader`.
 - No guardrail is checked by two tools: detekt checks function bodies and anything that needs a baseline, and Konsist in `architecture-tests` checks class structure. The pre-PR skill covers what neither can check. CONTRIBUTING.md's Static Analysis section lists the checks.
 
