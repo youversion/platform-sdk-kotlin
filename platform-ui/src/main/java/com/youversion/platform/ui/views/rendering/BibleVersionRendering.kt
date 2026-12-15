@@ -69,8 +69,9 @@ public object BibleVersionRendering {
      * text to show.
      *
      * The whole chapter is read once, whatever verses [reference] names. A paragraph that holds several verses is split
-     * between them, and a verse that runs on into another paragraph keeps a line break between its parts. Verse
-     * numbers, headings, and footnotes are left out. The text is split up on [Dispatchers.Default].
+     * between them, and a verse that runs on into another paragraph keeps a line break between its parts. Table cells
+     * are read in order, left to right and top to bottom. Verse numbers, headings, and footnotes are left out. The
+     * text is split up on [Dispatchers.Default].
      *
      * @throws BibleVersionApiException if the version is not available to the app.
      */
@@ -89,16 +90,24 @@ public object BibleVersionRendering {
             ) ?: return null
         return withContext(Dispatchers.Default) {
             val texts = sortedMapOf<Int, StringBuilder>()
-            blocks.forEach { block ->
-                val versesInBlock = mutableSetOf<Int>()
-                block.text
-                    .getStringAnnotations(BibleReferenceAttribute.NAME, 0, block.text.length)
+
+            fun appendPiece(piece: AnnotatedString) {
+                val versesInPiece = mutableSetOf<Int>()
+                piece
+                    .getStringAnnotations(BibleReferenceAttribute.NAME, 0, piece.length)
                     .forEach { annotation ->
                         val verse = BibleReference.fromAnnotation(annotation.item).verseStart ?: return@forEach
                         val text = texts.getOrPut(verse) { StringBuilder() }
-                        if (versesInBlock.add(verse) && text.isNotEmpty()) text.append('\n')
-                        text.append(block.text, annotation.start, annotation.end)
+                        if (versesInPiece.add(verse) && text.isNotEmpty()) text.append('\n')
+                        text.append(piece, annotation.start, annotation.end)
                     }
+            }
+            blocks.forEach { block ->
+                if (block.rows.isEmpty()) {
+                    appendPiece(block.text)
+                } else {
+                    block.rows.forEach { row -> row.forEach(::appendPiece) }
+                }
             }
             texts
                 .mapValues { (_, text) -> text.lines().joinToString("\n") { it.trim() }.trim() }

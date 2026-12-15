@@ -258,6 +258,27 @@ class ReaderLyricsViewModelRaceTests {
         }
 
     @Test
+    fun `a failed chapter text load can be tried again`() =
+        lyricsTest {
+            var attempts = 0
+            val viewModel =
+                viewModel(
+                    verseTexts = {
+                        attempts++
+                        if (attempts == 1) error("offline") else mapOf(1 to "In the beginning")
+                    },
+                )
+
+            viewModel.openOn(genesis1)
+            assertEquals(null, viewModel.state.value.lyricsText)
+
+            viewModel.onAction(Action.Back)
+            viewModel.onAction(Action.Open)
+
+            assertEquals("In the beginning", viewModel.state.value.lyricsText)
+        }
+
+    @Test
     fun `play after a paused ending starts again from the beginning of the chapter`() =
         lyricsTest {
             val viewModel = viewModel()

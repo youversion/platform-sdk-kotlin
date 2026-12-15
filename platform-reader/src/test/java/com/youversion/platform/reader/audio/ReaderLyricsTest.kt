@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -19,9 +21,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.unit.dp
+import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.reader.audio.ReaderLyricsViewModel.Action
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
@@ -30,6 +35,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -156,6 +162,70 @@ class ReaderLyricsTest {
 
             assertEquals(0, passedThrough)
             composeTestRule.onNodeWithContentDescription("Collapse audio controls").assertIsDisplayed()
+        }
+
+    @Test
+    fun `pause stays enabled while the next chapter loads`() =
+        lyricsTest {
+            val held = holdChapter("a", genesis2)
+            val viewModel = viewModel()
+            showLyrics(viewModel)
+
+            click("Next chapter")
+            composeTestRule.onNodeWithContentDescription("Pause").assertIsEnabled()
+            click("Pause")
+            held.complete(audioChapter("a", genesis2))
+            settle()
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithContentDescription("Play").assertIsDisplayed()
+            assertFalse(transport.isAudible)
+        }
+
+    @Test
+    fun `a narrator below the fold can be scrolled to`() =
+        lyricsTest {
+            val narrators = (1..12).map { audioBible("n$it") }
+            catalog(*narrators.toTypedArray())
+            narrators.forEach { chapter(it.id, genesis1) }
+            val viewModel = viewModel()
+            showLyrics(viewModel)
+
+            click("Switch Narrator")
+            composeTestRule.onNodeWithText("Narrator n12").performScrollTo().assertIsDisplayed()
+        }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(sdk = [34])
+    fun `a right-to-left version lays out Latin lyrics right to left`() =
+        lyricsTest {
+            val viewModel = viewModel()
+            viewModel.onAction(
+                Action.SyncReader(
+                    genesis1,
+                    BibleVersion(
+                        id = VERSION_ID,
+                        abbreviation = "NIV",
+                        books = testVersion.books,
+                        textDirection = "rtl",
+                    ),
+                ),
+            )
+            settle()
+            viewModel.onAction(Action.Open)
+            composeTestRule.setContent { ReaderLyrics(viewModel) }
+            composeTestRule.waitForIdle()
+
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            composeTestRule
+                .onNodeWithText(
+                    "In the beginning",
+                ).fetchSemanticsNode()
+                .config[SemanticsActions.GetTextLayoutResult]
+                .action
+                ?.invoke(layouts)
+            assertEquals(ResolvedTextDirection.Rtl, layouts.first().getParagraphDirection(0))
         }
 
     @Test

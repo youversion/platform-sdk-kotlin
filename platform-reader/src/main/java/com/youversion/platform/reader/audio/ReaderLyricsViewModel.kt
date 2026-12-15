@@ -473,8 +473,8 @@ internal class ReaderLyricsViewModel(
     private fun loadText(reference: BibleReference) {
         val chapter = reference.wholeChapter
         if (chapter == textChapter) return
-        textChapter = chapter
         textJob?.cancel()
+        textChapter = null
         _state.update { it.copy(chapterText = null) }
         textJob =
             viewModelScope.launch {
@@ -486,7 +486,9 @@ internal class ReaderLyricsViewModel(
                     } catch (e: Exception) {
                         null
                     }
-                _state.update { it.copy(chapterText = LyricsChapterText(chapter, texts.orEmpty())) }
+                if (texts == null) return@launch
+                textChapter = chapter
+                _state.update { it.copy(chapterText = LyricsChapterText(chapter, texts)) }
             }
     }
 
@@ -497,7 +499,13 @@ internal class ReaderLyricsViewModel(
 
     private fun render(phase: ReaderLyricsPhase) {
         val verse = (phase as? ReaderLyricsPhase.Active)?.recording?.displayedVerse(positionMilliseconds.value)
-        _state.update { it.copy(phase = phase, displayedVerse = verse) }
+        _state.update {
+            it.copy(
+                phase = phase,
+                displayedVerse = verse,
+                isRightToLeft = readerVersion?.isRightToLeft == true,
+            )
+        }
     }
 
     private fun narrators(
@@ -546,11 +554,13 @@ internal class ReaderLyricsViewModel(
      *
      * @property chapterText The text of the chapter Lyrics shows, or `null` while it loads.
      * @property displayedVerse The verse playback is in. It changes only when playback reaches another verse.
+     * @property isRightToLeft Whether the Bible version reads right to left.
      */
     data class State(
         val phase: ReaderLyricsPhase = ReaderLyricsPhase.Idle(Availability.Checking),
         val chapterText: LyricsChapterText? = null,
         val displayedVerse: BibleAudioVerse? = null,
+        val isRightToLeft: Boolean = false,
     ) {
         /** Whether the reader offers to open Lyrics. */
         val showsOpenButton: Boolean

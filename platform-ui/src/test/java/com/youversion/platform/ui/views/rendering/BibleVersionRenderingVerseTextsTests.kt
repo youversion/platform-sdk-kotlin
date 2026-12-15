@@ -56,6 +56,31 @@ class BibleVersionRenderingVerseTextsTests {
         }
 
     @Test
+    fun `a table's cells are read in row order`() =
+        runTest {
+            val html =
+                """
+                <div>
+                    <table>
+                        <tr>
+                            <td><span class="yv-v" v="1"></span>Alpha</td>
+                            <td>Beta</td>
+                        </tr>
+                        <tr>
+                            <td><span class="yv-v" v="2"></span>Gamma</td>
+                            <td>Delta</td>
+                        </tr>
+                    </table>
+                </div>
+                """.trimIndent()
+
+            assertEquals(
+                mapOf(1 to "Alpha\nBeta", 2 to "Gamma\nDelta"),
+                BibleVersionRendering.verseTexts(repositoryWithHtml(html), chapter),
+            )
+        }
+
+    @Test
     fun `a chapter with no text has no verse texts`() =
         runTest {
             assertNull(BibleVersionRendering.verseTexts(repositoryWithHtml("<div></div>"), chapter))

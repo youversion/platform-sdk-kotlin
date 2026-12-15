@@ -52,12 +52,14 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -73,11 +75,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.Lifecycle
@@ -125,52 +130,62 @@ internal fun ReaderLyrics(
     BackHandler { onAction(Action.Back) }
     ReleaseOnLeave { onAction(Action.Release) }
 
-    Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .background(MaterialTheme.readerColorScheme.readerCanvasPrimaryColor)
-                .pointerInput(Unit) {
-                    awaitEachGesture { awaitFirstDown() }
-                }.windowInsetsPadding(WindowInsets.safeDrawing),
+    CompositionLocalProvider(
+        LocalLayoutDirection provides
+            if (state.isRightToLeft) LayoutDirection.Rtl else LayoutDirection.Ltr,
+        LocalTextStyle provides
+            LocalTextStyle.current.copy(
+                textDirection = if (state.isRightToLeft) TextDirection.Rtl else TextDirection.Ltr,
+            ),
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            LyricsIconButton(
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
-                label = stringResource(UiR.string.back),
-                onClick = { onAction(Action.Back) },
-            )
-            if (active.recording != null) {
+        Column(
+            modifier =
+                modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.readerColorScheme.readerCanvasPrimaryColor)
+                    .pointerInput(Unit) {
+                        awaitEachGesture { awaitFirstDown() }
+                    }.windowInsetsPadding(WindowInsets.safeDrawing),
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 LyricsIconButton(
-                    icon = Icons.Outlined.Info,
-                    label = stringResource(UiR.string.bible_version_details_content_desc),
-                    onClick = { showsAttribution = true },
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    label = stringResource(UiR.string.back),
+                    onClick = { onAction(Action.Back) },
                 )
+                if (active.recording != null) {
+                    LyricsIconButton(
+                        icon = Icons.Outlined.Info,
+                        label = stringResource(UiR.string.bible_version_details_content_desc),
+                        onClick = { showsAttribution = true },
+                    )
+                }
             }
+            ReaderLyricsText(
+                text = state.lyricsText,
+                isWholeChapter = state.displayedVerse == null,
+                isRightToLeft = state.isRightToLeft,
+                modifier = Modifier.weight(1f),
+            )
+            ReaderLyricsControls(
+                state = state,
+                active = active,
+                playback = viewModel.playback,
+                onAction = onAction,
+            )
         }
-        ReaderLyricsText(
-            text = state.lyricsText,
-            isWholeChapter = state.displayedVerse == null,
-            modifier = Modifier.weight(1f),
-        )
-        ReaderLyricsControls(
-            state = state,
-            active = active,
-            playback = viewModel.playback,
-            onAction = onAction,
-        )
-    }
 
-    val recording = active.recording
-    if (showsAttribution && recording != null) {
-        AlertDialog(
-            onDismissRequest = { showsAttribution = false },
-            confirmButton = {
-                TextButton(onClick = { showsAttribution = false }) { Text(stringResource(UiR.string.ok)) }
-            },
-            title = { Text(narratorTitle(recording)) },
-            text = recording.copyright?.let { copyright -> { Text(copyright) } },
-        )
+        val recording = active.recording
+        if (showsAttribution && recording != null) {
+            AlertDialog(
+                onDismissRequest = { showsAttribution = false },
+                confirmButton = {
+                    TextButton(onClick = { showsAttribution = false }) { Text(stringResource(UiR.string.ok)) }
+                },
+                title = { Text(narratorTitle(recording)) },
+                text = recording.copyright?.let { copyright -> { Text(copyright) } },
+            )
+        }
     }
 }
 
@@ -179,6 +194,7 @@ internal fun ReaderLyrics(
 private fun ReaderLyricsText(
     text: String?,
     isWholeChapter: Boolean,
+    isRightToLeft: Boolean,
     modifier: Modifier,
 ) {
     val observer = LocalLyricsTextCompositionObserver.current
@@ -192,7 +208,9 @@ private fun ReaderLyricsText(
             CircularProgressIndicator(modifier = Modifier.semantics { contentDescription = loadingLabel })
             return@Box
         }
-        val style = if (isWholeChapter) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.headlineSmall
+        val style =
+            (if (isWholeChapter) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.headlineSmall)
+                .copy(textDirection = if (isRightToLeft) TextDirection.Rtl else TextDirection.Ltr)
         val color = MaterialTheme.readerColorScheme.readerTextPrimaryColor
         val content: @Composable (String) -> Unit = { shown ->
             Text(
@@ -233,7 +251,7 @@ private fun ReaderLyricsControls(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             horizontalArrangement = Arrangement.Center,
         ) {
-            PlayPauseButton(current.showsPause, isReady, onAction)
+            PlayPauseButton(current.showsPause, isEnabled = true, onAction)
             LyricsIconButton(
                 icon = Icons.Filled.KeyboardArrowUp,
                 label = stringResource(UiR.string.audio_expand_controls),
@@ -262,7 +280,7 @@ private fun ReaderLyricsControls(
                     onAction(Action.GoToVerse(isNext = false))
                 }
             }
-            PlayPauseButton(current.showsPause, isReady, onAction)
+            PlayPauseButton(current.showsPause, isEnabled = true, onAction)
             if (active.showsVerseControls) {
                 VerseButton(state.nextVerse, Icons.AutoMirrored.Filled.KeyboardArrowRight, isReady) {
                     onAction(Action.GoToVerse(isNext = true))
@@ -365,26 +383,28 @@ private fun NarratorButton(
     )
     if (!showsNarrators) return
     ModalBottomSheet(onDismissRequest = { showsNarrators = false }) {
-        Text(
-            text = stringResource(UiR.string.audio_switch_narrator),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-        )
-        narrators.forEach { recording ->
-            val isSelected = recording.id == selected.id
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .selectable(selected = isSelected, role = Role.RadioButton) {
-                            showsNarrators = false
-                            onAction(Action.SelectNarrator(recording.id))
-                        }.padding(horizontal = 24.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(text = narratorTitle(recording), modifier = Modifier.weight(1f))
-                if (isSelected) Icon(Icons.Filled.Check, contentDescription = null)
+        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            Text(
+                text = stringResource(UiR.string.audio_switch_narrator),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+            )
+            narrators.forEach { recording ->
+                val isSelected = recording.id == selected.id
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .selectable(selected = isSelected, role = Role.RadioButton) {
+                                showsNarrators = false
+                                onAction(Action.SelectNarrator(recording.id))
+                            }.padding(horizontal = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(text = narratorTitle(recording), modifier = Modifier.weight(1f))
+                    if (isSelected) Icon(Icons.Filled.Check, contentDescription = null)
+                }
             }
         }
     }
