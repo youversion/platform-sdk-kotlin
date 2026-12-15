@@ -1,20 +1,41 @@
 package com.youversion.platform.detekt
 
 import dev.detekt.api.Config
-import dev.detekt.test.lint
+import dev.detekt.api.Finding
+import dev.detekt.test.utils.KotlinAnalysisApiEngine
+import dev.detekt.test.utils.createEnvironment
+import org.jetbrains.kotlin.config.LanguageVersionSettingsImpl
 import org.junit.Test
 import kotlin.test.assertEquals
 
 class ComposableDerivesStateTest {
     private val rule = ComposableDerivesState(Config.empty)
+    private val environment = createEnvironment()
+
+    private fun lint(
+        code: String,
+        allowsCompilationErrors: Boolean = false,
+    ): List<Finding> =
+        KotlinAnalysisApiEngine().use {
+            val file =
+                it.compile(
+                    code = imports + code,
+                    dependencyCodes = stubs,
+                    jvmClasspathRoots = environment.jvmClasspathRoots,
+                    allowCompilationErrors = allowsCompilationErrors,
+                )
+            rule.visitFile(file, LanguageVersionSettingsImpl.DEFAULT)
+        }
+
+    private fun Finding.derivationText() = message.removePrefix("`").substringBefore("` computes a value")
 
     @Test
     fun reportsACountOfCollectedStateComputedInAComposable() {
         val findings =
-            rule.lint(
+            lint(
                 """
                 @Composable
-                fun BibleScreen(viewModel: BibleReaderViewModel) {
+                fun BibleScreen(viewModel: ReaderViewModel) {
                     val state by viewModel.state.collectAsStateWithLifecycle()
                     val selectedCount = state.selectedVerses.size
                     VerseActionSheet(selectedCount = selectedCount)
@@ -22,7 +43,7 @@ class ComposableDerivesStateTest {
                 """.trimIndent(),
             )
 
-        assertEquals(listOf("state.selectedVerses.size"), findings.map { it.entity.ktElement.text })
+        assertEquals(listOf("state.selectedVerses.size"), findings.map { it.derivationText() })
         assertEquals(
             "`state.selectedVerses.size` computes a value from `state` in a composable. Add it to `State` as a " +
                 "computed property, such as `val selectedVerseCount: Int get() = selectedVerses.size`, and read " +
@@ -34,7 +55,7 @@ class ComposableDerivesStateTest {
     @Test
     fun reportsCallsAndDerivedPropertiesOnEveryKindOfStateReference() {
         val findings =
-            rule.lint(
+            lint(
                 """
                 @Composable
                 fun Screen(viewModel: ReaderViewModel, sheetState: ReaderViewModel.State, plain: State) {
@@ -60,14 +81,14 @@ class ComposableDerivesStateTest {
                 "sheetState.items.lastIndex",
                 "plain.items?.firstOrNull()",
             ),
-            findings.map { it.entity.ktElement.text },
+            findings.map { it.derivationText() },
         )
     }
 
     @Test
     fun reportsAChainOnceEvenWhenItsLambdaReadsStateAgain() {
         val findings =
-            rule.lint(
+            lint(
                 """
                 @Composable
                 fun Screen(state: State) {
@@ -78,14 +99,14 @@ class ComposableDerivesStateTest {
 
         assertEquals(
             listOf("state.notes.filter { state.selected.contains(it.verse) }"),
-            findings.map { it.entity.ktElement.text },
+            findings.map { it.derivationText() },
         )
     }
 
     @Test
     fun reportsAnEffectBodyPassedAsATrailingOrNamedLambda() {
         val findings =
-            rule.lint(
+            lint(
                 """
                 @Composable
                 fun Screen(state: State) {
@@ -97,14 +118,14 @@ class ComposableDerivesStateTest {
 
         assertEquals(
             listOf("state.notes.filter { it.isNew }", "state.drafts.filter { it.isNew }"),
-            findings.map { it.entity.ktElement.text },
+            findings.map { it.derivationText() },
         )
     }
 
     @Test
     fun reportsACallbackInsideAModifierChain() {
         val findings =
-            rule.lint(
+            lint(
                 """
                 @Composable
                 fun Screen(state: State, onSelect: (List<Note>) -> Unit) {
@@ -118,29 +139,29 @@ class ComposableDerivesStateTest {
 
         assertEquals(
             listOf("state.notes.filter { it.isNew }", "state.drafts.size", "state.labels.size", "state.titles.size"),
-            findings.map { it.entity.ktElement.text },
+            findings.map { it.derivationText() },
         )
     }
 
-    @Test(timeout = 10_000)
+    @Test(timeout = 15_000)
     fun resolvesALongRunOfModifierAliases() {
         val aliases =
             (1..2000).joinToString("\n") { index ->
                 "    val alias$index = if (ready) alias${index - 1}.padding(1.dp) else alias${index - 1}"
             }
         val findings =
-            rule.lint(
+            lint(
                 "@Composable\nfun Screen(state: State, ready: Boolean) {\n    val alias0 = Modifier\n$aliases\n" +
                     "    Box(modifier = alias2000.height(state.notes.size.dp))\n}",
             )
 
-        assertEquals(emptyList(), findings.map { it.entity.ktElement.text })
+        assertEquals(emptyList(), findings.map { it.derivationText() })
     }
 
     @Test
     fun reportsAChainFromANameThatIsNotAModifier() {
         val findings =
-            rule.lint(
+            lint(
                 """
                 @Composable
                 fun Screen(state: State, sizeModifier: Int, modifier: Modifier = Modifier) {
@@ -151,12 +172,12 @@ class ComposableDerivesStateTest {
                         val modifier = state.titles
                         Text(modifier.take(state.labels.size).toString())
                     }
-                    val mixedModifier = if (state.isReady) Modifier else state.titles
+                    val mixedModifier = if (state.isReady) Modifier else "titles"
                     Text(mixedModifier.equals(state.items.size).toString())
                     val mixedWhen =
                         when (state.mode) {
                             Mode.Wide -> Modifier
-                            else -> state.titles
+                            else -> "titles"
                         }
                     Text(mixedWhen.equals(state.notes.lastIndex).toString())
                     val titlesOrExit = state.titles ?: return
@@ -186,14 +207,413 @@ class ComposableDerivesStateTest {
                 "state.drafts.indices",
                 "state.labels.indices",
             ),
-            findings.map { it.entity.ktElement.text },
+            findings.map { it.derivationText() },
         )
     }
 
     @Test
-    fun matchesEachNameToItsNearestDeclaration() {
+    fun decidesWhatIsAModifierFromItsType() {
         val findings =
-            rule.lint(
+            lint(
+                """
+                @Composable
+                fun Screen(state: State, builder: Modifier.(Int) -> Modifier, modifier: Modifier = Modifier) {
+                    val remembered = remember { Modifier.fillMaxWidth() }
+                    Box(modifier = remembered.height(state.notes.size.dp))
+                    Box(modifier = with(modifier) { padding(state.notes.size.dp) })
+                    Box(modifier = modifier.run { let { it.padding(8.dp) } }.height(state.notes.size.dp))
+                    val nullableModifier = if (state.isReady) modifier else null
+                    Box(modifier = nullableModifier?.padding(state.notes.size.dp) ?: Modifier)
+                    Box(modifier = modifier then paddingFor(state.notes.size))
+                    Box(modifier = Modifier.then(paddingFor(state.notes.size)))
+                    Text(modifier.run { total() }.coerceAtLeast(state.drafts.size).toString())
+                    Text(modifier.let { return@let 1 }.coerceAtLeast(state.labels.size).toString())
+                    Text(modifier.run { this@run.hashCode() }.coerceAtLeast(state.items.size).toString())
+                    fun error(message: String) = message
+                    val labelOrModifier = if (state.isReady) Modifier else error("missing layout")
+                    Text(labelOrModifier.equals(state.titles.size).toString())
+                    Text((total() then paddingFor(state.rows.size)).toString())
+                    Text((modifier == paddingFor(state.drafts.lastIndex)).toString())
+                    Text((modifier to paddingFor(state.labels.lastIndex)).toString())
+                    Box(modifier = total() over state.items.lastIndex)
+                    Box(modifier = Modifier.then((if (state.isReady) { audit(state.titles.lastIndex); Modifier } else Modifier) then Modifier))
+                    Box(modifier = nullableModifier ?: paddingFor(state.rows.lastIndex))
+                    Box(modifier = factory(state.items.indices.last)(0))
+                    Text(modifier.equals(state.drafts.indices).toString())
+                    Text(modifier.foldIn(state.labels.indices.first) { total, _ -> total }.toString())
+                    Box(modifier = modifier.then(factory(state.notes.count())(0)))
+                    Box(modifier = modifier.padding((paddingFor(state.drafts.count()) sum 0).dp))
+                    Box(modifier = with(modifier) { clickable(fun() { audit(state.labels.count()) }) })
+                    Box(modifier = modifier.lookup(state.items.count()) ?: Modifier)
+                    Box(modifier = modifier.then(optionalPadding(state.notes.size) ?: Modifier))
+                    Box(modifier = Modifier.then(holder(state.rows.count()).callable(0)))
+                    Box(modifier = Modifier.then(builder(paddingFor(state.titles.count()), 0)))
+                    Box(modifier = builder(modifier, state.notes.size))
+                    Box(modifier = Modifier + state.notes.size)
+                    Box(modifier = Modifier[state.notes.size])
+                    Box(modifier = Modifier.then((if (state.notes.isEmpty()) Modifier else Modifier).decorated))
+                    Box(modifier = builder.invoke(modifier, state.labels.size))
+                    Box(modifier = Modifier.then(builder.invoke(paddingFor(state.labels.first()), 0)))
+                    Box(modifier = Modifier.then(+paddingFor(state.items.first())))
+                    Box(modifier = factory(1)(state.notes.size))
+                    Box(modifier = Modifier.then(if (builder.equals(paddingFor(state.rows.size))) Modifier else modifier))
+                    var assigned: Modifier = Modifier
+                    assigned += state.notes.size
+                    Box(modifier = Modifier.then(paddingFor(state.rows.first()).calculated(0)))
+                    val slots = arrayOf<Modifier>(Modifier)
+                    slots[state.selectedVerses.size] += state.notes.size
+                    Box(modifier = Modifier.padding(when (1) { in paddingFor(state.selectedVerses.count()) -> 4.dp; else -> 8.dp }))
+                    Box(modifier = Modifier.then((paddingFor(state.selectedVerses.lastIndex)::padding)(4.dp)))
+                }
+
+                class Scope : Modifier {
+                    fun String.align(count: Int): String = this
+
+                    @Composable
+                    fun Content(state: State) {
+                        Box(modifier = Modifier.padding(state.titles.first().align(0).length.dp))
+                    }
+                }
+
+                class Sizes : ViewModel() {
+                    class State(val size: Any)
+                }
+
+                @Composable
+                fun Sized(state: Sizes.State) {
+                    if (state.size is Modifier) Box(modifier = Modifier.then(state.size.then(Modifier)))
+                }
+
+                fun paddingFor(count: Int): Modifier = Modifier
+
+                fun total(): Int = 0
+
+                infix fun Int.then(other: Modifier): Int = this
+
+                infix fun Int.over(other: Int): Modifier = Modifier
+
+                class CallableModifier : Modifier {
+                    operator fun invoke(value: Int): Modifier = this
+                }
+
+                fun factory(count: Int): CallableModifier = CallableModifier()
+
+                infix fun Modifier.sum(count: Int): Int = count
+
+                fun Modifier.lookup(count: Int): Modifier? = null
+
+                fun optionalPadding(count: Int): Modifier? = null
+
+                class Holder {
+                    val callable = CallableModifier()
+                }
+
+                fun holder(count: Int): Holder = Holder()
+
+                operator fun Modifier.plus(count: Int): Modifier = this
+
+                operator fun Modifier.get(count: Int): Modifier = this
+
+                operator fun Modifier.unaryPlus(): Modifier = this
+
+                operator fun Modifier.contains(value: Int): Boolean = true
+
+                val Modifier.decorated: Modifier get() = this
+
+                val Modifier.calculated: (Int) -> Modifier get() = { this }
+                """.trimIndent(),
+            )
+
+        assertEquals(
+            listOf(
+                "state.drafts.size",
+                "state.labels.size",
+                "state.items.size",
+                "state.titles.size",
+                "state.rows.size",
+                "state.drafts.lastIndex",
+                "state.labels.lastIndex",
+                "state.items.lastIndex",
+                "state.titles.lastIndex",
+                "state.rows.lastIndex",
+                "state.items.indices",
+                "state.drafts.indices",
+                "state.labels.indices",
+                "state.notes.count()",
+                "state.drafts.count()",
+                "state.labels.count()",
+                "state.items.count()",
+                "state.rows.count()",
+                "state.titles.count()",
+                "state.notes.isEmpty()",
+                "state.labels.first()",
+                "state.items.first()",
+                "state.rows.first()",
+                "state.selectedVerses.size",
+                "state.selectedVerses.count()",
+                "state.selectedVerses.lastIndex",
+                "state.size",
+                "state.size",
+            ),
+            findings.map { it.derivationText() },
+        )
+    }
+
+    @Test
+    fun checksReadsInCodeThatDoesNotCompile() {
+        val findings =
+            lint(
+                """
+                @Composable
+                fun Screen(state: State, modifier: Modifier = Modifier) {
+                    Box(modifier = modifier.padding(state.notes.size.dp, 0))
+                    Text(unresolved.padding(state.notes.lastIndex.dp))
+                    Box(modifier = Modifier.then(Modifier.padding(state.labels.size.dp, 0)))
+                    Box(modifier = Modifier.then(paddingFor(state.rows.size).missing()))
+                    Box(modifier = missing(Modifier.padding(state.drafts.size.dp)))
+                    Text(stringResource(state.items.size, notAParameter = true))
+                    Box(modifier = Modifier.then(paddingFor(state.titles.size) missingInfix Modifier))
+                    Box(modifier = Modifier.padding(state.lines.size.dp).missing())
+                    Box(modifier = Modifier.padding(state.selected.size.dp) missingInfix 4)
+                    Box(modifier = Modifier.layout(state.notes.count(123)))
+                    when (1) {
+                        in Modifier.height(state.selectedVerses.size.dp) -> Unit
+                        else -> Unit
+                    }
+                    state.labels.forEach(123)
+                    Text(state.rows.noSuchMethod(stringResource(R.string.title)))
+                    missing { Box(modifier = Modifier.padding(state.lines.lastIndex.dp)) }
+                    Box(modifier = Modifier.delayed(state.rows.lastIndex))
+                    Box(modifier = Modifier.legacy(state.drafts.lastIndex))
+                    state OldRow 1
+                    state.OldRow(2)
+                }
+
+                @Deprecated("Use Row", level = DeprecationLevel.ERROR)
+                @Composable
+                infix fun State.OldRow(index: Int) {}
+
+                fun paddingFor(count: Int): Modifier = Modifier
+
+                fun Modifier.layout(count: Int): Modifier = this
+
+                suspend fun Modifier.delayed(count: Int): Modifier = this
+
+                @Deprecated("Use padding", level = DeprecationLevel.ERROR)
+                fun Modifier.legacy(count: Int): Modifier = this
+                """.trimIndent(),
+                allowsCompilationErrors = true,
+            )
+
+        assertEquals(
+            listOf(
+                "state.notes.size",
+                "state.notes.lastIndex",
+                "state.labels.size",
+                "state.rows.size",
+                "state.drafts.size",
+                "state.items.size",
+                "state.titles.size",
+                "state.lines.size",
+                "state.selected.size",
+                "state.notes.count(123)",
+                "state.selectedVerses.size",
+                "state.labels.forEach(123)",
+                "state.rows.noSuchMethod(stringResource(R.string.title))",
+                "state.lines.lastIndex",
+                "state.rows.lastIndex",
+                "state.drafts.lastIndex",
+                "state.OldRow(2)",
+                "state OldRow 1",
+            ),
+            findings.map { it.derivationText() },
+        )
+    }
+
+    @Test
+    fun reportsImplicitStateReadsAndParameterDefaults() {
+        val findings =
+            lint(
+                """
+                class ListViewModel : ViewModel() {
+                    class State(val notes: List<Note> = emptyList()) : List<Note> by notes {
+                        val calculate: () -> Int = { notes.size }
+
+                        fun snapshot(): State = this
+
+                        fun String.isTagged(): Boolean = isNotEmpty()
+
+                        infix fun hasNote(id: Int): Boolean = id < size
+                    }
+                }
+
+                @Composable
+                fun Screen(
+                    state: ListViewModel.State,
+                    other: ListViewModel.State,
+                    compute: ListViewModel.State.() -> Int,
+                    slot: @Composable ListViewModel.State.() -> Unit,
+                    item: String,
+                    count: Int = other.notes.lastIndex,
+                ) {
+                    listOf(1).forEach { length -> audit(length) }
+                    with(listOf(1)) { audit(size) }
+                    with(state) {
+                        NoteRow(snapshot().notes.first())
+                        audit(this.size)
+                        audit(calculate())
+                        audit(size)
+                        Header()
+                        audit((notes).size)
+                        audit((snapshot()).size)
+                        audit(if (item.isTagged()) 1 else 0)
+                    }
+                    state.Header()
+                    audit(state.noteCount())
+                    audit(compute.invoke(state))
+                    state.slot()
+                    state.renderIt { Unit }
+                    audit(state.renderIt { 1 })
+                    if (state.showOrNull() != null) Row()
+                    audit(if (state hasNote 1) 1 else 0)
+                    NoteRow(state[0])
+                    NoteRow(state.notes[0])
+                    audit(listOf(1)[0] shl 2)
+                    audit(compute(state))
+
+                    @Composable
+                    fun Child(total: Int = state.notes.count()) {
+                        audit(total)
+                    }
+                    Child()
+                }
+
+                @Composable
+                fun ListViewModel.State.Header() {}
+
+                @Composable
+                fun ListViewModel.State.noteCount(): Int = notes.size
+
+                @Composable
+                fun <T> ListViewModel.State.renderIt(block: () -> T): T = block()
+
+                @Composable
+                fun ListViewModel.State.showOrNull(): Unit? = null
+
+                object Fakes {
+                    annotation class Composable
+                }
+
+                typealias Render = androidx.compose.runtime.Composable
+
+                @Fakes.Composable
+                fun Fake(state: ListViewModel.State) {
+                    audit(state.notes.size)
+                }
+
+                @Render
+                fun Aliased(state: ListViewModel.State) {
+                    audit(state.notes.lastIndex)
+                }
+
+                @Composable
+                fun ListViewModel.State.Summary() {
+                    audit((this.notes).size)
+                    val text = size::toString
+                    Text(text())
+                }
+                """.trimIndent(),
+            )
+
+        assertEquals(
+            listOf(
+                "state.notes.count()",
+                "other.notes.lastIndex",
+                "snapshot()",
+                "this.size",
+                "(notes).size",
+                "snapshot()",
+                "item.isTagged()",
+                "state.noteCount()",
+                "compute.invoke(state)",
+                "state.renderIt { 1 }",
+                "state.showOrNull()",
+                "calculate()",
+                "compute(state)",
+                "size",
+                "state hasNote 1",
+                "state[0]",
+                "state.notes[0]",
+                "notes.size",
+                "state.notes.lastIndex",
+                "(this.notes).size",
+                "size",
+            ),
+            findings.map { it.derivationText() },
+        )
+        assertEquals(
+            "`compute(state)` computes a value from `state`",
+            findings.single { it.derivationText() == "compute(state)" }.message.substringBefore(" in a composable"),
+        )
+        assertEquals(
+            "`compute.invoke(state)` computes a value from `state`",
+            findings.single { it.derivationText() == "compute.invoke(state)" }.message.substringBefore(
+                " in a composable",
+            ),
+        )
+    }
+
+    @Test
+    fun reportsThroughNotNullAssertionsAndEndsAtRenderingOperators() {
+        val findings =
+            lint(
+                """
+                @Composable
+                fun Screen(state: State, count: Int) {
+                    audit(state.confirmation!!.length)
+                    audit(state.notes.let { listOf(42) }[0])
+                    NoteRow(state.notes.filter { it.isNew }[0])
+                    state Show 1
+                    Text(mapOf(state.title to count).toString())
+                    Text(mapOf(state.title.to(count)).toString())
+                    audit(state.notes.let { 1 } shl 2)
+                    state["show"]
+                    audit(state[1])
+                    audit(state.to())
+                    if (state let 2) Row()
+                }
+
+                @Composable
+                infix fun State.Show(value: Int) {}
+
+                @Composable
+                operator fun State.get(key: String) {}
+
+                @Composable
+                operator fun State.get(index: Int): Int = index
+
+                fun State.to(): Int = notes.size
+
+                infix fun State.let(count: Int): Boolean = notes.size >= count
+                """.trimIndent(),
+            )
+
+        assertEquals(
+            listOf(
+                "state.confirmation!!.length",
+                "state.to()",
+                "state let 2",
+                "state.notes.filter { it.isNew }[0]",
+                "state[1]",
+            ),
+            findings.map { it.derivationText() },
+        )
+    }
+
+    @Test
+    fun findsTheStateByItsType() {
+        val findings =
+            lint(
                 """
                 @Composable
                 fun Screen(state: State, models: List<ReaderViewModel>) {
@@ -204,7 +624,7 @@ class ComposableDerivesStateTest {
                         Text(state.length.toString())
                     }
                     Text(state.titles.contains(stringResource(R.string.title)).toString())
-                    Text(state.labels.containsKey(stringResource(R.string.title)).toString())
+                    Text(state.pairs.containsKey(stringResource(R.string.title)).toString())
                     fun count() = state.notes.size
                     if (state.isReady) {
                         val state = state.drafts.size
@@ -215,13 +635,57 @@ class ComposableDerivesStateTest {
                     when (val state = state.titles.first()) {
                         else -> Text(state.length.toString())
                     }
-                    for ((_, state) in state.labels) {
+                    for ((_, state) in state.pairs) {
                         Text(state.length.toString())
                     }
-                    state.labels.forEach { (_, state) -> Text(state.length.toString()) }
+                    state.pairs.forEach { (_, state) -> Text(state.length.toString()) }
                     if (state.isReady) {
-                        val (_, state) = state.labels.entries.single()
+                        val (_, state) = state.pairs.entries.single()
                         Text(state.length.toString())
+                    }
+                    val shared = java.util.concurrent.atomic.AtomicReference(state).get()
+                    audit(shared.labels.size)
+                    with(state) { audit(rows.size) }
+                    with(state) { audit(countNotes()) }
+                    with(state) { audit(toString().length) }
+                }
+
+                @Composable
+                fun State.Content() {
+                    audit(items.size)
+                    audit(this.drafts.count())
+                }
+
+                class StatusViewModel : ViewModel() {
+                    open class State(val notes: List<Note> = emptyList())
+
+                    class Ready : State()
+                }
+
+                @Composable
+                fun Status(state: StatusViewModel.State) {
+                    if (state is StatusViewModel.Ready) audit(state.notes.count())
+                }
+
+                @Composable
+                fun ReadyStatus(state: StatusViewModel.Ready) {
+                    audit(state.notes.size)
+                }
+
+                interface Marker
+
+                @Composable
+                fun Marked(input: Any) {
+                    if (input is StatusViewModel.State) {
+                        if (input is Marker) audit(input.notes.lastIndex)
+                    }
+                }
+
+                @Composable
+                fun Outer() {
+                    @Composable
+                    fun Inner(state: State) {
+                        audit(state.titles.count())
                     }
                 }
                 """.trimIndent(),
@@ -231,20 +695,29 @@ class ComposableDerivesStateTest {
             listOf(
                 "model.state.value.notes.size",
                 "state.titles.contains(stringResource(R.string.title))",
-                "state.labels.containsKey(stringResource(R.string.title))",
+                "state.pairs.containsKey(stringResource(R.string.title))",
                 "state.notes.size",
                 "state.drafts.size",
                 "state.titles.first()",
-                "state.labels.entries.single()",
+                "state.pairs.entries.single()",
+                "shared.labels.size",
+                "rows.size",
+                "countNotes()",
+                "items.size",
+                "this.drafts.count()",
+                "state.notes.count()",
+                "state.notes.size",
+                "input.notes.lastIndex",
+                "state.titles.count()",
             ),
-            findings.map { it.entity.ktElement.text },
+            findings.map { it.derivationText() },
         )
     }
 
     @Test
     fun allowsReadsLayoutAnimationFormattingAndRendering() {
         val findings =
-            rule.lint(
+            lint(
                 """
                 @Composable
                 fun Screen(
@@ -294,13 +767,14 @@ class ComposableDerivesStateTest {
                     Box(modifier = checkedModifier.height(state.notes.size.dp))
                     val nullableModifier = (if (state.isReady) Modifier else null) ?: Modifier
                     Box(modifier = nullableModifier.height(state.notes.size.dp))
-                    for (row in state.rows) {
-                        val visibleModifier = if (row.isVisible) Modifier else continue
+                    for (line in state.lines) {
+                        val visibleModifier = if (line.isVisible) Modifier else continue
                         Box(modifier = visibleModifier.height(state.notes.size.dp))
-                        val shownModifier = if (row.isShown) Modifier else break
+                        val shownModifier = if (line.isShown) Modifier else break
                         Box(modifier = shownModifier.height(state.notes.size.dp))
                     }
                     Box(modifier = modifier.let { if (state.isReady) it.fillMaxWidth() else it }.height(state.notes.size.dp))
+                    Box(modifier = Modifier.let(block = { it }).height(state.notes.size.dp))
                     Box(modifier = modifier.let { base -> base.padding(8.dp) }.height(state.notes.size.dp))
                     Box(modifier = modifier.run { if (state.isReady) fillMaxWidth() else this }.height(state.notes.size.dp))
                     Box(modifier = (modifier then Modifier.fillMaxWidth()).height(state.notes.size.dp))
@@ -308,11 +782,11 @@ class ComposableDerivesStateTest {
                     Box(modifier = errorModifier.height(state.notes.size.dp))
                     LaunchedEffect(state.notes.size) { scroll() }
                     LazyColumn { items(state.notes.size) { Row() } }
-                    state.notes.forEach { Note(it) }
-                    state.notes.forEachIndexed { index, note -> Note(note) }
+                    state.notes.forEach { NoteRow(it) }
+                    state.notes.forEachIndexed { index, note -> NoteRow(note) }
                     state.confirmation?.let { Dialog(it) }
                     Text(state.title.toString())
-                    Text(state.date.format(formatter))
+                    Text(state.date.format(Formatter()))
                     Text(state.bookAndChapter(stringResource(R.string.intro_chapter_label)))
                     Text(state.title(pluralStringResource(R.plurals.verses, 2)))
                 }
@@ -320,9 +794,16 @@ class ComposableDerivesStateTest {
                 fun notComposable(state: State) = state.notes.size
 
                 @Composable
-                fun Generic(state: State<List<Int>>, other: Other) {
+                fun Generic(
+                    state: androidx.compose.runtime.State<List<Int>>,
+                    other: Other,
+                    plainState: Plain.State,
+                    action: ReaderViewModel.Action,
+                ) {
                     Text(state.value.size.toString())
                     Text(other.notes.size.toString())
+                    Text(plainState.notes.size.toString())
+                    Text(action.notes.size.toString())
                 }
 
                 @Composable
@@ -333,6 +814,211 @@ class ComposableDerivesStateTest {
                 """.trimIndent(),
             )
 
-        assertEquals(emptyList(), findings.map { it.entity.ktElement.text })
+        assertEquals(emptyList(), findings.map { it.derivationText() })
+    }
+
+    private companion object {
+        val imports =
+            """
+            import androidx.compose.runtime.*
+            import androidx.compose.ui.*
+            import androidx.lifecycle.*
+            import ReaderViewModel.State
+
+
+            """.trimIndent()
+
+        val uiStub =
+            """
+            package androidx.compose.ui
+
+            interface Modifier {
+                infix fun then(other: Modifier): Modifier = other
+
+                fun <R> foldIn(initial: R, operation: (R, Modifier) -> R): R = initial
+
+                companion object : Modifier
+            }
+
+            class Dp
+
+            val Int.dp: Dp get() = Dp()
+
+            fun Modifier.height(height: Dp): Modifier = this
+
+            fun Modifier.padding(all: Dp): Modifier = this
+
+            fun Modifier.fillMaxWidth(): Modifier = this
+
+            fun Modifier.clickable(onClick: () -> Unit): Modifier = this
+            """.trimIndent()
+
+        val runtimeStub =
+            """
+            package androidx.compose.runtime
+
+            import kotlin.reflect.KProperty
+
+            @Target(AnnotationTarget.FUNCTION, AnnotationTarget.TYPE)
+            annotation class Composable
+
+            interface State<out T> {
+                val value: T
+            }
+
+            operator fun <T> State<T>.getValue(thisRef: Any?, property: KProperty<*>): T = value
+
+            fun <T> stateOf(initial: T): State<T> =
+                object : State<T> {
+                    override val value: T = initial
+                }
+
+            fun <T> remember(calculation: () -> T): T = calculation()
+
+            fun <T> remember(key: Any?, calculation: () -> T): T = calculation()
+
+            fun <T> derivedStateOf(calculation: () -> T): State<T> = stateOf(calculation())
+
+            fun LaunchedEffect(key: Any?, block: suspend () -> Unit) {}
+            """.trimIndent()
+
+        val lifecycleStub =
+            """
+            package androidx.lifecycle
+
+            import androidx.compose.runtime.State
+            import androidx.compose.runtime.stateOf
+
+            abstract class ViewModel
+
+            interface StateFlow<out T> {
+                val value: T
+            }
+
+            fun <T> StateFlow<T>.collectAsState(): State<T> = stateOf(value)
+
+            fun <T> StateFlow<T>.collectAsStateWithLifecycle(): State<T> = stateOf(value)
+            """.trimIndent()
+
+        val appStub =
+            """
+            import androidx.compose.runtime.Composable
+            import androidx.compose.ui.Modifier
+            import androidx.lifecycle.StateFlow
+            import androidx.lifecycle.ViewModel
+
+            class Note(val title: String = "", val verse: Int = 0, val isNew: Boolean = false)
+
+            class Line(val isVisible: Boolean = true, val isShown: Boolean = true)
+
+            enum class Mode { Wide, Narrow }
+
+            class Formatter
+
+            class Date {
+                fun format(formatter: Formatter): String = ""
+            }
+
+            class Events(val items: List<Int> = emptyList())
+
+            class Other(val notes: List<Note> = emptyList())
+
+            class Plain {
+                class State(val notes: List<Note> = emptyList())
+            }
+
+            fun <T> flowOf(initial: T): StateFlow<T> =
+                object : StateFlow<T> {
+                    override val value: T = initial
+                }
+
+            class ReaderViewModel : ViewModel() {
+                val state: StateFlow<State> = flowOf(State())
+                val events: StateFlow<Events> = flowOf(Events())
+
+                class Action(val notes: List<Note> = emptyList())
+
+                class State(
+                    val notes: List<Note> = emptyList(),
+                    val drafts: List<Note> = emptyList(),
+                    val labels: List<Int> = emptyList(),
+                    val items: List<Int> = emptyList(),
+                    val titles: List<String> = emptyList(),
+                    val rows: List<Int> = emptyList(),
+                    val lines: List<Line> = emptyList(),
+                    val selected: Set<Int> = emptySet(),
+                    val selectedVerses: List<Int> = emptyList(),
+                    val pairs: Map<String, String> = emptyMap(),
+                    val isReady: Boolean = false,
+                    val isSignedIn: Boolean = false,
+                    val isSignInEnabled: Boolean = false,
+                    val mode: Mode = Mode.Wide,
+                    val title: String = "",
+                    val confirmation: String? = null,
+                    val selectedVerseCount: Int = 0,
+                    val date: Date = Date(),
+                ) {
+                    fun bookAndChapter(label: String): String = label
+
+                    fun title(label: String): String = label
+
+                    fun countNotes(): Int = notes.size
+                }
+            }
+
+            object R {
+                object string {
+                    const val title = 1
+                    const val count = 2
+                    const val intro_chapter_label = 3
+                }
+
+                object plurals {
+                    const val verses = 4
+                }
+            }
+
+            fun stringResource(id: Int, vararg formatArgs: Any): String = ""
+
+            fun pluralStringResource(id: Int, count: Int, vararg formatArgs: Any): String = ""
+
+            fun save(notes: List<Note>) {}
+
+            fun audit(value: Int) {}
+
+            fun scroll() {}
+
+            class LazyListScope {
+                fun items(count: Int, itemContent: (Int) -> Unit) {}
+            }
+
+            @Composable fun LazyColumn(content: LazyListScope.() -> Unit) {}
+
+            @Composable fun Text(text: String) {}
+
+            @Composable fun Box(modifier: Modifier = Modifier) {}
+
+            @Composable fun Row() {}
+
+            @Composable fun NoteRow(note: Note) {}
+
+            @Composable fun Dialog(message: String) {}
+
+            @Composable fun VerseActionSheet(selectedCount: Int) {}
+
+            @Composable fun animateFloatAsState(targetValue: Float): androidx.compose.runtime.State<Float> =
+                androidx.compose.runtime.stateOf(targetValue)
+
+            @Composable fun Sheet(
+                count: Int = 0,
+                shows: Boolean = false,
+                notes: List<Note> = emptyList(),
+                last: Int = 0,
+                first: Any? = null,
+                modifier: Modifier = Modifier,
+            ) {}
+            """.trimIndent()
+
+        val stubs = listOf(uiStub, runtimeStub, lifecycleStub, appStub)
     }
 }

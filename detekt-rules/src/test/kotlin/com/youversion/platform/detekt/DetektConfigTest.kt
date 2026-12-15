@@ -1,6 +1,8 @@
 package com.youversion.platform.detekt
 
 import dev.detekt.api.Issue
+import dev.detekt.test.utils.createEnvironment
+import dev.detekt.tooling.api.AnalysisMode
 import dev.detekt.tooling.api.DetektProvider
 import dev.detekt.tooling.api.spec.ProcessingSpec
 import dev.detekt.tooling.api.spec.RulesSpec
@@ -22,8 +24,6 @@ class DetektConfigTest {
         writeInEachModule(
             "ProbeViewModel.kt",
             """
-            package probe
-
             internal class ProbeViewModel : ViewModel() {
                 fun exposed() {}
             }
@@ -39,14 +39,27 @@ class DetektConfigTest {
         writeInEachModule(
             "ProbeScreen.kt",
             """
-            package probe
+            import androidx.compose.runtime.Composable
+            import androidx.lifecycle.ViewModel
+
+            internal class ProbeViewModel : ViewModel() {
+                class State(val selectedVerses: List<Int>)
+            }
 
             @Composable
-            internal fun ProbeScreen(state: ProbeViewModel.State, modifier: Modifier = Modifier) {
-                Sheet(count = state.selectedVerses.size, modifier = modifier)
+            internal fun ProbeScreen(state: ProbeViewModel.State) {
+                println(state.selectedVerses.size)
             }
 
             """.trimIndent(),
+        )
+
+        File(projectDir.root, "stubs/ViewModel.kt").apply {
+            parentFile.mkdirs()
+            writeText("package androidx.lifecycle\n\nabstract class ViewModel\n")
+        }
+        File(projectDir.root, "stubs/Composable.kt").writeText(
+            "package androidx.compose.runtime\n\nannotation class Composable\n",
         )
 
         assertEquals(setOf("platform-ui", "platform-reader"), modulesReporting("ComposableDerivesState"))
@@ -57,8 +70,6 @@ class DetektConfigTest {
         writeInEachModule(
             "Probe.kt",
             """
-            package probe
-
             import androidx.compose.runtime.Composable
             import kotlinx.coroutines.GlobalScope
             import kotlinx.coroutines.launch
@@ -84,10 +95,10 @@ class DetektConfigTest {
         fileName: String,
         source: String,
     ) {
-        moduleDirectories.forEach { directory ->
+        moduleDirectories.forEachIndexed { index, directory ->
             File(projectDir.root, "$directory/$fileName").apply {
                 parentFile.mkdirs()
-                writeText(source)
+                writeText("package probe$index\n\n$source")
             }
         }
     }
@@ -111,11 +122,13 @@ class DetektConfigTest {
                         project {
                             basePath = projectDir.root.toPath()
                             inputPaths = listOf(projectDir.root.toPath())
+                            analysisMode = AnalysisMode.Full
                         }
                         config {
                             configPaths = listOf(Path(System.getProperty("detektConfig")))
                             shouldValidateBeforeAnalysis = true
                         }
+                        compiler { classpath = createEnvironment().jvmClasspathRoots }
                         rules { failurePolicy = RulesSpec.FailurePolicy.NeverFail }
                     },
                 ).run()
