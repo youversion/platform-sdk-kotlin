@@ -30,6 +30,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.NonSkippableComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -87,6 +88,7 @@ import java.util.UUID
  *     order. It is applied each time the card looks up audio, as when its passage or version changes.
  */
 @Composable
+@NonSkippableComposable
 public fun BibleCard(
     reference: BibleReference,
     modifier: Modifier = Modifier,
@@ -116,6 +118,7 @@ public fun BibleCard(
 /** Shows a passage. Kept for apps built against the overload without audio. */
 @Deprecated("Use the overload that takes audioOptions and audioBibleSelection.", level = DeprecationLevel.HIDDEN)
 @Composable
+@NonSkippableComposable
 public fun BibleCard(
     reference: BibleReference,
     modifier: Modifier = Modifier,
@@ -138,6 +141,7 @@ public fun BibleCard(
 /** Shows a passage with [textOptions]. Kept for apps built against the overload without audio. */
 @Deprecated("Use the overload that takes audioOptions and audioBibleSelection.", level = DeprecationLevel.HIDDEN)
 @Composable
+@NonSkippableComposable
 public fun BibleCard(
     reference: BibleReference,
     textOptions: BibleTextOptions,
@@ -179,6 +183,7 @@ public fun BibleCard(
  */
 @OptIn(ExperimentalMaterial3Api::class, KoinExperimentalAPI::class)
 @Composable
+@NonSkippableComposable
 public fun BibleCard(
     reference: BibleReference,
     textOptions: BibleTextOptions,
@@ -202,10 +207,8 @@ public fun BibleCard(
         val viewModel: BibleCardViewModel =
             koinViewModel(key = viewModelKey) { parametersOf(reference, version, playbackController) }
         val state by viewModel.state.collectAsStateWithLifecycle()
-        val reportedAudioOptions = remember { mutableStateOf(audioOptions) }
         SideEffect {
             val options = audioOptions ?: return@SideEffect
-            reportedAudioOptions.value = options
             viewModel.onAction(
                 BibleCardViewModel.Action.ReplacePlaybackCallbacks(
                     onPlaybackStarted = options.onPlaybackStarted,
@@ -215,27 +218,17 @@ public fun BibleCard(
         }
 
         ObserveAsEvents(viewModel.events) { event ->
-            when (event) {
-                is BibleCardViewModel.Event.OnErrorLoadingBibleVersion -> {
-                    Toast
-                        .makeText(
-                            context,
-                            versionLoadError,
-                            Toast.LENGTH_LONG,
-                        ).show()
-                }
-
-                is BibleCardViewModel.Event.PlaybackStarted -> {
-                    reportedAudioOptions.value?.onPlaybackStarted?.invoke()
-                }
-
-                is BibleCardViewModel.Event.PlaybackStopped -> {
-                    reportedAudioOptions.value?.onPlaybackStopped?.invoke()
-                }
+            if (event is BibleCardViewModel.Event.OnErrorLoadingBibleVersion) {
+                Toast
+                    .makeText(
+                        context,
+                        versionLoadError,
+                        Toast.LENGTH_LONG,
+                    ).show()
             }
         }
 
-        LaunchedEffect(viewModel, reference, version) {
+        LaunchedEffect(viewModel, reference, bibleCardVersionContentKey(version, reference)) {
             viewModel.onAction(BibleCardViewModel.Action.SyncInputs(reference, version))
         }
 
@@ -244,7 +237,6 @@ public fun BibleCard(
         val hasAudioBibleSelection = audioBibleSelection != null
 
         LaunchedEffect(viewModel, audioOptions != null, hasAudioBibleSelection) {
-            val options = audioOptions ?: reportedAudioOptions.value
             viewModel.onAction(
                 BibleCardViewModel.Action.SyncAudioConfiguration(
                     isEnabled = audioOptions != null,
@@ -259,8 +251,6 @@ public fun BibleCard(
                         } else {
                             null
                         },
-                    onPlaybackStarted = options?.onPlaybackStarted,
-                    onPlaybackStopped = options?.onPlaybackStopped,
                 ),
             )
         }
@@ -477,3 +467,20 @@ private fun Preview_BibleCard() {
         }
     }
 }
+
+/**
+ * Identifies the version text the card shows. [BibleVersion.equals] compares only the id, so this is what restarts the
+ * card when a fuller version replaces a partial one.
+ */
+internal fun bibleCardVersionContentKey(
+    version: BibleVersion?,
+    reference: BibleReference,
+): String =
+    listOf(
+        version?.displayTitle(reference),
+        version?.copyright,
+        version?.promotionalContent,
+        version?.title,
+        version?.localizedTitle,
+        version?.books?.hashCode(),
+    ).joinToString(separator = "|")

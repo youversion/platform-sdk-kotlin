@@ -482,6 +482,33 @@ class BibleCardAudioTests {
     }
 
     @Test
+    fun `a cleared stop callback does not run`() {
+        var onStopped by mutableStateOf<(() -> Unit)?>({ callbacks += "stopped" })
+        composeTestRule.setContent {
+            MaterialTheme {
+                BibleCard(
+                    reference = genesis1v1,
+                    version = testBibleVersion,
+                    audioOptions =
+                        BibleCardAudioOptions(
+                            onPlaybackStarted = { callbacks += "started" },
+                            onPlaybackStopped = onStopped,
+                        ),
+                )
+            }
+        }
+        waitForAudioButtons()
+        startPlaying()
+
+        onStopped = null
+        composeTestRule.waitForIdle()
+        composeTestRule.runOnIdle { playerFactory.latest.listener.onCompleted() }
+        composeTestRule.waitForIdle()
+
+        assertEquals(listOf("started"), callbacks)
+    }
+
+    @Test
     fun `a card that scrolls back stops with the callbacks from its return`() {
         var usesReturnedCallbacks by mutableStateOf(false)
         composeTestRule.setContent {

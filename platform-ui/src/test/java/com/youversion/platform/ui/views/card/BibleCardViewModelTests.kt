@@ -380,6 +380,66 @@ class BibleCardViewModelTests {
         }
 
     @Test
+    fun `a version that loads after the clip hides an unavailable passage`() =
+        runTest {
+            val versionLoad = CompletableDeferred<BibleVersion>()
+            val unavailable = BibleVersion(id = 1, abbreviation = "KJV", books = emptyList())
+            coEvery { bibleVersionRepository.version(id = 1) } coAnswers { versionLoad.await() }
+            stubKjvAudio()
+            val playerFactory = FakeBibleAudioPlayerFactory()
+            val playbackController = BibleAudioPlaybackController(playerFactory)
+            val viewModel =
+                createViewModel(
+                    bibleVersion = null,
+                    reference = genesis1v1,
+                    playbackController = playbackController,
+                )
+            viewModel.enableAudio()
+            viewModel.onAction(BibleCardViewModel.Action.ToggleAudio(viewModel.state.value.ownerId))
+            playerFactory.latest.listener.onPlaying()
+
+            assertEquals(genesis1v1Clip, viewModel.state.value.availableAudioClip)
+
+            versionLoad.complete(unavailable)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertFalse(viewModel.state.value.showsAudioButton)
+            assertEquals(BibleAudioPlaybackPhase.Idle, playbackController.state.value.phase)
+        }
+
+    @Test
+    fun `another card's playback progress leaves this card unchanged`() =
+        runTest {
+            stubKjvAudio()
+            val playerFactory = FakeBibleAudioPlayerFactory()
+            val playbackController = BibleAudioPlaybackController(playerFactory)
+            val playing =
+                createViewModel(
+                    bibleVersion = testBibleVersion,
+                    reference = genesis1v1,
+                    playbackController = playbackController,
+                )
+            val idle =
+                createViewModel(
+                    bibleVersion = testBibleVersion,
+                    reference = genesis1v1,
+                    playbackController = playbackController,
+                )
+            testDispatcher.scheduler.advanceUntilIdle()
+            playing.enableAudio()
+            playing.onAction(BibleCardViewModel.Action.ToggleAudio(playing.state.value.ownerId))
+            playerFactory.latest.listener.onPlaying()
+            testDispatcher.scheduler.advanceUntilIdle()
+            playerFactory.latest.listener.onPositionChanged(1_500)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertNull(idle.state.value.playbackOwnerId)
+            assertNull(idle.state.value.playbackProgress)
+            assertTrue(playing.state.value.showsPause)
+            assertTrue(playing.state.value.audioProgress != null)
+        }
+
+    @Test
     fun `a fuller version with the same id replaces the partial one`() =
         runTest {
             val partial = BibleVersion(id = 1, abbreviation = "KJV")

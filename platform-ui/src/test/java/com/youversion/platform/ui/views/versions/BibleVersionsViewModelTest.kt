@@ -18,6 +18,7 @@ import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -139,6 +140,32 @@ class BibleVersionsViewModelTest {
 
             verify(exactly = 0) { onVersionChange(any()) }
             coVerify(exactly = 0) { bibleVersionRepository.version(any()) }
+        }
+
+    @Test
+    fun `picking the shown version while a host change loads reports that pick`() =
+        runTest(testDispatcher) {
+            val shown = BibleVersion(id = 1, abbreviation = "KJV", languageTag = "en")
+            val hostLoad = CompletableDeferred<BibleVersion>()
+            val requested = BibleVersion(id = 2, abbreviation = "NIV", languageTag = "en")
+            coEvery { bibleVersionRepository.version(id = 1) } returns shown
+            coEvery { bibleVersionRepository.version(id = 2) } coAnswers { hostLoad.await() }
+            val receivedVersionIds = mutableListOf<Int>()
+            val viewModel = createViewModel(initialVersionId = 1, onVersionChange = { receivedVersionIds += it.id })
+            advanceUntilIdle()
+
+            viewModel.onAction(SyncInitialVersion(2))
+            advanceUntilIdle()
+            viewModel.onAction(BibleVersionsViewModel.Action.VersionSelected(shown))
+            hostLoad.complete(requested)
+            advanceUntilIdle()
+
+            assertEquals(listOf(1, 1), receivedVersionIds)
+            assertEquals(
+                1,
+                viewModel.state.value.currentVersion
+                    ?.id,
+            )
         }
 
     @Test
