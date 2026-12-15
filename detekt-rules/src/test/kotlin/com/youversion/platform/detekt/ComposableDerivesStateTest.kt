@@ -110,14 +110,31 @@ class ComposableDerivesStateTest {
                 fun Screen(state: State, onSelect: (List<Note>) -> Unit) {
                     Box(modifier = Modifier.height(state.notes.size.dp).clickable { onSelect(state.notes.filter { it.isNew }) })
                     LaunchedEffect(run { state.drafts.size }) {}
+                    Box(modifier = (if (state.isReady) { audit(state.labels.size); Modifier } else Modifier).padding(state.items.size.dp))
+                    Box(modifier = Modifier.then((if (state.isReady) { audit(state.titles.size); Modifier } else Modifier).padding(8.dp)))
                 }
                 """.trimIndent(),
             )
 
         assertEquals(
-            listOf("state.notes.filter { it.isNew }", "state.drafts.size"),
+            listOf("state.notes.filter { it.isNew }", "state.drafts.size", "state.labels.size", "state.titles.size"),
             findings.map { it.entity.ktElement.text },
         )
+    }
+
+    @Test(timeout = 10_000)
+    fun resolvesALongRunOfModifierAliases() {
+        val aliases =
+            (1..2000).joinToString("\n") { index ->
+                "    val alias$index = if (ready) alias${index - 1}.padding(1.dp) else alias${index - 1}"
+            }
+        val findings =
+            rule.lint(
+                "@Composable\nfun Screen(state: State, ready: Boolean) {\n    val alias0 = Modifier\n$aliases\n" +
+                    "    Box(modifier = alias2000.height(state.notes.size.dp))\n}",
+            )
+
+        assertEquals(emptyList(), findings.map { it.entity.ktElement.text })
     }
 
     @Test
@@ -134,12 +151,41 @@ class ComposableDerivesStateTest {
                         val modifier = state.titles
                         Text(modifier.take(state.labels.size).toString())
                     }
+                    val mixedModifier = if (state.isReady) Modifier else state.titles
+                    Text(mixedModifier.equals(state.items.size).toString())
+                    val mixedWhen =
+                        when (state.mode) {
+                            Mode.Wide -> Modifier
+                            else -> state.titles
+                        }
+                    Text(mixedWhen.equals(state.notes.lastIndex).toString())
+                    val titlesOrExit = state.titles ?: return
+                    Text(titlesOrExit.equals(state.drafts.lastIndex).toString())
+                    val modifierPair = modifier to Modifier
+                    Text(modifierPair.equals(state.labels.lastIndex).toString())
+                    Text(modifier.toString().padStart(state.items.lastIndex))
+                    val modifierHash = modifier.hashCode() ?: return
+                    Text(modifierHash.coerceAtLeast(state.titles.size).toString())
+                    Text(modifier.let { it.toString() }.padStart(state.drafts.indices.last))
+                    Text(modifier.run { toString() }.padStart(state.labels.indices.last))
                 }
                 """.trimIndent(),
             )
 
         assertEquals(
-            listOf("state.notes.size", "state.drafts.size", "state.labels.size"),
+            listOf(
+                "state.notes.size",
+                "state.drafts.size",
+                "state.labels.size",
+                "state.items.size",
+                "state.notes.lastIndex",
+                "state.drafts.lastIndex",
+                "state.labels.lastIndex",
+                "state.items.lastIndex",
+                "state.titles.size",
+                "state.drafts.indices",
+                "state.labels.indices",
+            ),
             findings.map { it.entity.ktElement.text },
         )
     }
@@ -206,6 +252,7 @@ class ComposableDerivesStateTest {
                     state: ReaderViewModel.State,
                     modifier: Modifier = Modifier,
                     contentModifier: Modifier = Modifier,
+                    optionalModifier: Modifier? = null,
                 ) {
                     val collected by viewModel.state.collectAsStateWithLifecycle()
                     val holder = viewModel.state.collectAsState()
@@ -221,6 +268,44 @@ class ComposableDerivesStateTest {
                     val rowModifier = Modifier.fillMaxWidth()
                     val paddedModifier = rowModifier.padding(8.dp)
                     Box(modifier = paddedModifier.height(state.notes.size.dp))
+                    val enabledModifier = if (state.isReady) Modifier.fillMaxWidth() else Modifier
+                    Box(modifier = enabledModifier.height(state.notes.size.dp))
+                    val modeModifier =
+                        when (state.mode) {
+                            Mode.Wide -> { rowModifier.fillMaxWidth() }
+                            else -> (Modifier)
+                        }
+                    Box(modifier = modeModifier.height(state.notes.size.dp))
+                    val fallbackModifier = optionalModifier ?: Modifier
+                    Box(modifier = fallbackModifier.height(state.notes.size.dp))
+                    val requiredModifier = optionalModifier ?: throw IllegalStateException()
+                    Box(modifier = requiredModifier.height(state.notes.size.dp))
+                    val readyModifier = if (state.isReady) Modifier.fillMaxWidth() else return
+                    Box(modifier = readyModifier.height(state.notes.size.dp))
+                    val wideModifier =
+                        when (state.mode) {
+                            Mode.Wide -> Modifier.fillMaxWidth()
+                            else -> { return }
+                        }
+                    Box(modifier = wideModifier.height(state.notes.size.dp))
+                    val safeModifier = optionalModifier?.padding(state.notes.size.dp) ?: Modifier
+                    Box(modifier = safeModifier.height(state.notes.size.dp))
+                    val checkedModifier = if (state.isReady) Modifier else (throw IllegalStateException())
+                    Box(modifier = checkedModifier.height(state.notes.size.dp))
+                    val nullableModifier = (if (state.isReady) Modifier else null) ?: Modifier
+                    Box(modifier = nullableModifier.height(state.notes.size.dp))
+                    for (row in state.rows) {
+                        val visibleModifier = if (row.isVisible) Modifier else continue
+                        Box(modifier = visibleModifier.height(state.notes.size.dp))
+                        val shownModifier = if (row.isShown) Modifier else break
+                        Box(modifier = shownModifier.height(state.notes.size.dp))
+                    }
+                    Box(modifier = modifier.let { if (state.isReady) it.fillMaxWidth() else it }.height(state.notes.size.dp))
+                    Box(modifier = modifier.let { base -> base.padding(8.dp) }.height(state.notes.size.dp))
+                    Box(modifier = modifier.run { if (state.isReady) fillMaxWidth() else this }.height(state.notes.size.dp))
+                    Box(modifier = (modifier then Modifier.fillMaxWidth()).height(state.notes.size.dp))
+                    val errorModifier = if (state.isReady) Modifier else error("missing layout")
+                    Box(modifier = errorModifier.height(state.notes.size.dp))
                     LaunchedEffect(state.notes.size) { scroll() }
                     LazyColumn { items(state.notes.size) { Row() } }
                     state.notes.forEach { Note(it) }
