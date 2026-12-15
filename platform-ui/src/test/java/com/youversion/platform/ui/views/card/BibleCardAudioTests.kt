@@ -47,6 +47,7 @@ import com.youversion.platform.core.highlights.domain.BibleHighlightsRepository
 import com.youversion.platform.core.languages.domain.LanguageRepository
 import com.youversion.platform.ui.views.audio.BibleAudioPlaybackController
 import com.youversion.platform.ui.views.audio.BibleAudioPlaybackPhase
+import com.youversion.platform.ui.views.audio.BibleAudioTransport
 import com.youversion.platform.ui.views.audio.FakeBibleAudioPlayerFactory
 import com.youversion.platform.ui.views.audio.audioBible
 import com.youversion.platform.ui.views.audio.audioBiblePage
@@ -166,7 +167,7 @@ class BibleCardAudioTests {
         composeTestRule.waitForIdle()
     }
 
-    private val state: BibleAudioPlaybackController.State
+    private val state: BibleAudioTransport.State
         get() = playbackController.state.value
 
     @Test

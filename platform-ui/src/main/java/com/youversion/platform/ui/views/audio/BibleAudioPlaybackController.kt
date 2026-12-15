@@ -9,21 +9,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Where the active clip's playback is. */
-internal enum class BibleAudioPlaybackPhase {
-    /** Nothing is playing. */
-    Idle,
-
-    /** Play was tapped, and the audio has not started yet. */
-    Preparing,
-
-    /** The audio is playing. */
-    Playing,
-
-    /** The audio is paused and keeps its position. */
-    Paused,
-}
-
 /**
  * A change in an owner's playback.
  *
@@ -36,7 +21,7 @@ internal data class BibleAudioPlaybackEvent(
 ) {
     /** What changed in an owner's playback. */
     enum class Type {
-        /** A clip started playing from its start. */
+        /** A clip became audible for the first time. */
         Started,
 
         /** Playing audio paused, by the user or another app. */
@@ -54,38 +39,18 @@ internal data class BibleAudioPlaybackEvent(
 }
 
 /**
- * Plays one Bible audio clip at a time, for one owner, such as a `BibleCard`.
+ * Plays one Bible audio clip at a time, for one owner, such as a `BibleCard` or the reader.
  *
  * Starting a clip for another owner stops the clip that was playing. Call every function on the main thread.
  */
 internal class BibleAudioPlaybackController(
     private val playerFactory: BibleAudioPlayerFactory,
-) {
-    /**
-     * The active owner's playback.
-     *
-     * @property activeOwnerId The owner whose clip is loaded, or `null` when nothing is.
-     * @property phase Where the clip's playback is.
-     * @property progress How far through the clip playback is, from `0` to `1`, or `null` before it starts.
-     * @property positionMilliseconds Where playback is in the chapter audio, or `null` before it starts.
-     */
-    data class State(
-        val activeOwnerId: String? = null,
-        val phase: BibleAudioPlaybackPhase = BibleAudioPlaybackPhase.Idle,
-        val progress: Float? = null,
-        val positionMilliseconds: Long? = null,
-    ) {
-        /** Whether the owner asked to hear audio that has not paused or ended, so its button shows Pause. */
-        val isPlaybackRequested: Boolean
-            get() = phase == BibleAudioPlaybackPhase.Preparing || phase == BibleAudioPlaybackPhase.Playing
-    }
-
-    private val mutableState = MutableStateFlow(State())
+) : BibleAudioTransport {
+    private val mutableState = MutableStateFlow(BibleAudioTransport.State())
     private val mutableEvents = MutableSharedFlow<BibleAudioPlaybackEvent>(extraBufferCapacity = EVENT_BUFFER_SIZE)
     private var session: Session? = null
 
-    /** The active owner's playback. */
-    val state: StateFlow<State> = mutableState.asStateFlow()
+    override val state: StateFlow<BibleAudioTransport.State> = mutableState.asStateFlow()
 
     /** Each start, pause, resume, completion, and stop, in order. */
     val events: SharedFlow<BibleAudioPlaybackEvent> = mutableEvents.asSharedFlow()
@@ -93,8 +58,8 @@ internal class BibleAudioPlaybackController(
     /**
      * Pauses [ownerId]'s playing clip, plays its paused [clip] on, or plays [clip] from its start.
      *
-     * Playing a new clip first stops any other owner's. [onStarted] is called each time audio starts or resumes, and
-     * [onStopped] each time audio that started pauses, ends, or stops.
+     * Tapping before the audio starts cancels it. Playing a new clip first stops any other owner's. [onStarted] is
+     * called each time audio starts or resumes, and [onStopped] each time audio that started pauses, ends, or stops.
      *
      * @param scopeId The scope whose [stopScope] also stops this clip.
      */
@@ -109,15 +74,67 @@ internal class BibleAudioPlaybackController(
         if (current != null && current.ownerId == ownerId && current.clip == clip) {
             current.onStarted = onStarted
             current.onStopped = onStopped
-            if (mutableState.value.isPlaybackRequested) pause(current) else resume(current)
+            when {
+                !mutableState.value.isPlaybackRequested -> resume(current)
+                current.hasPlayed -> pause(current)
+                else -> endPlayback()
+            }
             return
         }
         endPlayback()
         if (session != null) return
-        val started = Session(ownerId, scopeId, clip, onStarted, onStopped)
+        val started = Session(ownerId, scopeId, clip, onStarted, onStopped, onCompleted = null)
         session = started
-        mutableState.value = State(activeOwnerId = ownerId, phase = BibleAudioPlaybackPhase.Preparing)
-        started.player.start()
+        mutableState.value =
+            BibleAudioTransport.State(activeOwnerId = ownerId, phase = BibleAudioPlaybackPhase.Preparing)
+        started.player.start(clip.startMilliseconds, isSoundRequested = true)
+    }
+
+    override fun play(
+        recording: BibleAudioChapterRecording,
+        positionMilliseconds: Long,
+        isSoundRequested: Boolean,
+        ownerId: String,
+        scopeId: String,
+        onCompleted: () -> Unit,
+    ) {
+        endPlayback()
+        if (session != null) return
+        val clip = recording.clip
+        val startMilliseconds = positionMilliseconds.coerceIn(clip.startMilliseconds, clip.endMilliseconds)
+        val started = Session(ownerId, scopeId, clip, onStarted = null, onStopped = null, onCompleted = onCompleted)
+        session = started
+        mutableState.value =
+            BibleAudioTransport.State(
+                activeOwnerId = ownerId,
+                phase = if (isSoundRequested) BibleAudioPlaybackPhase.Preparing else BibleAudioPlaybackPhase.Paused,
+                progress = clip.progress(startMilliseconds),
+                positionMilliseconds = startMilliseconds,
+            )
+        started.player.start(startMilliseconds, isSoundRequested)
+    }
+
+    override fun pause(ownerId: String) {
+        val current = session ?: return
+        if (current.ownerId == ownerId && mutableState.value.isPlaybackRequested) pause(current)
+    }
+
+    override fun resume(ownerId: String) {
+        val current = session ?: return
+        if (current.ownerId == ownerId && mutableState.value.phase == BibleAudioPlaybackPhase.Paused) resume(current)
+    }
+
+    override fun seek(
+        ownerId: String,
+        positionMilliseconds: Long,
+    ) {
+        val current = session ?: return
+        if (current.ownerId != ownerId) return
+        val clip = current.clip
+        val seekMilliseconds = positionMilliseconds.coerceIn(clip.startMilliseconds, clip.endMilliseconds)
+        current.player.seekTo(seekMilliseconds)
+        mutableState.value =
+            mutableState.value.copy(progress = clip.progress(seekMilliseconds), positionMilliseconds = seekMilliseconds)
     }
 
     /**
@@ -137,8 +154,7 @@ internal class BibleAudioPlaybackController(
         current.onStopped = onStopped
     }
 
-    /** Stops [ownerId]'s clip. Another owner's clip keeps playing. */
-    fun stop(ownerId: String) {
+    override fun stop(ownerId: String) {
         if (session?.ownerId == ownerId) endPlayback()
     }
 
@@ -148,10 +164,6 @@ internal class BibleAudioPlaybackController(
     }
 
     private fun pause(current: Session) {
-        if (!current.hasPlayed) {
-            endPlayback()
-            return
-        }
         val shouldReportPause = mutableState.value.phase == BibleAudioPlaybackPhase.Playing
         current.player.pause()
         mutableState.value = mutableState.value.copy(phase = BibleAudioPlaybackPhase.Paused)
@@ -167,7 +179,9 @@ internal class BibleAudioPlaybackController(
     }
 
     private fun onPlaying(current: Session) {
-        if (mutableState.value.phase != BibleAudioPlaybackPhase.Preparing) return
+        val phase = mutableState.value.phase
+        if (phase == BibleAudioPlaybackPhase.Paused) current.player.pause()
+        if (phase != BibleAudioPlaybackPhase.Preparing) return
         val type = if (current.hasPlayed) BibleAudioPlaybackEvent.Type.Resumed else BibleAudioPlaybackEvent.Type.Started
         current.hasPlayed = true
         mutableState.value =
@@ -189,7 +203,7 @@ internal class BibleAudioPlaybackController(
         val clampedMilliseconds = positionMilliseconds.coerceIn(clip.startMilliseconds, clip.endMilliseconds)
         mutableState.value =
             mutableState.value.copy(
-                progress = (clampedMilliseconds - clip.startMilliseconds).toFloat() / clip.durationMilliseconds,
+                progress = clip.progress(clampedMilliseconds),
                 positionMilliseconds = clampedMilliseconds,
             )
     }
@@ -198,9 +212,10 @@ internal class BibleAudioPlaybackController(
         val shouldReportStop = mutableState.value.phase == BibleAudioPlaybackPhase.Playing
         session = null
         current.player.release()
-        mutableState.value = State()
+        mutableState.value = BibleAudioTransport.State()
         mutableEvents.tryEmit(BibleAudioPlaybackEvent(current.ownerId, BibleAudioPlaybackEvent.Type.Completed))
         if (shouldReportStop) current.onStopped?.invoke()
+        current.onCompleted?.invoke()
     }
 
     private fun endPlayback() {
@@ -208,7 +223,7 @@ internal class BibleAudioPlaybackController(
         val shouldReportStop = mutableState.value.phase == BibleAudioPlaybackPhase.Playing
         session = null
         ended.player.release()
-        mutableState.value = State()
+        mutableState.value = BibleAudioTransport.State()
         if (ended.hasPlayed) {
             mutableEvents.tryEmit(BibleAudioPlaybackEvent(ended.ownerId, BibleAudioPlaybackEvent.Type.Stopped))
         }
@@ -221,6 +236,7 @@ internal class BibleAudioPlaybackController(
         val clip: BibleAudioClip,
         var onStarted: (() -> Unit)?,
         var onStopped: (() -> Unit)?,
+        val onCompleted: (() -> Unit)?,
     ) : BibleAudioPlayerListener {
         val player: BibleAudioPlayer = playerFactory.create(clip, this)
         var hasPlayed = false
@@ -248,6 +264,9 @@ internal class BibleAudioPlaybackController(
             if (isActive) endPlayback()
         }
     }
+
+    private fun BibleAudioClip.progress(positionMilliseconds: Long): Float =
+        (positionMilliseconds - startMilliseconds).toFloat() / durationMilliseconds
 
     companion object {
         private const val EVENT_BUFFER_SIZE = 64

@@ -1,5 +1,6 @@
 package com.youversion.platform.ui.views.audio
 
+import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.ui.views.audio.BibleAudioPlaybackEvent.Type
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
@@ -20,8 +21,18 @@ class BibleAudioPlaybackControllerTests {
     private val clip = BibleAudioClip("https://example.test/a.mp3", "mp3", 1_000, 5_000)
     private val otherClip = BibleAudioClip("https://example.test/b.mp3", "mp3", 0, 2_000)
     private val callbacks = mutableListOf<String>()
+    private val recording =
+        BibleAudioChapterRecording(
+            id = "niv",
+            title = "NIV",
+            isDramatized = false,
+            copyright = null,
+            reference = BibleReference(111, "GEN", 1),
+            clip = clip,
+            verses = emptyList(),
+        )
 
-    private val state: BibleAudioPlaybackController.State
+    private val state: BibleAudioTransport.State
         get() = controller.state.value
 
     private fun TestScope.recordEvents(): List<BibleAudioPlaybackEvent> {
@@ -193,7 +204,7 @@ class BibleAudioPlaybackControllerTests {
 
             factory.latest.listener.onCompleted()
 
-            assertEquals(BibleAudioPlaybackController.State(), state)
+            assertEquals(BibleAudioTransport.State(), state)
             assertTrue(factory.latest.isReleased)
             assertEquals(listOf("card-a started", "card-a stopped"), callbacks)
             assertEquals(listOf(Type.Started, Type.Completed), events.map { it.type })
@@ -232,7 +243,7 @@ class BibleAudioPlaybackControllerTests {
 
             toggle()
 
-            assertEquals(BibleAudioPlaybackController.State(), state)
+            assertEquals(BibleAudioTransport.State(), state)
             assertTrue(factory.latest.isReleased)
             assertTrue(callbacks.isEmpty())
             assertTrue(events.isEmpty())
@@ -331,7 +342,7 @@ class BibleAudioPlaybackControllerTests {
             assertEquals(BibleAudioPlaybackPhase.Playing, state.phase)
 
             controller.stop(ownerId = "card-a")
-            assertEquals(BibleAudioPlaybackController.State(), state)
+            assertEquals(BibleAudioTransport.State(), state)
             assertTrue(factory.latest.isReleased)
             assertEquals(listOf("card-a started", "card-a stopped"), callbacks)
             assertEquals(listOf(Type.Started, Type.Stopped), events.map { it.type })
@@ -354,7 +365,7 @@ class BibleAudioPlaybackControllerTests {
         controller.stop(ownerId = "card-a")
         controller.stopScope(scopeId = "scope-1")
 
-        assertEquals(BibleAudioPlaybackController.State(), state)
+        assertEquals(BibleAudioTransport.State(), state)
         assertTrue(factory.players.isEmpty())
     }
 
@@ -384,7 +395,7 @@ class BibleAudioPlaybackControllerTests {
 
             factory.latest.listener.onError()
 
-            assertEquals(BibleAudioPlaybackController.State(), state)
+            assertEquals(BibleAudioTransport.State(), state)
             assertTrue(factory.latest.isReleased)
             assertEquals(listOf("card-a started", "card-a stopped"), callbacks)
             assertEquals(listOf(Type.Started, Type.Stopped), events.map { it.type })
@@ -398,7 +409,7 @@ class BibleAudioPlaybackControllerTests {
 
             factory.latest.listener.onError()
 
-            assertEquals(BibleAudioPlaybackController.State(), state)
+            assertEquals(BibleAudioTransport.State(), state)
             assertTrue(factory.latest.isReleased)
             assertTrue(callbacks.isEmpty())
             assertTrue(events.isEmpty())
@@ -412,5 +423,186 @@ class BibleAudioPlaybackControllerTests {
         controller.toggle(clip, "card-a", "scope-1", onStarted = null, onStopped = null)
 
         assertEquals(BibleAudioPlaybackPhase.Paused, state.phase)
+    }
+
+    private fun play(
+        positionMilliseconds: Long = 1_000,
+        isSoundRequested: Boolean = true,
+        ownerId: String = "reader",
+    ) {
+        controller.play(recording, positionMilliseconds, isSoundRequested, ownerId, "reader-scope") {
+            callbacks += "$ownerId completed"
+        }
+    }
+
+    @Test
+    fun `play loads the recording at the position inside its span`() {
+        play(positionMilliseconds = 3_000)
+
+        assertEquals(BibleAudioTransport.State("reader", BibleAudioPlaybackPhase.Preparing, 0.5f, 3_000), state)
+        assertEquals(clip, factory.latest.clip)
+        assertEquals(3_000, factory.latest.startPositionMilliseconds)
+        assertEquals(true, factory.latest.isSoundRequestedAtStart)
+    }
+
+    @Test
+    fun `play keeps a position outside the span at its edge`() {
+        play(positionMilliseconds = 0)
+        assertEquals(1_000, factory.latest.startPositionMilliseconds)
+
+        play(positionMilliseconds = 9_000)
+        assertEquals(5_000, factory.latest.startPositionMilliseconds)
+    }
+
+    @Test
+    fun `play without sound prepares paused and a late ready stays silent`() =
+        runTest {
+            val events = recordEvents()
+            play(isSoundRequested = false)
+
+            factory.latest.listener.onPlaying()
+
+            assertEquals(BibleAudioPlaybackPhase.Paused, state.phase)
+            assertFalse(state.isPlaybackRequested)
+            assertEquals(false, factory.latest.isSoundRequestedAtStart)
+            assertEquals(listOf("start", "pause"), factory.latest.calls)
+            assertTrue(events.isEmpty())
+        }
+
+    @Test
+    fun `pausing before the audio starts keeps it silent when it becomes ready`() =
+        runTest {
+            val events = recordEvents()
+            play()
+
+            controller.pause("reader")
+            factory.latest.listener.onPlaying()
+
+            assertEquals(BibleAudioPlaybackPhase.Paused, state.phase)
+            assertEquals("reader", state.activeOwnerId)
+            assertEquals(listOf("start", "pause", "pause"), factory.latest.calls)
+            assertTrue(events.isEmpty())
+        }
+
+    @Test
+    fun `resuming audio paused before it started plays it`() =
+        runTest {
+            val events = recordEvents()
+            play()
+            controller.pause("reader")
+
+            controller.resume("reader")
+            factory.latest.listener.onPlaying()
+
+            assertEquals(BibleAudioPlaybackPhase.Playing, state.phase)
+            assertEquals(listOf("start", "pause", "resume"), factory.latest.calls)
+            assertEquals(listOf(BibleAudioPlaybackEvent("reader", Type.Started)), events)
+        }
+
+    @Test
+    fun `seeking while playing moves the position and keeps playing`() {
+        play()
+        factory.latest.listener.onPlaying()
+
+        controller.seek("reader", 4_000)
+
+        assertEquals(BibleAudioPlaybackPhase.Playing, state.phase)
+        assertEquals(4_000, state.positionMilliseconds)
+        assertEquals(0.75f, state.progress)
+        assertEquals(listOf(4_000L), factory.latest.seekPositions)
+    }
+
+    @Test
+    fun `seeking while paused moves the position and stays silent`() {
+        play()
+        factory.latest.listener.onPlaying()
+        controller.pause("reader")
+
+        controller.seek("reader", 9_000)
+
+        assertEquals(BibleAudioPlaybackPhase.Paused, state.phase)
+        assertEquals(5_000, state.positionMilliseconds)
+        assertEquals(listOf("start", "pause", "seek"), factory.latest.calls)
+    }
+
+    @Test
+    fun `pause, resume, and seek do nothing for another owner`() {
+        toggle()
+        factory.latest.listener.onPlaying()
+
+        controller.pause("reader")
+        controller.seek("reader", 2_000)
+        controller.resume("reader")
+
+        assertEquals("card-a", state.activeOwnerId)
+        assertEquals(BibleAudioPlaybackPhase.Playing, state.phase)
+        assertEquals(listOf("start"), factory.latest.calls)
+    }
+
+    @Test
+    fun `reader play stops a playing card`() {
+        toggle()
+        val card = factory.latest
+        card.listener.onPlaying()
+
+        play()
+
+        assertTrue(card.isReleased)
+        assertEquals("reader", state.activeOwnerId)
+        assertEquals(listOf("card-a started", "card-a stopped"), callbacks)
+    }
+
+    @Test
+    fun `a card that starts before the reader's audio plays takes the player`() {
+        play()
+        val reader = factory.latest
+
+        toggle()
+        reader.listener.onPlaying()
+        reader.listener.onCompleted()
+
+        assertTrue(reader.isReleased)
+        assertEquals("card-a", state.activeOwnerId)
+        assertEquals(BibleAudioPlaybackPhase.Preparing, state.phase)
+        assertTrue(callbacks.isEmpty())
+    }
+
+    @Test
+    fun `card play stops the reader and stopping the reader afterwards leaves the card playing`() {
+        play()
+        factory.latest.listener.onPlaying()
+        toggle()
+        factory.latest.listener.onPlaying()
+
+        controller.stop("reader")
+
+        assertEquals("card-a", state.activeOwnerId)
+        assertEquals(BibleAudioPlaybackPhase.Playing, state.phase)
+        assertFalse(factory.latest.isReleased)
+    }
+
+    @Test
+    fun `audio that plays to its end calls the completion callback once`() {
+        play()
+        val reader = factory.latest
+        reader.listener.onPlaying()
+
+        reader.listener.onCompleted()
+        reader.listener.onCompleted()
+
+        assertEquals(BibleAudioTransport.State(), state)
+        assertEquals(listOf("reader completed"), callbacks)
+    }
+
+    @Test
+    fun `audio stopped before its end does not call the completion callback`() {
+        play()
+        val reader = factory.latest
+        reader.listener.onPlaying()
+
+        controller.stop("reader")
+        reader.listener.onCompleted()
+
+        assertTrue(callbacks.isEmpty())
     }
 }

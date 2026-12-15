@@ -18,12 +18,20 @@ internal class FakeBibleAudioPlayer(
     val listener: BibleAudioPlayerListener,
 ) : BibleAudioPlayer {
     val calls = mutableListOf<String>()
+    var startPositionMilliseconds: Long? = null
+    var isSoundRequestedAtStart: Boolean? = null
+    val seekPositions = mutableListOf<Long>()
 
     val isReleased: Boolean
         get() = "release" in calls
 
-    override fun start() {
+    override fun start(
+        positionMilliseconds: Long,
+        isSoundRequested: Boolean,
+    ) {
         calls += "start"
+        startPositionMilliseconds = positionMilliseconds
+        isSoundRequestedAtStart = isSoundRequested
     }
 
     override fun pause() {
@@ -32,6 +40,11 @@ internal class FakeBibleAudioPlayer(
 
     override fun resume() {
         calls += "resume"
+    }
+
+    override fun seekTo(positionMilliseconds: Long) {
+        calls += "seek"
+        seekPositions += positionMilliseconds
     }
 
     override fun release() {

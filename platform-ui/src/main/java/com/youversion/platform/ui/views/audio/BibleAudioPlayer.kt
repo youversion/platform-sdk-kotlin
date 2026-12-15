@@ -31,14 +31,24 @@ internal interface BibleAudioPlayerListener {
 
 /** Plays one [BibleAudioClip]. Call every function on the main thread. */
 internal interface BibleAudioPlayer {
-    /** Loads the clip and plays it from its start. */
-    fun start()
+    /**
+     * Loads the clip at [positionMilliseconds] in the chapter audio, and plays it when [isSoundRequested].
+     *
+     * Prepared without sound, the player stays silent until [resume].
+     */
+    fun start(
+        positionMilliseconds: Long,
+        isSoundRequested: Boolean,
+    )
 
     /** Pauses, keeping the position. */
     fun pause()
 
     /** Plays on from the position where [pause] stopped. */
     fun resume()
+
+    /** Moves to [positionMilliseconds] in the chapter audio, playing or paused as before. */
+    fun seekTo(positionMilliseconds: Long)
 
     /** Stops playback and frees the player. The player is not used again. */
     fun release()
@@ -78,7 +88,7 @@ internal class ExoPlayerBibleAudioPlayerFactory(
 }
 
 /**
- * Plays a [BibleAudioClip] with Media3, from its start to its end in the chapter audio.
+ * Plays a [BibleAudioClip] with Media3, from a position inside it to its end in the chapter audio.
  *
  * The media ends at the clip's end, so playback stops there even when the main thread is busy. While audio is
  * playing, the position is reported from player events and a poll of at most 250 milliseconds. The next poll arrives
@@ -105,7 +115,10 @@ internal class ExoPlayerBibleAudioPlayer(
     private var hasCheckedMediaLength = false
     private var hasFinished = false
 
-    override fun start() {
+    override fun start(
+        positionMilliseconds: Long,
+        isSoundRequested: Boolean,
+    ) {
         player.addListener(this)
         val mediaItem =
             MediaItem
@@ -118,9 +131,9 @@ internal class ExoPlayerBibleAudioPlayer(
                         .build(),
                 ).apply { if (clip.format == HLS_FORMAT) setMimeType(MimeTypes.APPLICATION_M3U8) }
                 .build()
-        player.setMediaItem(mediaItem, clip.startMilliseconds)
+        player.setMediaItem(mediaItem, positionMilliseconds)
         player.prepare()
-        player.playWhenReady = true
+        player.playWhenReady = isSoundRequested
     }
 
     override fun pause() {
@@ -130,6 +143,10 @@ internal class ExoPlayerBibleAudioPlayer(
 
     override fun resume() {
         player.play()
+    }
+
+    override fun seekTo(positionMilliseconds: Long) {
+        player.seekTo(positionMilliseconds)
     }
 
     override fun release() {
