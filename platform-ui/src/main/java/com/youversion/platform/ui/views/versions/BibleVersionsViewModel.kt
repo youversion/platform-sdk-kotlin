@@ -26,8 +26,9 @@ import kotlinx.coroutines.launch
 
 /**
  * @param onVersionChange called when the user has chosen a new version (or their first). A later change the host
- *   makes to the initial version updates [State.currentVersion] and does not call this. The caller should ensure
- *   their current reference exists in this new version and choose a new one if not.
+ *   makes to the initial version updates [State.currentVersion] and does not call this when that version loads. It
+ *   does call this when that version cannot load and a fallback is shown instead. The caller should ensure their
+ *   current reference exists in this new version and choose a new one if not.
  */
 @PlatformInternalApi
 public class BibleVersionsViewModel(
@@ -76,9 +77,9 @@ public class BibleVersionsViewModel(
             }
         }
         if (loadedVersion != null && loadedVersion.isPermittedByConfiguration()) {
-            setCurrentVersion(loadedVersion, reportsChoice)
+            setCurrentVersion(loadedVersion, reportsChoice, requestedVersionId = versionId)
         } else {
-            selectFallbackVersion(reportsChoice)
+            selectFallbackVersion(reportsChoice, requestedVersionId = versionId)
         }
     }
 
@@ -91,18 +92,23 @@ public class BibleVersionsViewModel(
     private fun setCurrentVersion(
         version: BibleVersion,
         reportsChoice: Boolean,
+        requestedVersionId: Int? = version.id,
     ) {
         val isNewChoice = _state.value.currentVersion?.id != version.id
+        val isFallbackForRequest = requestedVersionId != null && version.id != requestedVersionId
         versionJob?.cancel()
         versionJob = null
-        requestedVersionId = version.id
+        this.requestedVersionId = version.id
         _state.update { it.copy(currentVersion = version) }
-        if (!reportsChoice || !isNewChoice) return
+        if ((!reportsChoice || !isNewChoice) && !isFallbackForRequest) return
         onVersionChange(version)
         viewModelScope.launch { versionChoices.send(VersionChosen(version)) }
     }
 
-    private suspend fun selectFallbackVersion(reportsChoice: Boolean) {
+    private suspend fun selectFallbackVersion(
+        reportsChoice: Boolean,
+        requestedVersionId: Int? = null,
+    ) {
         val fallbackId = acceptableFallbackVersionId()
         val version =
             fallbackId?.let {
@@ -118,7 +124,7 @@ public class BibleVersionsViewModel(
             // TODO: navigate to the VersionsScreen so user can select a version.
             return
         }
-        setCurrentVersion(version, reportsChoice)
+        setCurrentVersion(version, reportsChoice, requestedVersionId)
     }
 
     private suspend fun acceptableFallbackVersionId(): Int? {

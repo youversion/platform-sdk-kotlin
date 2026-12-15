@@ -204,7 +204,14 @@ public fun BibleCard(
         val state by viewModel.state.collectAsStateWithLifecycle()
         val reportedAudioOptions = remember { mutableStateOf(audioOptions) }
         SideEffect {
-            if (audioOptions != null) reportedAudioOptions.value = audioOptions
+            val options = audioOptions ?: return@SideEffect
+            reportedAudioOptions.value = options
+            viewModel.onAction(
+                BibleCardViewModel.Action.ReplacePlaybackCallbacks(
+                    onPlaybackStarted = options.onPlaybackStarted,
+                    onPlaybackStopped = options.onPlaybackStopped,
+                ),
+            )
         }
 
         ObserveAsEvents(viewModel.events) { event ->

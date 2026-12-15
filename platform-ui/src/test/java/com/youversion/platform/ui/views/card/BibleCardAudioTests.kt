@@ -346,6 +346,38 @@ class BibleCardAudioTests {
     }
 
     @Test
+    fun `a card that leaves a playback scope completes with its latest callbacks`() {
+        var callbackName by mutableStateOf("first")
+        var isShowingCard by mutableStateOf(true)
+        composeTestRule.setContent {
+            MaterialTheme {
+                BibleCardAudioPlaybackScope {
+                    if (isShowingCard) {
+                        BibleCard(
+                            reference = genesis1v1,
+                            version = testBibleVersion,
+                            audioOptions = audioOptions(callbackName),
+                        )
+                    }
+                }
+            }
+        }
+        waitForAudioButtons()
+        startPlaying()
+
+        callbackName = "returned"
+        composeTestRule.waitForIdle()
+        isShowingCard = false
+        composeTestRule.waitForIdle()
+        composeTestRule.runOnIdle { playerFactory.latest.listener.onCompleted() }
+        composeTestRule.waitForIdle()
+
+        assertEquals(BibleAudioPlaybackPhase.Idle, state.phase)
+        assertEquals(listOf("first started", "returned stopped"), callbacks)
+        coVerify(exactly = 1) { audioBiblesApi.audioBibles(versionId = 1, pageSize = 99, pageToken = null) }
+    }
+
+    @Test
     fun `inside a playback scope a card that scrolls back keeps playing`() {
         composeTestRule.setContent {
             MaterialTheme {

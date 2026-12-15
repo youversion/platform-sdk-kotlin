@@ -142,6 +142,52 @@ class BibleVersionsViewModelTest {
         }
 
     @Test
+    fun `a host version that cannot load reports the fallback`() =
+        runTest(testDispatcher) {
+            val first = BibleVersion(id = 1, abbreviation = "KJV", languageTag = "en")
+            val fallback = BibleVersion(id = 77, abbreviation = "D", languageTag = "en")
+            every { bibleVersionRepository.downloadedVersions } returns listOf(77)
+            coEvery { bibleVersionRepository.version(id = 1) } returns first
+            coEvery { bibleVersionRepository.version(id = 99) } throws RuntimeException("missing")
+            coEvery { bibleVersionRepository.version(id = 77) } returns fallback
+            val receivedVersionIds = mutableListOf<Int>()
+            val viewModel = createViewModel(initialVersionId = 1, onVersionChange = { receivedVersionIds += it.id })
+            advanceUntilIdle()
+
+            viewModel.onAction(SyncInitialVersion(99))
+            advanceUntilIdle()
+
+            assertEquals(listOf(1, 77), receivedVersionIds)
+            assertEquals(
+                77,
+                viewModel.state.value.currentVersion
+                    ?.id,
+            )
+        }
+
+    @Test
+    fun `a host version that cannot load reports the fallback already on the pill`() =
+        runTest(testDispatcher) {
+            val first = BibleVersion(id = 1, abbreviation = "KJV", languageTag = "en")
+            every { bibleVersionRepository.downloadedVersions } returns listOf(1)
+            coEvery { bibleVersionRepository.version(id = 1) } returns first
+            coEvery { bibleVersionRepository.version(id = 99) } throws RuntimeException("missing")
+            val receivedVersionIds = mutableListOf<Int>()
+            val viewModel = createViewModel(initialVersionId = 1, onVersionChange = { receivedVersionIds += it.id })
+            advanceUntilIdle()
+
+            viewModel.onAction(SyncInitialVersion(99))
+            advanceUntilIdle()
+
+            assertEquals(listOf(1, 1), receivedVersionIds)
+            assertEquals(
+                1,
+                viewModel.state.value.currentVersion
+                    ?.id,
+            )
+        }
+
+    @Test
     fun `loadVersion does not fire onVersionChange when repository throws`() =
         runTest(testDispatcher) {
             coEvery { bibleVersionRepository.version(id = 42) } coAnswers { throw RuntimeException("boom") }

@@ -90,6 +90,10 @@ internal class BibleCardViewModel(
                 )
             }
 
+            is Action.ReplacePlaybackCallbacks -> {
+                replacePlaybackCallbacks(action.onPlaybackStarted, action.onPlaybackStopped)
+            }
+
             is Action.ToggleAudio -> {
                 toggleAudio(action.scopeId)
             }
@@ -178,6 +182,14 @@ internal class BibleCardViewModel(
         audioBibleSelection = selection
         if (isSameConfiguration && (!isEnabled || _state.value.availableAudioClip != null)) return
         startAudioLookup()
+    }
+
+    private fun replacePlaybackCallbacks(
+        onStarted: (() -> Unit)?,
+        onStopped: (() -> Unit)?,
+    ) {
+        if (onStarted != null) onPlaybackStarted = onStarted
+        if (onStopped != null) onPlaybackStopped = onStopped
     }
 
     private fun cancelAudioLookup() {
@@ -335,6 +347,15 @@ internal class BibleCardViewModel(
         data class SyncInputs(
             val reference: BibleReference,
             val bibleVersion: BibleVersion?,
+        ) : Action
+
+        /**
+         * Remember [onPlaybackStarted] and [onPlaybackStopped] for a stop that happens after this card has left
+         * composition. Does not look up audio again.
+         */
+        data class ReplacePlaybackCallbacks(
+            val onPlaybackStarted: (() -> Unit)?,
+            val onPlaybackStopped: (() -> Unit)?,
         ) : Action
 
         /**
