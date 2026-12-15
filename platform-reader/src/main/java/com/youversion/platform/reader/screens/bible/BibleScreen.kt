@@ -51,6 +51,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -67,6 +68,9 @@ import com.youversion.platform.reader.BibleReaderSearchViewModel
 import com.youversion.platform.reader.BibleReaderVerseAction
 import com.youversion.platform.reader.BibleReaderViewModel
 import com.youversion.platform.reader.R
+import com.youversion.platform.reader.audio.ReaderLyrics
+import com.youversion.platform.reader.audio.ReaderLyricsPhase
+import com.youversion.platform.reader.audio.ReaderLyricsViewModel
 import com.youversion.platform.reader.components.BibleReaderBanner
 import com.youversion.platform.reader.components.BibleReaderBannerType
 import com.youversion.platform.reader.components.BibleReaderHeader
@@ -95,8 +99,10 @@ import com.youversion.platform.ui.views.bibleTextBlocks
 import com.youversion.platform.ui.views.rememberBibleNoteIndicators
 import com.youversion.platform.ui.views.rememberBibleTextBlocksState
 import com.youversion.platform.ui.views.rememberBibleTextLayoutState
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -117,8 +123,12 @@ internal fun BibleScreen(
     onReferencesClick: () -> Unit,
     onVersionsClick: () -> Unit,
     onFontsClick: () -> Unit,
+    lyricsViewModel: ReaderLyricsViewModel? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val lyricsState = lyricsViewModel?.state?.collectAsStateWithLifecycle()?.value
+    val isLyricsOpen = lyricsState?.phase is ReaderLyricsPhase.Active
+    lyricsViewModel?.let { SyncReaderLyrics(viewModel, it) }
 
     val signInViewModel = viewModel<SignInViewModel>()
     val signInState by signInViewModel.state.collectAsStateWithLifecycle()
@@ -371,6 +381,7 @@ internal fun BibleScreen(
 
     Box {
         BottomSheetScaffold(
+            modifier = if (isLyricsOpen) Modifier.clearAndSetSemantics {} else Modifier,
             scaffoldState = scaffoldState,
             sheetContent = {
                 Column(
@@ -593,6 +604,10 @@ internal fun BibleScreen(
                                     )
                                 },
                                 onNextChapter = { viewModel.onAction(BibleReaderViewModel.Action.GoToNextChapter) },
+                                onPlayAudio =
+                                    lyricsViewModel
+                                        ?.takeIf { lyricsState?.showsOpenButton == true }
+                                        ?.let { lyrics -> { lyrics.onAction(ReaderLyricsViewModel.Action.Open) } },
                                 bottomBarScrollBehavior = bottomBar?.let { bottomScrollBehavior },
                                 scrollBehavior = passageSelectionScrollBehavior,
                             )
@@ -770,6 +785,40 @@ internal fun BibleScreen(
                         .align(Alignment.TopCenter)
                         .padding(top = 8.dp),
             )
+        }
+
+        lyricsViewModel?.let { ReaderLyrics(it) }
+    }
+}
+
+/**
+ * Keeps [lyrics] told which reference [reader] shows, and shows each chapter [lyrics] asks for without a book intro.
+ *
+ * A requested chapter is reported straight back, so a reader whose state ends where it began, as after quick steps to
+ * the next chapter and back, still starts that chapter's load.
+ */
+@Composable
+private fun SyncReaderLyrics(
+    reader: BibleReaderViewModel,
+    lyrics: ReaderLyricsViewModel,
+) {
+    LaunchedEffect(reader, lyrics) {
+        reader.state
+            .map { it.audioReference to it.bibleVersion }
+            .distinctUntilChanged()
+            .collect { (reference, version) ->
+                lyrics.onAction(ReaderLyricsViewModel.Action.SyncReader(reference, version))
+            }
+    }
+    LaunchedEffect(reader, lyrics) {
+        lyrics.events.collect { event ->
+            when (event) {
+                is ReaderLyricsViewModel.Event.OpenChapter -> {
+                    reader.onAction(BibleReaderViewModel.Action.SelectReference(event.reference))
+                    val shown = reader.state.value
+                    lyrics.onAction(ReaderLyricsViewModel.Action.SyncReader(shown.audioReference, shown.bibleVersion))
+                }
+            }
         }
     }
 }

@@ -2,6 +2,7 @@ package com.youversion.platform.reader.di
 
 import android.content.ClipboardManager
 import android.content.Context
+import com.youversion.platform.core.audiobibles.models.AudioBibleSelection
 import com.youversion.platform.core.bibles.domain.BibleChapterRepository
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.bibles.domain.BibleVersionRepository
@@ -9,6 +10,10 @@ import com.youversion.platform.core.domain.Storage
 import com.youversion.platform.core.highlights.domain.BibleHighlightsRepository
 import com.youversion.platform.core.languages.domain.LanguageRepository
 import com.youversion.platform.reader.BibleReaderViewModel
+import com.youversion.platform.reader.audio.Availability
+import com.youversion.platform.reader.audio.FakeBibleAudioTransport
+import com.youversion.platform.reader.audio.ReaderLyricsPhase
+import com.youversion.platform.reader.audio.ReaderLyricsViewModel
 import com.youversion.platform.reader.domain.BibleReaderRepository
 import com.youversion.platform.reader.domain.CopyManager
 import com.youversion.platform.reader.domain.SearchRepository
@@ -147,6 +152,19 @@ class PlatformReaderKoinModuleTest {
         val viewModel = koin.get<BibleReaderViewModel> { parametersOf(reference, null) }
 
         assertEquals("GEN", viewModel.state.value.bibleReference.bookUSFM)
+    }
+
+    @Test
+    fun `ReaderLyricsViewModel resolves with the transport and an optional selection`() {
+        val koin = createKoin()
+        val transport = FakeBibleAudioTransport()
+        val selection: AudioBibleSelection = { _, audioBibles -> audioBibles }
+
+        val withSelection = koin.get<ReaderLyricsViewModel> { parametersOf(transport, selection) }
+        val withoutSelection = koin.get<ReaderLyricsViewModel> { parametersOf(transport, null) }
+
+        assertNotSame(withSelection, withoutSelection)
+        assertEquals(ReaderLyricsPhase.Idle(Availability.Checking), withoutSelection.state.value.phase)
     }
 
     @Test

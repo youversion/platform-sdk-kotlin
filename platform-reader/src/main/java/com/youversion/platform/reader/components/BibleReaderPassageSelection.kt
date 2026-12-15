@@ -11,12 +11,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.BottomAppBarScrollBehavior
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -62,6 +64,7 @@ internal fun BibleReaderPassageSelection(
     onNextChapter: () -> Unit,
     bottomBarScrollBehavior: BottomAppBarScrollBehavior? = null,
     scrollBehavior: PassageSelectionScrollBehavior? = null,
+    onPlayAudio: (() -> Unit)? = null,
 ) {
     val alpha = 1f - (scrollBehavior?.state?.collapsedFraction ?: 0f)
     val readerColors = MaterialTheme.readerColorScheme
@@ -114,19 +117,28 @@ internal fun BibleReaderPassageSelection(
             color = readerColors.readerTextPrimaryColor,
             modifier = Modifier.align(Alignment.Center),
         )
-        IconButton(
-            onClick = onNextChapter,
-            enabled = alpha > 0.1f,
+        Row(
             modifier =
                 Modifier
                     .alpha(alpha)
                     .align(Alignment.CenterEnd),
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = stringResource(UiR.string.next_chapter_aria_label),
-                tint = readerColors.readerTextPrimaryColor,
-            )
+            if (onPlayAudio != null) {
+                IconButton(onClick = onPlayAudio, enabled = alpha > 0.1f) {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = stringResource(UiR.string.audio_play),
+                        tint = readerColors.readerTextPrimaryColor,
+                    )
+                }
+            }
+            IconButton(onClick = onNextChapter, enabled = alpha > 0.1f) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = stringResource(UiR.string.next_chapter_aria_label),
+                    tint = readerColors.readerTextPrimaryColor,
+                )
+            }
         }
     }
 }

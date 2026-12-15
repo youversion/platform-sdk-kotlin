@@ -370,9 +370,8 @@ internal class ReaderLyricsViewModel(
         }
 
     private fun goToVerse(isNext: Boolean) {
-        val recording = active?.recording ?: return
-        val verse = recording.displayedVerse(positionMilliseconds.value) ?: return
-        val target = recording.adjacentVerse(verse, isNext) ?: return
+        val state = _state.value
+        val target = (if (isNext) state.nextVerse else state.previousVerse) ?: return
         seek(target.startMilliseconds)
     }
 
@@ -552,6 +551,14 @@ internal class ReaderLyricsViewModel(
         val showsOpenButton: Boolean
             get() = (phase as? ReaderLyricsPhase.Idle)?.availability is Availability.Playable
 
+        /** The timed verse after [displayedVerse], or `null` at the end or without timings. */
+        val nextVerse: BibleAudioVerse?
+            get() = adjacentVerse(isNext = true)
+
+        /** The timed verse before [displayedVerse], or `null` at the start or without timings. */
+        val previousVerse: BibleAudioVerse?
+            get() = adjacentVerse(isNext = false)
+
         /** The text to show for [displayedVerse], or `null` while the chapter's text loads. */
         val lyricsText: String?
             get() {
@@ -559,6 +566,11 @@ internal class ReaderLyricsViewModel(
                 val text = chapterText?.takeIf { it.chapter == active.reference.wholeChapter } ?: return null
                 return if (active.recording == null) null else text.text(displayedVerse)
             }
+
+        private fun adjacentVerse(isNext: Boolean): BibleAudioVerse? {
+            val verse = displayedVerse ?: return null
+            return (phase as? ReaderLyricsPhase.Active)?.recording?.adjacentVerse(verse, isNext)
+        }
     }
 
     /**

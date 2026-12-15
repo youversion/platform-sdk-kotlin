@@ -1,12 +1,18 @@
 package com.youversion.platform.reader.di
 
+import com.youversion.platform.core.api.YouVersionApi
+import com.youversion.platform.core.audiobibles.api.AudioBiblesApi
+import com.youversion.platform.core.bibles.domain.BibleChapterRepository
 import com.youversion.platform.reader.BibleReaderViewModel
+import com.youversion.platform.reader.audio.ReaderLyricsViewModel
 import com.youversion.platform.reader.domain.BibleReaderRepository
 import com.youversion.platform.reader.domain.CopyManager
 import com.youversion.platform.reader.domain.SearchRepository
 import com.youversion.platform.reader.domain.ShareManager
 import com.youversion.platform.reader.domain.UserSettingsRepository
 import com.youversion.platform.ui.di.PlatformUIKoinModule
+import com.youversion.platform.ui.views.audio.BibleAudioChapterLoader
+import com.youversion.platform.ui.views.rendering.BibleVersionRendering
 import org.koin.core.module.dsl.factoryOf
 import org.koin.dsl.module
 
@@ -34,6 +40,17 @@ internal val PlatformReaderKoinModule =
                 bibleHighlightsRepository = get(),
                 copyManager = get(),
                 shareManager = get(),
+            )
+        }
+
+        factory { params ->
+            val bibleChapterRepository: BibleChapterRepository = get()
+            ReaderLyricsViewModel(
+                transport = params.get(),
+                loader = BibleAudioChapterLoader(getOrNull<AudioBiblesApi>() ?: YouVersionApi.audioBibles),
+                selection = params.getOrNull(),
+                bibleReaderRepository = get(),
+                verseTexts = { reference -> BibleVersionRendering.verseTexts(bibleChapterRepository, reference) },
             )
         }
     }

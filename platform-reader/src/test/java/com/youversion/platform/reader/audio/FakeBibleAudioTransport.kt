@@ -17,6 +17,9 @@ internal class FakeBibleAudioTransport : BibleAudioTransport {
     /** Every `play` call, in order. */
     val plays = mutableListOf<Play>()
 
+    /** Every position a `seek` call asked for, in order, whichever owner asked. */
+    val seeks = mutableListOf<Long>()
+
     /** The callback the current recording would call at its end, kept so a test can call a stale one. */
     val completion: (() -> Unit)?
         get() = onCompleted
@@ -56,6 +59,7 @@ internal class FakeBibleAudioTransport : BibleAudioTransport {
         ownerId: String,
         positionMilliseconds: Long,
     ) {
+        seeks += positionMilliseconds
         val current = mutableState.value
         if (current.activeOwnerId != ownerId) return
         mutableState.value = current.with(positionMilliseconds = positionMilliseconds)

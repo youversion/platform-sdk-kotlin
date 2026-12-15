@@ -7,6 +7,9 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.DecayAnimationSpec
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -24,6 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -55,6 +59,29 @@ class BibleReaderPassageSelectionTest {
 
         composeTestRule.onNodeWithText("Genesis 1").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Previous chapter").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Next chapter").assertIsDisplayed()
+    }
+
+    @Test
+    fun `Play shows only when audio is offered, and opens it`() {
+        var onPlayAudio by mutableStateOf<(() -> Unit)?>(null)
+        var playCount = 0
+        composeTestRule.setContent {
+            BibleReaderPassageSelection(
+                bookAndChapter = "Genesis 1",
+                onReferenceClick = {},
+                onPreviousChapter = {},
+                onNextChapter = {},
+                onPlayAudio = onPlayAudio,
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Play").assertDoesNotExist()
+
+        onPlayAudio = { playCount++ }
+        composeTestRule.onNodeWithContentDescription("Play").performClick()
+
+        assertEquals(1, playCount)
         composeTestRule.onNodeWithContentDescription("Next chapter").assertIsDisplayed()
     }
 

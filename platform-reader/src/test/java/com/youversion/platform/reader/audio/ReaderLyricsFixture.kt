@@ -139,6 +139,7 @@ internal class ReaderLyricsFixture(
         selection: AudioBibleSelection? = null,
         verseTexts: suspend (BibleReference) -> Map<Int, String>? = { mapOf(1 to "In the beginning", 2 to "Empty") },
         textDispatcher: CoroutineDispatcher = UnconfinedTestDispatcher(scope.testScheduler),
+        collectsEvents: Boolean = true,
     ): ReaderLyricsViewModel {
         val viewModel =
             ReaderLyricsViewModel(
@@ -157,8 +158,10 @@ internal class ReaderLyricsFixture(
                 textDispatcher = textDispatcher,
                 elapsedRealtime = { elapsedRealtimeMilliseconds },
             )
-        scope.backgroundScope.launch(UnconfinedTestDispatcher(scope.testScheduler)) {
-            viewModel.events.collect { events += it }
+        if (collectsEvents) {
+            scope.backgroundScope.launch(UnconfinedTestDispatcher(scope.testScheduler)) {
+                viewModel.events.collect { events += it }
+            }
         }
         return viewModel
     }
@@ -197,12 +200,15 @@ internal fun audioBible(
     id: String,
     hasTimings: Boolean = true,
     versionId: Int = VERSION_ID,
+    isDramatized: Boolean = false,
+    copyright: String? = null,
 ): AudioBible =
     AudioBible(
         id = id,
         title = "Narrator $id",
-        isDramatized = false,
+        isDramatized = isDramatized,
         hasTimings = hasTimings,
+        copyright = copyright,
         versionIds = listOf(versionId),
         languageTag = "en",
     )

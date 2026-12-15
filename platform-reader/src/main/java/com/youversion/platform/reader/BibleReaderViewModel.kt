@@ -1288,6 +1288,10 @@ internal class BibleReaderViewModel(
         val isViewingIntro: Boolean
             get() = introBookUSFM != null && introPassageId != null
 
+        /** The passage whose audio the reader offers, or `null` while it shows a book intro. */
+        val audioReference: BibleReference?
+            get() = bibleReference.takeUnless { isViewingIntro }
+
         val bookName: String
             get() =
                 bibleVersion?.let { version ->

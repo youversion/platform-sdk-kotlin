@@ -24,6 +24,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.youversion.platform.core.audiobibles.models.AudioBibleSelection
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.reader.BibleReader
 import com.youversion.platform.reader.BibleReaderVerseAction
@@ -44,6 +45,9 @@ import kotlin.math.roundToInt
  */
 private val chapterButtonHeight = 56.dp
 
+/** Offers every narrator for a chapter, with the plain readings before the dramatized ones. */
+private val plainReadingsFirst: AudioBibleSelection = { _, audioBibles -> audioBibles.sortedBy { it.isDramatized } }
+
 /**
  * The Bible tab, showing the SDK's Bible reader with the sample's fonts.
  *
@@ -51,6 +55,8 @@ private val chapterButtonHeight = 56.dp
  * background past its own edges so the reader bar's background and small inset match the sample's surface colour.
  * The custom verse action's snackbar sits just above the reader's chapter button, which rests on that bar, or on the
  * system navigation bar once the reader hides its bar on scroll.
+ *
+ * The reader's Lyrics mode plays the chapter's Audio Bible, preferring a plain reading over a dramatized one.
  *
  * @param bibleReference The passage to open, or null to restore the last-read passage.
  * @param onDestinationClick Called when the user picks a tab in the bottom bar.
@@ -94,6 +100,7 @@ fun BibleReaderViewTab(
             bibleReference = bibleReference,
             fontDefinitionProvider = fontDefinitionProvider,
             verseActions = BibleReaderVerseAction.defaults + customAction,
+            audioBibleSelection = plainReadingsFirst,
             bottomBar = {
                 MaterialTheme(colorScheme = colorScheme, typography = typography) {
                     Box(
