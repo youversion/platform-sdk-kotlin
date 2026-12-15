@@ -132,7 +132,7 @@ internal class BibleAudioPlaybackController(
         if (current.ownerId != ownerId) return
         val clip = current.clip
         val seekMilliseconds = positionMilliseconds.coerceIn(clip.startMilliseconds, clip.endMilliseconds)
-        current.player.seekTo(seekMilliseconds)
+        current.seekPlayback(seekMilliseconds)
         mutableState.value =
             mutableState.value.copy(progress = clip.progress(seekMilliseconds), positionMilliseconds = seekMilliseconds)
     }
@@ -175,7 +175,7 @@ internal class BibleAudioPlaybackController(
 
     private fun resume(current: Session) {
         mutableState.value = mutableState.value.copy(phase = BibleAudioPlaybackPhase.Preparing)
-        current.player.resume()
+        current.resumePlayback()
     }
 
     private fun onPlaying(current: Session) {
@@ -211,7 +211,7 @@ internal class BibleAudioPlaybackController(
     private fun onCompleted(current: Session) {
         val shouldReportStop = mutableState.value.phase == BibleAudioPlaybackPhase.Playing
         session = null
-        current.player.release()
+        current.releasePlayback()
         mutableState.value = BibleAudioTransport.State()
         mutableEvents.tryEmit(BibleAudioPlaybackEvent(current.ownerId, BibleAudioPlaybackEvent.Type.Completed))
         if (shouldReportStop) current.onStopped?.invoke()
@@ -222,7 +222,7 @@ internal class BibleAudioPlaybackController(
         val ended = session ?: return
         val shouldReportStop = mutableState.value.phase == BibleAudioPlaybackPhase.Playing
         session = null
-        ended.player.release()
+        ended.releasePlayback()
         mutableState.value = BibleAudioTransport.State()
         if (ended.hasPlayed) {
             mutableEvents.tryEmit(BibleAudioPlaybackEvent(ended.ownerId, BibleAudioPlaybackEvent.Type.Stopped))
@@ -238,11 +238,45 @@ internal class BibleAudioPlaybackController(
         var onStopped: (() -> Unit)?,
         val onCompleted: (() -> Unit)?,
     ) : BibleAudioPlayerListener {
-        val player: BibleAudioPlayer = playerFactory.create(clip, this)
+        var player: BibleAudioPlayer = playerFactory.create(clip, this)
         var hasPlayed = false
+        private var playerEnded = false
 
         private val isActive: Boolean
             get() = session === this
+
+        fun resumePlayback() {
+            val position = mutableState.value.positionMilliseconds ?: clip.startMilliseconds
+            if (playerEnded) {
+                replacePlayer(position, isSoundRequested = true)
+            } else {
+                player.resume()
+            }
+        }
+
+        fun seekPlayback(positionMilliseconds: Long) {
+            if (playerEnded) {
+                replacePlayer(positionMilliseconds, isSoundRequested = false)
+            } else {
+                player.seekTo(positionMilliseconds)
+            }
+        }
+
+        fun releasePlayback() {
+            if (playerEnded) return
+            player.release()
+            playerEnded = true
+        }
+
+        private fun replacePlayer(
+            positionMilliseconds: Long,
+            isSoundRequested: Boolean,
+        ) {
+            releasePlayback()
+            player = playerFactory.create(clip, this)
+            playerEnded = false
+            player.start(positionMilliseconds, isSoundRequested)
+        }
 
         override fun onPlaying() {
             if (isActive) onPlaying(this)
@@ -257,7 +291,8 @@ internal class BibleAudioPlaybackController(
         }
 
         override fun onCompleted() {
-            if (isActive && mutableState.value.isPlaybackRequested) onCompleted(this)
+            if (!isActive) return
+            if (mutableState.value.isPlaybackRequested) onCompleted(this) else releasePlayback()
         }
 
         override fun onError() {

@@ -604,8 +604,46 @@ class BibleAudioPlaybackControllerTests {
         reader.listener.onCompleted()
 
         assertTrue(callbacks.isEmpty())
+        assertTrue(reader.isReleased)
+        assertEquals(1, factory.players.size)
         assertEquals("reader", state.activeOwnerId)
         assertEquals(BibleAudioPlaybackPhase.Paused, state.phase)
+    }
+
+    @Test
+    fun `play after a paused ending starts a new player and does not finish the chapter`() {
+        play(positionMilliseconds = 4_000)
+        val finished = factory.latest
+        finished.listener.onPlaying()
+        controller.pause("reader")
+        finished.listener.onCompleted()
+
+        controller.resume("reader")
+
+        val restarted = factory.latest
+        assertTrue(finished != restarted)
+        assertEquals(true, restarted.isSoundRequestedAtStart)
+        assertEquals(4_000, restarted.startPositionMilliseconds)
+        assertTrue(callbacks.isEmpty())
+        assertEquals(BibleAudioPlaybackPhase.Preparing, state.phase)
+    }
+
+    @Test
+    fun `a seek after a paused ending prepares a paused player at the new position`() {
+        play()
+        val finished = factory.latest
+        finished.listener.onPlaying()
+        controller.pause("reader")
+        finished.listener.onCompleted()
+
+        controller.seek("reader", 2_000)
+
+        val restarted = factory.latest
+        assertEquals(false, restarted.isSoundRequestedAtStart)
+        assertEquals(2_000, restarted.startPositionMilliseconds)
+        assertEquals(2_000, state.positionMilliseconds)
+        assertEquals(BibleAudioPlaybackPhase.Paused, state.phase)
+        assertTrue(callbacks.isEmpty())
     }
 
     @Test
