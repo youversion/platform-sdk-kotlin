@@ -1,0 +1,604 @@
+package com.youversion.platform.reader.audio
+
+import com.youversion.platform.core.audiobibles.models.AudioBible
+import com.youversion.platform.core.audiobibles.models.AudioBibleTiming
+import com.youversion.platform.core.bibles.domain.BibleReference
+import com.youversion.platform.reader.audio.ReaderLyricsViewModel.Action
+import com.youversion.platform.reader.audio.ReaderLyricsViewModel.Event
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ReaderLyricsViewModelTests {
+    private val mainDispatcher = UnconfinedTestDispatcher()
+
+    @BeforeTest
+    fun setUp() {
+        Dispatchers.setMain(mainDispatcher)
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun lyricsTest(block: suspend ReaderLyricsFixture.(TestScope) -> Unit) =
+        runTest(mainDispatcher) {
+            val fixture = ReaderLyricsFixture(this)
+            fixture.catalog(audioBible("a"))
+            fixture.chapter("a", genesis1)
+            fixture.chapter("a", genesis2)
+            fixture.chapter("a", exodus1)
+            fixture.block(this)
+        }
+
+    private val ReaderLyricsFixture.lastPlay: FakeBibleAudioTransport.Play
+        get() = transport.plays.last()
+
+    @Test
+    fun `opening a playable chapter shows expanded Lyrics and starts once at offset 0`() =
+        lyricsTest {
+            val viewModel = viewModel()
+            viewModel.showInReader(genesis1)
+            assertTrue(viewModel.state.value.showsOpenButton)
+
+            viewModel.onAction(Action.Open)
+
+            assertEquals(Controls.Expanded, viewModel.active.controls)
+            assertEquals(
+                listOf(FakeBibleAudioTransport.Play("a", genesis1, 0, true, Thread.currentThread())),
+                transport.plays,
+            )
+            assertEquals("In the beginning", viewModel.state.value.lyricsText)
+        }
+
+    @Test
+    fun `a chapter no recording plays does not offer Lyrics`() =
+        lyricsTest {
+            noChapter("a", genesis1)
+            val viewModel = viewModel()
+
+            viewModel.showInReader(genesis1)
+
+            assertEquals(ReaderLyricsPhase.Idle(Availability.Unavailable), viewModel.state.value.phase)
+            assertFalse(viewModel.state.value.showsOpenButton)
+        }
+
+    @Test
+    fun `a book intro does not offer Lyrics`() =
+        lyricsTest {
+            val viewModel = viewModel()
+
+            viewModel.showInReader(null)
+
+            assertEquals(ReaderLyricsPhase.Idle(Availability.Unavailable), viewModel.state.value.phase)
+        }
+
+    @Test
+    fun `collapsing keeps the verse, the position, and pause, and expanding keeps the session`() =
+        lyricsTest {
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            transport.tick(3_500)
+            viewModel.onAction(Action.TogglePlayback)
+
+            viewModel.onAction(Action.ToggleControls)
+
+            assertEquals(Controls.Collapsed, viewModel.active.controls)
+            assertEquals(
+                2,
+                viewModel.state.value.displayedVerse
+                    ?.references
+                    ?.single()
+                    ?.verseStart,
+            )
+            assertEquals(ReaderLyricsViewModel.Playback(showsPause = false, 3_500), viewModel.playback.value)
+
+            viewModel.onAction(Action.ToggleControls)
+
+            assertEquals(Controls.Expanded, viewModel.active.controls)
+            assertEquals(1, transport.plays.size)
+            assertEquals(3_500, transport.state.value.positionMilliseconds)
+        }
+
+    @Test
+    fun `back returns to reading, stops this session, and clears the timer`() =
+        lyricsTest {
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            viewModel.onAction(Action.SetSleepTimer(5.minutes))
+
+            viewModel.onAction(Action.Back)
+
+            assertIs<ReaderLyricsPhase.Idle>(viewModel.state.value.phase)
+            assertTrue(viewModel.state.value.showsOpenButton)
+            assertFalse(transport.isAudible)
+            viewModel.onAction(Action.Open)
+            assertEquals(Sleep.Off, viewModel.active.sleep)
+        }
+
+    @Test
+    fun `release stops this session like back`() =
+        lyricsTest {
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+
+            viewModel.onAction(Action.Release)
+
+            assertIs<ReaderLyricsPhase.Idle>(viewModel.state.value.phase)
+            assertFalse(transport.isAudible)
+        }
+
+    @Test
+    fun `a whole chapter has chapter controls and a sleep timer`() =
+        lyricsTest {
+            val viewModel = viewModel()
+
+            viewModel.openOn(genesis1)
+
+            assertTrue(viewModel.active.isWholeChapter)
+            assertEquals(genesis2, viewModel.active.nextChapter)
+            assertTrue(viewModel.active.showsVerseControls)
+        }
+
+    @Test
+    fun `a range has verse controls and no chapter controls or sleep timer, and a grouped cue steps once`() =
+        lyricsTest {
+            chapter(
+                "a",
+                genesis1,
+                listOf(
+                    AudioBibleTiming("GEN.1.1", 200, 3_000),
+                    AudioBibleTiming("GEN.1.2+GEN.1.3", 3_000, 5_000),
+                ),
+            )
+            val viewModel = viewModel()
+
+            viewModel.openOn(genesis1Verses1To3)
+
+            assertFalse(viewModel.active.isWholeChapter)
+            assertNull(viewModel.active.nextChapter)
+            assertNull(viewModel.active.previousChapter)
+            assertTrue(viewModel.active.showsVerseControls)
+            viewModel.onAction(Action.SetSleepTimer(5.minutes))
+            assertEquals(Sleep.Off, viewModel.active.sleep)
+            viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
+            assertTrue(events.isEmpty())
+
+            viewModel.onAction(Action.GoToVerse(isNext = true))
+
+            assertEquals(
+                listOf(2, 3),
+                viewModel.state.value.displayedVerse
+                    ?.references
+                    ?.map { it.verseStart },
+            )
+            assertEquals("Empty", viewModel.state.value.lyricsText)
+            viewModel.onAction(Action.GoToVerse(isNext = true))
+            assertEquals(3_000, transport.state.value.positionMilliseconds)
+        }
+
+    @Test
+    fun `next and previous chapters follow the repository across books and skip intros`() =
+        lyricsTest {
+            val viewModel = viewModel()
+            viewModel.openOn(genesis2)
+
+            viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
+
+            assertEquals(listOf<Event>(Event.OpenChapter(exodus1)), events)
+            viewModel.followChapterRequests()
+            assertEquals(exodus1, viewModel.active.reference)
+            assertNull(viewModel.active.nextChapter)
+            assertEquals(genesis2, viewModel.active.previousChapter)
+
+            viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
+
+            assertTrue(events.isEmpty())
+            viewModel.onAction(Action.GoToAdjacentChapter(isNext = false))
+            assertEquals(listOf<Event>(Event.OpenChapter(genesis2)), events)
+        }
+
+    @Test
+    fun `a coverage gap closes Lyrics on that chapter and does not skip ahead`() =
+        lyricsTest {
+            noChapter("a", genesis2)
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+
+            viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
+            viewModel.followChapterRequests()
+
+            assertEquals(ReaderLyricsPhase.Idle(Availability.Unavailable), viewModel.state.value.phase)
+            assertFalse(transport.isAudible)
+            assertTrue(events.isEmpty())
+            assertEquals(1, transport.plays.size)
+        }
+
+    @Test
+    fun `a manual chapter change keeps pause and the controls while the chapter loads`() =
+        lyricsTest {
+            val held = holdChapter("a", genesis2)
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            viewModel.onAction(Action.TogglePlayback)
+            viewModel.onAction(Action.ToggleControls)
+
+            viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
+            viewModel.followChapterRequests()
+
+            assertEquals(TransportIntent.Paused, (viewModel.active.media as Media.Loading).intent)
+            assertEquals(Controls.Collapsed, viewModel.active.controls)
+            held.complete(audioChapter("a", genesis2))
+            settle()
+            assertIs<Media.Ready>(viewModel.active.media)
+            assertEquals(1, transport.plays.size)
+            assertFalse(viewModel.playback.value.showsPause)
+        }
+
+    @Test
+    fun `a manual chapter change keeps playing`() =
+        lyricsTest {
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+
+            viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
+            viewModel.followChapterRequests()
+
+            assertEquals(FakeBibleAudioTransport.Play("a", genesis2, 0, true, Thread.currentThread()), lastPlay)
+            assertTrue(transport.isAudible)
+        }
+
+    @Test
+    fun `play and pause while a chapter loads sets what happens when it is ready`() =
+        lyricsTest {
+            val held = holdChapter("a", genesis2)
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
+            viewModel.followChapterRequests()
+
+            viewModel.onAction(Action.TogglePlayback)
+
+            assertFalse(viewModel.playback.value.showsPause)
+            held.complete(audioChapter("a", genesis2))
+            settle()
+            assertEquals(1, transport.plays.size)
+        }
+
+    @Test
+    fun `completion of a whole chapter plays the next chapter once, including across a book`() =
+        lyricsTest {
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            val genesis1Completion = transport.completion!!
+
+            transport.complete()
+            genesis1Completion()
+
+            assertEquals(listOf<Event>(Event.OpenChapter(genesis2)), events)
+            viewModel.followChapterRequests()
+            genesis1Completion()
+            assertTrue(events.isEmpty())
+            transport.complete()
+            assertEquals(listOf<Event>(Event.OpenChapter(exodus1)), events)
+            viewModel.followChapterRequests()
+            assertEquals(listOf(genesis1, genesis2, exodus1), transport.plays.map { it.reference })
+            assertTrue(transport.isAudible)
+        }
+
+    @Test
+    fun `the last chapter stays on its text, paused at its end`() =
+        lyricsTest {
+            val viewModel = viewModel()
+            viewModel.openOn(exodus1)
+
+            transport.complete()
+
+            assertTrue(events.isEmpty())
+            assertEquals(exodus1, viewModel.active.reference)
+            assertEquals(ReaderLyricsViewModel.Playback(showsPause = false, 6_000), viewModel.playback.value)
+            viewModel.onAction(Action.TogglePlayback)
+            assertEquals(0, lastPlay.positionMilliseconds)
+        }
+
+    @Test
+    fun `a range completion stops`() =
+        lyricsTest {
+            val viewModel = viewModel()
+            viewModel.openOn(BibleReference(VERSION_ID, "GEN", 1, 1, 2))
+
+            transport.complete()
+
+            assertTrue(events.isEmpty())
+            assertFalse(transport.isAudible)
+            assertEquals(1, transport.plays.size)
+        }
+
+    @Test
+    fun `fresh verse 1 with a late cue starts at 0, next goes to verse 2, and back to verse 1 uses the cue start`() =
+        lyricsTest {
+            chapter(
+                "a",
+                genesis1,
+                listOf(AudioBibleTiming("GEN.1.1", 2_400, 9_000), AudioBibleTiming("GEN.1.2", 9_000, 15_000)),
+                durationMilliseconds = 20_000,
+            )
+            val viewModel = viewModel()
+
+            viewModel.openOn(genesis1)
+
+            assertEquals(0, lastPlay.positionMilliseconds)
+            assertEquals(
+                1,
+                viewModel.state.value.displayedVerse
+                    ?.references
+                    ?.single()
+                    ?.verseStart,
+            )
+            viewModel.onAction(Action.GoToVerse(isNext = true))
+            assertEquals(9_000, transport.state.value.positionMilliseconds)
+            assertEquals(
+                2,
+                viewModel.state.value.displayedVerse
+                    ?.references
+                    ?.single()
+                    ?.verseStart,
+            )
+            viewModel.onAction(Action.GoToVerse(isNext = false))
+            assertEquals(2_400, transport.state.value.positionMilliseconds)
+        }
+
+    @Test
+    fun `cues follow playback and a scrubber release, and a gap keeps the previous verse`() =
+        lyricsTest {
+            chapter(
+                "a",
+                genesis1,
+                listOf(AudioBibleTiming("GEN.1.1", 200, 2_000), AudioBibleTiming("GEN.1.2", 3_000, 5_000)),
+            )
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+
+            transport.tick(2_500)
+            assertEquals(
+                1,
+                viewModel.state.value.displayedVerse
+                    ?.references
+                    ?.single()
+                    ?.verseStart,
+            )
+            transport.tick(3_100)
+            assertEquals(
+                2,
+                viewModel.state.value.displayedVerse
+                    ?.references
+                    ?.single()
+                    ?.verseStart,
+            )
+
+            viewModel.onAction(Action.Seek(500))
+
+            assertEquals(500, transport.state.value.positionMilliseconds)
+            assertEquals(
+                1,
+                viewModel.state.value.displayedVerse
+                    ?.references
+                    ?.single()
+                    ?.verseStart,
+            )
+            assertTrue(transport.isAudible)
+        }
+
+    @Test
+    fun `seeking while paused changes the verse and stays silent`() =
+        lyricsTest {
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            viewModel.onAction(Action.TogglePlayback)
+
+            viewModel.onAction(Action.Seek(4_000))
+
+            assertEquals(
+                2,
+                viewModel.state.value.displayedVerse
+                    ?.references
+                    ?.single()
+                    ?.verseStart,
+            )
+            assertFalse(transport.isAudible)
+            assertEquals(1, transport.plays.size)
+        }
+
+    @Test
+    fun `position ticks inside one cue do not change the state the text reads`() =
+        lyricsTest { scope ->
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            val emissions = mutableListOf<ReaderLyricsViewModel.State>()
+            scope.backgroundScope.launch(UnconfinedTestDispatcher(scope.testScheduler)) {
+                viewModel.state.collect { emissions += it }
+            }
+
+            transport.tick(500)
+            transport.tick(1_500)
+            transport.tick(2_500)
+
+            assertEquals(1, emissions.size)
+            assertEquals(2_500, viewModel.playback.value.positionMilliseconds)
+        }
+
+    @Test
+    fun `a seek stays inside the recording`() =
+        lyricsTest {
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+
+            viewModel.onAction(Action.Seek(60_000))
+
+            assertEquals(6_000, transport.state.value.positionMilliseconds)
+        }
+
+    @Test
+    fun `an untimed whole chapter plays from 0 through its length and shows the chapter text without verse steps`() =
+        lyricsTest {
+            catalog(audioBible("a", hasTimings = false))
+            chapter("a", genesis1, timings = null)
+            val viewModel = viewModel()
+
+            viewModel.openOn(genesis1)
+
+            assertEquals(0, lastPlay.positionMilliseconds)
+            assertEquals(0, viewModel.active.recording?.startMilliseconds)
+            assertEquals(6_000, viewModel.active.recording?.endMilliseconds)
+            assertFalse(viewModel.active.showsVerseControls)
+            assertEquals("In the beginning Empty", viewModel.state.value.lyricsText)
+            viewModel.onAction(Action.GoToVerse(isNext = true))
+            assertEquals(0, transport.state.value.positionMilliseconds)
+        }
+
+    @Test
+    fun `a range without exact coverage is unavailable`() =
+        lyricsTest {
+            val viewModel = viewModel()
+
+            viewModel.showInReader(genesis1Verses1To3)
+
+            assertEquals(ReaderLyricsPhase.Idle(Availability.Unavailable), viewModel.state.value.phase)
+        }
+
+    @Test
+    fun `the selection sees the reader reference and the catalog in server order`() =
+        lyricsTest {
+            catalog(audioBible("a"), audioBible("b"), audioBible("c"))
+            chapter("b", genesis1)
+            chapter("c", genesis1)
+            val seen = mutableListOf<Pair<BibleReference, List<String>>>()
+            val viewModel =
+                viewModel(selection = { reference, audioBibles ->
+                    seen += reference to audioBibles.map(AudioBible::id)
+                    listOf(audioBibles[2], audioBible("unknown"), audioBibles[1], audioBibles[2])
+                })
+
+            viewModel.openOn(genesis1)
+
+            assertEquals(listOf(genesis1 to listOf("a", "b", "c")), seen)
+            assertEquals(
+                listOf("c", "b"),
+                viewModel.active.narrators.known
+                    .map { it.id },
+            )
+            assertEquals("c", lastPlay.recordingId)
+        }
+
+    @Test
+    fun `an empty selection hides audio`() =
+        lyricsTest {
+            val viewModel = viewModel(selection = { _, _ -> emptyList() })
+
+            viewModel.showInReader(genesis1)
+
+            assertFalse(viewModel.state.value.showsOpenButton)
+        }
+
+    @Test
+    fun `the retained narrator plays the next chapter until a new version drops it`() =
+        lyricsTest {
+            catalog(audioBible("a"), audioBible("b"))
+            chapter("b", genesis1)
+            chapter("b", genesis2)
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            viewModel.onAction(Action.SelectNarrator("b"))
+
+            viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
+            viewModel.followChapterRequests()
+            assertEquals("b", lastPlay.recordingId)
+
+            viewModel.onAction(Action.Back)
+            val otherVersion = BibleReference(222, "GEN", 2)
+            catalog(audioBible("a", versionId = 222), audioBible("b", versionId = 222), versionId = 222)
+            viewModel.showInReader(otherVersion)
+            viewModel.onAction(Action.Open)
+            assertEquals("a", lastPlay.recordingId)
+        }
+
+    @Test
+    fun `a narrator switch keeps the verse and playing`() =
+        lyricsTest {
+            catalog(audioBible("a"), audioBible("b"))
+            chapter(
+                "b",
+                genesis1,
+                listOf(AudioBibleTiming("GEN.1.1", 500, 4_000), AudioBibleTiming("GEN.1.2", 4_000, 7_000)),
+                durationMilliseconds = 8_000,
+            )
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            transport.tick(3_500)
+
+            viewModel.onAction(Action.SelectNarrator("b"))
+
+            assertEquals(FakeBibleAudioTransport.Play("b", genesis1, 4_000, true, Thread.currentThread()), lastPlay)
+            assertEquals(
+                2,
+                viewModel.state.value.displayedVerse
+                    ?.references
+                    ?.single()
+                    ?.verseStart,
+            )
+        }
+
+    @Test
+    fun `a narrator switch without the verse's cue starts the recording, and a paused switch stays silent`() =
+        lyricsTest {
+            catalog(audioBible("a"), audioBible("b", hasTimings = false))
+            chapter("b", genesis1, timings = null)
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            transport.tick(3_500)
+            viewModel.onAction(Action.TogglePlayback)
+
+            viewModel.onAction(Action.SelectNarrator("b"))
+
+            assertEquals(FakeBibleAudioTransport.Play("b", genesis1, 0, false, Thread.currentThread()), lastPlay)
+            assertFalse(transport.isAudible)
+        }
+
+    @Test
+    fun `the preferred recording plays while other requests are held, and releasing them does not play again`() =
+        lyricsTest {
+            catalog(audioBible("a"), audioBible("b"))
+            val heldB = holdChapter("b", genesis1)
+            val viewModel = viewModel()
+            viewModel.showInReader(genesis1)
+
+            viewModel.onAction(Action.Open)
+            assertIs<NarratorList.Partial>(viewModel.active.narrators)
+            heldB.complete(audioChapter("b", genesis1))
+            settle()
+
+            assertEquals(1, transport.plays.size)
+            assertEquals(NarratorList.Settled(viewModel.active.narrators.known), viewModel.active.narrators)
+            assertEquals(
+                listOf("a", "b"),
+                viewModel.active.narrators.known
+                    .map { it.id },
+            )
+        }
+}

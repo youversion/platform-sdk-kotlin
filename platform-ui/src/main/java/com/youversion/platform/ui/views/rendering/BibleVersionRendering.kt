@@ -22,6 +22,7 @@ import com.youversion.platform.ui.views.BibleTextFonts
 import com.youversion.platform.ui.views.BibleTextFootnoteMode
 import com.youversion.platform.ui.views.ImageFootnoteMarker
 import com.youversion.platform.ui.views.convertToEnumeration
+import com.youversion.platform.ui.views.fromAnnotation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.UUID
@@ -60,6 +61,49 @@ public object BibleVersionRendering {
             throw e
         } catch (_: Exception) {
             null
+        }
+    }
+
+    /**
+     * The plain text of each verse in [reference]'s chapter, keyed by verse number, or `null` when the chapter has no
+     * text to show.
+     *
+     * The whole chapter is read once, whatever verses [reference] names. A paragraph that holds several verses is split
+     * between them, and a verse that runs on into another paragraph keeps a line break between its parts. Verse
+     * numbers, headings, and footnotes are left out. The text is split up on [Dispatchers.Default].
+     *
+     * @throws BibleVersionApiException if the version is not available to the app.
+     */
+    public suspend fun verseTexts(
+        bibleChapterRepository: BibleChapterRepository,
+        reference: BibleReference,
+    ): Map<Int, String>? {
+        val blocks =
+            textBlocks(
+                bibleChapterRepository = bibleChapterRepository,
+                reference = BibleReference(reference.versionId, reference.bookUSFM, reference.chapter),
+                renderVerseNumbers = false,
+                renderHeadlines = false,
+                footnoteMode = BibleTextFootnoteMode.NONE,
+                fonts = BibleTextFonts(fontFamily = FontFamily.Default, baseSize = 16.sp),
+            ) ?: return null
+        return withContext(Dispatchers.Default) {
+            val texts = sortedMapOf<Int, StringBuilder>()
+            blocks.forEach { block ->
+                val versesInBlock = mutableSetOf<Int>()
+                block.text
+                    .getStringAnnotations(BibleReferenceAttribute.NAME, 0, block.text.length)
+                    .forEach { annotation ->
+                        val verse = BibleReference.fromAnnotation(annotation.item).verseStart ?: return@forEach
+                        val text = texts.getOrPut(verse) { StringBuilder() }
+                        if (versesInBlock.add(verse) && text.isNotEmpty()) text.append('\n')
+                        text.append(block.text, annotation.start, annotation.end)
+                    }
+            }
+            texts
+                .mapValues { (_, text) -> text.lines().joinToString("\n") { it.trim() }.trim() }
+                .filterValues { it.isNotEmpty() }
+                .takeIf { it.isNotEmpty() }
         }
     }
 
