@@ -3,7 +3,11 @@ package com.youversion.platform.reader.audio
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
@@ -13,6 +17,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -127,6 +132,30 @@ class ReaderLyricsTest {
             composeTestRule.onNodeWithContentDescription("Next chapter").assertIsDisplayed()
             composeTestRule.onNodeWithContentDescription("Play").assertIsDisplayed()
             assertEquals(1, transport.plays.size)
+        }
+
+    @Test
+    fun `a tap on empty lyrics space does not reach the screen behind it`() =
+        lyricsTest {
+            val viewModel = viewModel()
+            var passedThrough = 0
+            viewModel.openOn(genesis1)
+            composeTestRule.setContent {
+                Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().clickable { passedThrough++ })
+                    ReaderLyrics(viewModel)
+                }
+            }
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onRoot().performTouchInput {
+                down(Offset(center.x, 24.dp.toPx()))
+                up()
+            }
+            composeTestRule.waitForIdle()
+
+            assertEquals(0, passedThrough)
+            composeTestRule.onNodeWithContentDescription("Collapse audio controls").assertIsDisplayed()
         }
 
     @Test

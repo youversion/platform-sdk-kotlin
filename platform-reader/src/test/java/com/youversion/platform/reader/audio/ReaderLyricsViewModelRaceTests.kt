@@ -258,6 +258,23 @@ class ReaderLyricsViewModelRaceTests {
         }
 
     @Test
+    fun `a completion after the timer has paused playback does not play the next chapter`() =
+        lyricsTest { scope ->
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            viewModel.onAction(Action.SetSleepTimer(5.minutes))
+
+            passTime(scope, 5.minutes)
+            transport.complete()
+            scope.runCurrent()
+
+            assertEquals(genesis1, viewModel.active.reference)
+            assertTrue(events.none { it is Event.OpenChapter })
+            assertEquals(1, transport.plays.size)
+            assertEquals(Sleep.Off, viewModel.active.sleep)
+        }
+
+    @Test
     fun `a completion after the deadline, before the timer runs, does not move on`() =
         lyricsTest { scope ->
             val viewModel = viewModel()

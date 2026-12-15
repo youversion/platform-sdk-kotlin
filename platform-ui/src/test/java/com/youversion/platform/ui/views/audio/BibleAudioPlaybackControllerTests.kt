@@ -595,6 +595,20 @@ class BibleAudioPlaybackControllerTests {
     }
 
     @Test
+    fun `audio that ends while paused does not call the completion callback`() {
+        play()
+        val reader = factory.latest
+        reader.listener.onPlaying()
+        controller.pause("reader")
+
+        reader.listener.onCompleted()
+
+        assertTrue(callbacks.isEmpty())
+        assertEquals("reader", state.activeOwnerId)
+        assertEquals(BibleAudioPlaybackPhase.Paused, state.phase)
+    }
+
+    @Test
     fun `audio stopped before its end does not call the completion callback`() {
         play()
         val reader = factory.latest
