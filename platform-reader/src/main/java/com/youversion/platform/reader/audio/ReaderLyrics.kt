@@ -52,7 +52,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
@@ -130,67 +129,63 @@ internal fun ReaderLyrics(
     BackHandler { onAction(Action.Back) }
     ReleaseOnLeave { onAction(Action.Release) }
 
-    CompositionLocalProvider(
-        LocalLayoutDirection provides
-            if (state.isRightToLeft) LayoutDirection.Rtl else LayoutDirection.Ltr,
-        LocalTextStyle provides
-            LocalTextStyle.current.copy(
-                textDirection = if (state.isRightToLeft) TextDirection.Rtl else TextDirection.Ltr,
-            ),
+    Column(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .background(MaterialTheme.readerColorScheme.readerCanvasPrimaryColor)
+                .pointerInput(Unit) {
+                    awaitEachGesture { awaitFirstDown() }
+                }.windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
-        Column(
-            modifier =
-                modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.readerColorScheme.readerCanvasPrimaryColor)
-                    .pointerInput(Unit) {
-                        awaitEachGesture { awaitFirstDown() }
-                    }.windowInsetsPadding(WindowInsets.safeDrawing),
-        ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            LyricsIconButton(
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                label = stringResource(UiR.string.back),
+                onClick = { onAction(Action.Back) },
+            )
+            if (active.recording != null) {
                 LyricsIconButton(
-                    icon = Icons.AutoMirrored.Filled.ArrowBack,
-                    label = stringResource(UiR.string.back),
-                    onClick = { onAction(Action.Back) },
+                    icon = Icons.Outlined.Info,
+                    label = stringResource(UiR.string.bible_version_details_content_desc),
+                    onClick = { showsAttribution = true },
                 )
-                if (active.recording != null) {
-                    LyricsIconButton(
-                        icon = Icons.Outlined.Info,
-                        label = stringResource(UiR.string.bible_version_details_content_desc),
-                        onClick = { showsAttribution = true },
-                    )
-                }
             }
-            ReaderLyricsText(
-                text = state.lyricsText,
-                isWholeChapter = state.displayedVerse == null,
-                isRightToLeft = state.isRightToLeft,
-                isTextFailed = state.isTextFailed,
-                modifier = Modifier.weight(1f),
-            )
-            ReaderLyricsControls(
-                state = state,
-                active = active,
-                playback = viewModel.playback,
-                onAction = onAction,
-            )
         }
+        ReaderLyricsText(
+            text = state.lyricsText,
+            isWholeChapter = state.displayedVerse == null,
+            isRightToLeft = state.isRightToLeft,
+            isTextFailed = state.isTextFailed,
+            modifier = Modifier.weight(1f),
+        )
+        ReaderLyricsControls(
+            state = state,
+            active = active,
+            playback = viewModel.playback,
+            onAction = onAction,
+        )
+    }
 
-        val recording = active.recording
-        if (showsAttribution && recording != null) {
-            AlertDialog(
-                onDismissRequest = { showsAttribution = false },
-                confirmButton = {
-                    TextButton(onClick = { showsAttribution = false }) { Text(stringResource(UiR.string.ok)) }
-                },
-                title = { Text(narratorTitle(recording)) },
-                text = recording.copyright?.let { copyright -> { Text(copyright) } },
-            )
-        }
+    val recording = active.recording
+    if (showsAttribution && recording != null) {
+        AlertDialog(
+            onDismissRequest = { showsAttribution = false },
+            confirmButton = {
+                TextButton(onClick = { showsAttribution = false }) { Text(stringResource(UiR.string.ok)) }
+            },
+            title = { Text(narratorTitle(recording)) },
+            text = recording.copyright?.let { copyright -> { Text(copyright) } },
+        )
     }
 }
 
-/** The verse playing, or the whole chapter for a recording without timings. It reads nothing that ticks. */
+/**
+ * The verse playing, or the whole chapter for a recording without timings. It reads nothing that ticks.
+ *
+ * Scripture follows the Bible version's direction. Playback controls stay in the app's direction, so their icons keep
+ * pointing the way the listener's device does.
+ */
 @Composable
 private fun ReaderLyricsText(
     text: String?,
@@ -214,18 +209,21 @@ private fun ReaderLyricsText(
             }
             return@Box
         }
+        val layoutDirection = if (isRightToLeft) LayoutDirection.Rtl else LayoutDirection.Ltr
         val style =
             (if (isWholeChapter) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.headlineSmall)
                 .copy(textDirection = if (isRightToLeft) TextDirection.Rtl else TextDirection.Ltr)
         val color = MaterialTheme.readerColorScheme.readerTextPrimaryColor
         val content: @Composable (String) -> Unit = { shown ->
-            Text(
-                text = shown,
-                style = style,
-                color = color,
-                textAlign = if (isWholeChapter) TextAlign.Start else TextAlign.Center,
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-            )
+            CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+                Text(
+                    text = shown,
+                    style = style,
+                    color = color,
+                    textAlign = if (isWholeChapter) TextAlign.Start else TextAlign.Center,
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                )
+            }
         }
         if (rememberIsReducedMotion()) {
             content(text)

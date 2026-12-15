@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
@@ -226,6 +227,17 @@ class ReaderLyricsTest {
                 .action
                 ?.invoke(layouts)
             assertEquals(ResolvedTextDirection.Rtl, layouts.first().getParagraphDirection(0))
+            val previous =
+                composeTestRule
+                    .onNodeWithContentDescription("Previous chapter")
+                    .fetchSemanticsNode()
+                    .boundsInRoot.left
+            val next =
+                composeTestRule
+                    .onNodeWithContentDescription("Next chapter")
+                    .fetchSemanticsNode()
+                    .boundsInRoot.left
+            assertTrue(previous < next)
         }
 
     @Test
