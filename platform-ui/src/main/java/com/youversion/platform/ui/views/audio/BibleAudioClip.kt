@@ -25,23 +25,6 @@ internal data class BibleAudioClip(
         const val DURATION_TOLERANCE_MILLISECONDS: Long = 50L
 
         /**
-         * Finds the clip for [reference] only when [cues] time every one of its verses, and no other verse.
-         *
-         * Delegates to [cover], so a card and the reader agree on which passages play.
-         *
-         * @return The clip, or `null` for a whole chapter or a passage the cues do not cover exactly.
-         */
-        fun clip(
-            reference: BibleReference,
-            url: String,
-            format: String,
-            cues: List<BibleAudioCue>,
-        ): BibleAudioClip? {
-            if (reference.verseStart == null) return null
-            return cover(reference, url, format, cues, durationMilliseconds = 0L)?.clip
-        }
-
-        /**
          * Finds the span of a recording's chapter audio that reads [reference], and the verses timed inside it.
          *
          * A whole chapter plays from `0` through [durationMilliseconds], with or without timings, and its verses are

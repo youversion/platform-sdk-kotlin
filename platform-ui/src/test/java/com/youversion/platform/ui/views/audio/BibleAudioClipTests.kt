@@ -23,7 +23,7 @@ class BibleAudioClipTests {
     private fun clip(
         reference: BibleReference,
         vararg cues: BibleAudioCue,
-    ): BibleAudioClip? = BibleAudioClip.clip(reference, url, "mp3", cues.toList())
+    ): BibleAudioClip? = BibleAudioClip.cover(reference, url, "mp3", cues.toList(), durationMilliseconds = 60_000)?.clip
 
     @Test
     fun `an exact range starting at verse 1 plays from zero to its last verse's end`() {
@@ -167,19 +167,12 @@ class BibleAudioClipTests {
     }
 
     @Test
-    fun `a whole chapter has no clip`() {
-        val chapter = BibleReference(versionId = 111, bookUSFM = "GEN", chapter = 1)
-
-        assertNull(BibleAudioClip.clip(chapter, url, "mp3", listOf(cue("GEN.1.1", 0, 2_000))))
-    }
-
-    @Test
     fun `a lowercase book matches the chapter's uppercase cues`() {
         val lowercase = BibleReference(versionId = 111, bookUSFM = "gen", chapter = 1, verse = 2)
 
         assertEquals(
             BibleAudioClip(url, "mp3", 1_000, 2_000),
-            BibleAudioClip.clip(lowercase, url, "mp3", listOf(cue("GEN.1.2", 1_000, 2_000))),
+            clip(lowercase, cue("GEN.1.2", 1_000, 2_000)),
         )
     }
 }
