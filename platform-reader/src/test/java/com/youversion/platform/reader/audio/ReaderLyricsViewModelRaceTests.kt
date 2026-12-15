@@ -271,6 +271,7 @@ class ReaderLyricsViewModelRaceTests {
 
             viewModel.openOn(genesis1)
             assertEquals(null, viewModel.state.value.lyricsText)
+            assertTrue(viewModel.state.value.isTextFailed)
 
             viewModel.onAction(Action.Back)
             viewModel.onAction(Action.Open)

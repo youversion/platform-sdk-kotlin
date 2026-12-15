@@ -165,6 +165,7 @@ internal fun ReaderLyrics(
                 text = state.lyricsText,
                 isWholeChapter = state.displayedVerse == null,
                 isRightToLeft = state.isRightToLeft,
+                isTextFailed = state.isTextFailed,
                 modifier = Modifier.weight(1f),
             )
             ReaderLyricsControls(
@@ -195,6 +196,7 @@ private fun ReaderLyricsText(
     text: String?,
     isWholeChapter: Boolean,
     isRightToLeft: Boolean,
+    isTextFailed: Boolean,
     modifier: Modifier,
 ) {
     val observer = LocalLyricsTextCompositionObserver.current
@@ -204,8 +206,12 @@ private fun ReaderLyricsText(
         contentAlignment = Alignment.Center,
     ) {
         if (text == null) {
-            val loadingLabel = stringResource(UiR.string.loading)
-            CircularProgressIndicator(modifier = Modifier.semantics { contentDescription = loadingLabel })
+            if (isTextFailed) {
+                Text(text = stringResource(UiR.string.generic_request_error_body))
+            } else {
+                val loadingLabel = stringResource(UiR.string.loading)
+                CircularProgressIndicator(modifier = Modifier.semantics { contentDescription = loadingLabel })
+            }
             return@Box
         }
         val style =

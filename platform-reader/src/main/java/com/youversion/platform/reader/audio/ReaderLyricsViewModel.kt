@@ -475,7 +475,7 @@ internal class ReaderLyricsViewModel(
         if (chapter == textChapter) return
         textJob?.cancel()
         textChapter = null
-        _state.update { it.copy(chapterText = null) }
+        _state.update { it.copy(chapterText = null, isTextFailed = false) }
         textJob =
             viewModelScope.launch {
                 val texts =
@@ -486,7 +486,10 @@ internal class ReaderLyricsViewModel(
                     } catch (e: Exception) {
                         null
                     }
-                if (texts == null) return@launch
+                if (texts == null) {
+                    _state.update { it.copy(isTextFailed = true) }
+                    return@launch
+                }
                 textChapter = chapter
                 _state.update { it.copy(chapterText = LyricsChapterText(chapter, texts)) }
             }
@@ -555,12 +558,14 @@ internal class ReaderLyricsViewModel(
      * @property chapterText The text of the chapter Lyrics shows, or `null` while it loads.
      * @property displayedVerse The verse playback is in. It changes only when playback reaches another verse.
      * @property isRightToLeft Whether the Bible version reads right to left.
+     * @property isTextFailed Whether the latest chapter text request failed.
      */
     data class State(
         val phase: ReaderLyricsPhase = ReaderLyricsPhase.Idle(Availability.Checking),
         val chapterText: LyricsChapterText? = null,
         val displayedVerse: BibleAudioVerse? = null,
         val isRightToLeft: Boolean = false,
+        val isTextFailed: Boolean = false,
     ) {
         /** Whether the reader offers to open Lyrics. */
         val showsOpenButton: Boolean
