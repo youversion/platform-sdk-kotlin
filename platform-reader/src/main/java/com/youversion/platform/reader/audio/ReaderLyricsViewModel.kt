@@ -69,7 +69,7 @@ internal class ReaderLyricsViewModel(
     private var textChapter: BibleReference? = null
     private var textJob: Job? = null
     private var retainedNarrator: RetainedNarrator? = null
-    private var advancesOnCompletion = false
+    private var shouldAdvanceOnCompletion = false
 
     val state: StateFlow<State> = _state.asStateFlow()
 
@@ -309,12 +309,12 @@ internal class ReaderLyricsViewModel(
             is Media.Ready -> {
                 when {
                     isOwner && transport.state.value.isPlaybackRequested -> {
-                        advancesOnCompletion = false
+                        shouldAdvanceOnCompletion = false
                         transport.pause(ownerId)
                     }
 
                     isOwner -> {
-                        advancesOnCompletion = true
+                        shouldAdvanceOnCompletion = true
                         transport.resume(ownerId)
                     }
 
@@ -434,7 +434,7 @@ internal class ReaderLyricsViewModel(
         val active = active ?: return
         val sleep = active.sleep as? Sleep.Armed ?: return
         if (sleep.generation != generation) return
-        advancesOnCompletion = false
+        shouldAdvanceOnCompletion = false
         val media = active.media
         render(
             active.copy(
@@ -451,7 +451,7 @@ internal class ReaderLyricsViewModel(
         isSoundRequested: Boolean,
     ) {
         val generation = (active?.media as? Media.Ready)?.generation ?: return
-        advancesOnCompletion = isSoundRequested
+        shouldAdvanceOnCompletion = isSoundRequested
         transport.play(recording, position, isSoundRequested, ownerId, scopeId) {
             onCompleted(generation, recording)
         }
@@ -465,7 +465,7 @@ internal class ReaderLyricsViewModel(
         val media = active.media as? Media.Ready ?: return
         if (media.generation != generation || media.recording != recording) return
         moveTo(recording.endMilliseconds)
-        if (expireSleepIfDue() || !advancesOnCompletion || !active.isWholeChapter) return
+        if (expireSleepIfDue() || !shouldAdvanceOnCompletion || !active.isWholeChapter) return
         val next = active.nextChapter ?: return
         openChapter(active, next, TransportIntent.Playing)
     }
