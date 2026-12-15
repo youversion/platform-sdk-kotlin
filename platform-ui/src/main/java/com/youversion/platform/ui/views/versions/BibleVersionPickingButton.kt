@@ -26,6 +26,7 @@ import com.youversion.platform.core.di.PlatformKoinGraph
 import com.youversion.platform.ui.di.PlatformUIKoinModule
 import com.youversion.platform.ui.theme.BibleReaderMaterialTheme
 import com.youversion.platform.ui.theme.ui.BibleReaderTheme
+import com.youversion.platform.ui.utilities.ObserveAsEvents
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.KoinIsolatedContext
 import org.koin.compose.module.rememberKoinModules
@@ -66,11 +67,11 @@ internal fun BibleVersionPickingButton(
         val currentVersion = state.currentVersion
 
         LaunchedEffect(initialVersionId) {
-            viewModel.onAction(BibleVersionsViewModel.Action.SyncInitialVersion(initialVersionId))
+            viewModel.onAction(SyncInitialVersion(initialVersionId))
         }
 
-        LaunchedEffect(currentVersion) {
-            currentVersion?.let { latestOnVersionChange.value?.invoke(it) }
+        ObserveAsEvents(viewModel.events) { event ->
+            if (event is VersionChosen) latestOnVersionChange.value?.invoke(event.version)
         }
 
         BibleReaderMaterialTheme {

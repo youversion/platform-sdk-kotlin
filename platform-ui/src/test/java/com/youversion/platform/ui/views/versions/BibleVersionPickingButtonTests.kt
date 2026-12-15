@@ -107,6 +107,33 @@ class BibleVersionPickingButtonTests {
     }
 
     @Test
+    fun `a host version change does not call onVersionChange`() {
+        coEvery { mockVersionRepository.version(1) } returns testBibleVersion
+        coEvery { mockVersionRepository.version(2) } returns niv
+        var versionId by mutableStateOf(1)
+        val receivedVersionIds = mutableListOf<Int>()
+        composeTestRule.setContent {
+            BibleReaderMaterialTheme {
+                BibleVersionPickingButton(
+                    initialVersionId = versionId,
+                    onVersionChange = { receivedVersionIds += it.id },
+                )
+            }
+        }
+        composeTestRule.waitUntil(conditionDescription = "The first version is reported") {
+            receivedVersionIds.isNotEmpty()
+        }
+
+        versionId = 2
+        composeTestRule.waitUntil(conditionDescription = "The host's new version replaces the abbreviation") {
+            composeTestRule.onAllNodesWithText("NIV").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.waitForIdle()
+
+        assertEquals(listOf(1), receivedVersionIds)
+    }
+
+    @Test
     fun `a slow load of the previous initial version does not replace the later one`() {
         val firstVersionLoad = CompletableDeferred<Unit>()
         coEvery { mockVersionRepository.version(1) } coAnswers {

@@ -69,6 +69,24 @@ class BibleAudioSourceTests {
         }
 
     @Test
+    fun `a repeated catalog id keeps the first recording`() =
+        runTest {
+            stubPage(
+                null,
+                audioBible("dup", hasTimings = true, title = "First"),
+                audioBible("dup", hasTimings = false, title = "Second"),
+            )
+            stubChapter("dup", "https://example.test/first.mp3")
+
+            val clip =
+                BibleAudioSource.clip(genesis1v1, api) { _, catalog ->
+                    catalog
+                }
+
+            assertEquals("https://example.test/first.mp3", clip?.url)
+        }
+
+    @Test
     fun `a lowercase book id is requested in uppercase`() =
         runTest {
             stubPage(null, audioBible("exact"))

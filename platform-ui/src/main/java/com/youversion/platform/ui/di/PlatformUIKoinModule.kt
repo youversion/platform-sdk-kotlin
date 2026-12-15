@@ -4,6 +4,7 @@ import com.youversion.platform.core.api.YouVersionApi
 import com.youversion.platform.core.audiobibles.api.AudioBiblesApi
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.core.di.PlatformInternalApi
+import com.youversion.platform.ui.views.audio.BibleAudioPlaybackController
 import com.youversion.platform.ui.views.card.BibleCardViewModel
 import com.youversion.platform.ui.views.versions.BibleVersionsViewModel
 import com.youversion.platform.ui.views.votd.VerseOfTheDayViewModel
@@ -22,6 +23,7 @@ public val PlatformUIKoinModule: Module =
                 bibleVersion = params[1],
                 bibleVersionRepository = get(),
                 audioBiblesApi = getOrNull<AudioBiblesApi>() ?: YouVersionApi.audioBibles,
+                playbackController = params.getOrNull<BibleAudioPlaybackController>() ?: get(),
             )
         }
 

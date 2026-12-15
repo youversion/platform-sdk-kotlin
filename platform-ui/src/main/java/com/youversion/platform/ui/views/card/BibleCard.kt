@@ -31,7 +31,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -198,10 +197,15 @@ public fun BibleCard(
         val context = LocalContext.current
         val versionLoadError by rememberUpdatedState(stringResource(R.string.bible_version_load_error))
 
+        val playbackController = rememberBibleAudioPlaybackController()
         val viewModelKey = rememberSaveable { UUID.randomUUID().toString() }
         val viewModel: BibleCardViewModel =
-            koinViewModel(key = viewModelKey) { parametersOf(reference, version) }
+            koinViewModel(key = viewModelKey) { parametersOf(reference, version, playbackController) }
         val state by viewModel.state.collectAsStateWithLifecycle()
+        val reportedAudioOptions = remember { mutableStateOf(audioOptions) }
+        SideEffect {
+            if (audioOptions != null) reportedAudioOptions.value = audioOptions
+        }
 
         ObserveAsEvents(viewModel.events) { event ->
             when (event) {
@@ -213,6 +217,14 @@ public fun BibleCard(
                             Toast.LENGTH_LONG,
                         ).show()
                 }
+
+                is BibleCardViewModel.Event.PlaybackStarted -> {
+                    reportedAudioOptions.value?.onPlaybackStarted?.invoke()
+                }
+
+                is BibleCardViewModel.Event.PlaybackStopped -> {
+                    reportedAudioOptions.value?.onPlaybackStopped?.invoke()
+                }
             }
         }
 
@@ -220,17 +232,12 @@ public fun BibleCard(
             viewModel.onAction(BibleCardViewModel.Action.SyncInputs(reference, version))
         }
 
-        val cardId = rememberSaveable { UUID.randomUUID().toString() }
         val scopeId = LocalBibleCardAudioScopeId.current
-        val playbackController = rememberBibleAudioPlaybackController()
-        val playbackState by playbackController.state.collectAsStateWithLifecycle()
-        val audioClip = state.availableAudioClip.takeIf { audioOptions != null && !state.isReferenceUnavailable }
-        val latestAudioOptions = rememberLatestNonNull(audioOptions)
         val latestAudioBibleSelection by rememberUpdatedState(audioBibleSelection)
         val hasAudioBibleSelection = audioBibleSelection != null
-        val lastReference = remember { mutableStateOf(state.reference) }
 
         LaunchedEffect(viewModel, audioOptions != null, hasAudioBibleSelection) {
+            val options = audioOptions ?: reportedAudioOptions.value
             viewModel.onAction(
                 BibleCardViewModel.Action.SyncAudioConfiguration(
                     isEnabled = audioOptions != null,
@@ -245,36 +252,20 @@ public fun BibleCard(
                         } else {
                             null
                         },
+                    onPlaybackStarted = options?.onPlaybackStarted,
+                    onPlaybackStopped = options?.onPlaybackStopped,
                 ),
             )
         }
-        LaunchedEffect(state.reference) {
-            if (lastReference.value != state.reference) {
-                lastReference.value = state.reference
-                playbackController.stop(ownerId = cardId)
-            }
-        }
-        LaunchedEffect(audioClip == null) {
-            if (audioClip == null) playbackController.stop(ownerId = cardId)
-        }
-        if (playbackState.activeOwnerId == cardId) {
-            SideEffect {
-                playbackController.replaceCallbacks(
-                    ownerId = cardId,
-                    onStarted = { latestAudioOptions.value?.onPlaybackStarted?.invoke() },
-                    onStopped = { latestAudioOptions.value?.onPlaybackStopped?.invoke() },
-                )
-            }
-        }
         val pinnableContainer = LocalPinnableContainer.current
-        if (scopeId != null && pinnableContainer != null && playbackState.activeOwnerId == cardId) {
+        if (scopeId != null && pinnableContainer != null && state.isActiveAudioOwner) {
             DisposableEffect(pinnableContainer) {
                 val pinnedHandle = pinnableContainer.pin()
                 onDispose { pinnedHandle.release() }
             }
         }
         if (scopeId == null || pinnableContainer != null) {
-            StopBibleAudioOnLeave { playbackController.stop(ownerId = cardId) }
+            StopBibleAudioOnLeave { viewModel.onAction(BibleCardViewModel.Action.StopAudio) }
         }
 
         Column(
@@ -286,8 +277,7 @@ public fun BibleCard(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 HeaderReference(
-                    reference = state.reference,
-                    version = state.bibleVersion,
+                    title = state.headerTitle,
                     modifier = Modifier.weight(1f),
                 )
                 Row(
@@ -295,21 +285,15 @@ public fun BibleCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     var pickerPillHeight by remember { mutableStateOf(ButtonDefaults.MinHeight) }
-                    if (audioOptions != null && audioClip != null) {
-                        val isActiveCard = playbackState.activeOwnerId == cardId
-                        val showsPause = isActiveCard && playbackState.isPlaybackRequested
+                    if (state.showsAudioButton && audioOptions != null) {
                         BibleCardAudioButton(
-                            showsPause = showsPause,
-                            progress = playbackState.progress.takeIf { showsPause },
+                            showsPause = state.showsPause,
+                            progress = state.audioProgress,
                             audioOptions = audioOptions,
                             diameter = if (showVersionPicker) pickerPillHeight else ButtonDefaults.MinHeight,
                             onClick = {
-                                playbackController.toggle(
-                                    clip = audioClip,
-                                    ownerId = cardId,
-                                    scopeId = scopeId ?: cardId,
-                                    onStarted = { latestAudioOptions.value?.onPlaybackStarted?.invoke() },
-                                    onStopped = { latestAudioOptions.value?.onPlaybackStopped?.invoke() },
+                                viewModel.onAction(
+                                    BibleCardViewModel.Action.ToggleAudio(scopeId ?: state.ownerId),
                                 )
                             },
                         )
@@ -363,36 +347,22 @@ public fun BibleCard(
     }
 }
 
-/**
- * Remembers [value] each time it is not `null`, so a callback can still be reached after the host removes it, as
- * when it turns audio off while the card plays.
- */
-@Composable
-private fun <T : Any> rememberLatestNonNull(value: T?): State<T?> {
-    val latest = remember { mutableStateOf(value) }
-    if (value != null) latest.value = value
-    return latest
-}
-
 @Composable
 private fun HeaderReference(
-    reference: BibleReference,
-    version: BibleVersion?,
+    title: String?,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier) {
-        version
-            ?.displayTitle(reference)
-            ?.let { refText ->
-                Text(
-                    text = refText,
-                    style =
-                        TextStyle(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                        ),
-                )
-            }
+        title?.let { refText ->
+            Text(
+                text = refText,
+                style =
+                    TextStyle(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+            )
+        }
     }
 }
 
