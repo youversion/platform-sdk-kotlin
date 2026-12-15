@@ -605,45 +605,25 @@ class BibleAudioPlaybackControllerTests {
 
         assertTrue(callbacks.isEmpty())
         assertTrue(reader.isReleased)
-        assertEquals(1, factory.players.size)
-        assertEquals("reader", state.activeOwnerId)
-        assertEquals(BibleAudioPlaybackPhase.Paused, state.phase)
+        assertNull(state.activeOwnerId)
+        assertEquals(BibleAudioPlaybackPhase.Idle, state.phase)
     }
 
     @Test
-    fun `play after a paused ending starts a new player and does not finish the chapter`() {
-        play(positionMilliseconds = 4_000)
-        val finished = factory.latest
-        finished.listener.onPlaying()
-        controller.pause("reader")
-        finished.listener.onCompleted()
-
-        controller.resume("reader")
-
-        val restarted = factory.latest
-        assertTrue(finished != restarted)
-        assertEquals(true, restarted.isSoundRequestedAtStart)
-        assertEquals(4_000, restarted.startPositionMilliseconds)
-        assertTrue(callbacks.isEmpty())
-        assertEquals(BibleAudioPlaybackPhase.Preparing, state.phase)
-    }
-
-    @Test
-    fun `a seek after a paused ending prepares a paused player at the new position`() {
+    fun `resume after a paused ending does not revive the finished player`() {
         play()
         val finished = factory.latest
         finished.listener.onPlaying()
         controller.pause("reader")
         finished.listener.onCompleted()
 
+        controller.resume("reader")
         controller.seek("reader", 2_000)
 
-        val restarted = factory.latest
-        assertEquals(false, restarted.isSoundRequestedAtStart)
-        assertEquals(2_000, restarted.startPositionMilliseconds)
-        assertEquals(2_000, state.positionMilliseconds)
-        assertEquals(BibleAudioPlaybackPhase.Paused, state.phase)
+        assertEquals(finished, factory.latest)
+        assertEquals(listOf("start", "pause", "release"), finished.calls)
         assertTrue(callbacks.isEmpty())
+        assertNull(state.activeOwnerId)
     }
 
     @Test

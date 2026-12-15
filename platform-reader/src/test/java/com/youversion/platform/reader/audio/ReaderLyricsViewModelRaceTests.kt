@@ -258,6 +258,23 @@ class ReaderLyricsViewModelRaceTests {
         }
 
     @Test
+    fun `play after a paused ending starts again from the beginning of the chapter`() =
+        lyricsTest {
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            viewModel.onAction(Action.TogglePlayback)
+            viewModel.onAction(Action.Seek(6_000))
+
+            transport.complete()
+            viewModel.onAction(Action.TogglePlayback)
+
+            assertEquals(0, transport.plays.last().positionMilliseconds)
+            assertEquals(genesis1, viewModel.active.reference)
+            assertTrue(events.none { it is Event.OpenChapter })
+            assertTrue(viewModel.playback.value.showsPause)
+        }
+
+    @Test
     fun `a completion after the timer has paused playback does not play the next chapter`() =
         lyricsTest { scope ->
             val viewModel = viewModel()
