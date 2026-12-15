@@ -4,21 +4,32 @@ import dev.detekt.api.Config
 import dev.detekt.api.Entity
 import dev.detekt.api.Finding
 import dev.detekt.api.Rule
+import org.jetbrains.kotlin.lexer.KtTokens
+import org.jetbrains.kotlin.psi.KtBinaryExpression
 import org.jetbrains.kotlin.psi.KtBlockExpression
+import org.jetbrains.kotlin.psi.KtBreakExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
+import org.jetbrains.kotlin.psi.KtConstantExpression
+import org.jetbrains.kotlin.psi.KtContinueExpression
 import org.jetbrains.kotlin.psi.KtDestructuringDeclaration
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
+import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtForExpression
 import org.jetbrains.kotlin.psi.KtFunctionLiteral
+import org.jetbrains.kotlin.psi.KtIfExpression
 import org.jetbrains.kotlin.psi.KtLambdaExpression
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtParameter
+import org.jetbrains.kotlin.psi.KtParenthesizedExpression
 import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
+import org.jetbrains.kotlin.psi.KtReturnExpression
+import org.jetbrains.kotlin.psi.KtThisExpression
+import org.jetbrains.kotlin.psi.KtThrowExpression
 import org.jetbrains.kotlin.psi.KtTypeReference
 import org.jetbrains.kotlin.psi.KtValueArgument
 import org.jetbrains.kotlin.psi.KtWhenExpression
@@ -26,6 +37,7 @@ import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.getStrictParentOfType
 import org.jetbrains.kotlin.psi.psiUtil.isAncestor
 import org.jetbrains.kotlin.psi.psiUtil.parents
+import org.jetbrains.kotlin.psi.psiUtil.parentsWithSelf
 
 /**
  * Reports a `@Composable` function that computes a value from a ViewModel's state, such as
@@ -40,11 +52,15 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
  * `filter`. Each name means its nearest declaration, so a lambda parameter, loop variable, `when` subject or local
  * that reuses a state's name, including one inside a destructuring declaration, is not the state.
  *
- * Layout, animation and formatting stay in the composable, so a chain is not reported inside a `Modifier` chain, which
- * starts at Compose's `Modifier` or at a name declared with type `Modifier` or initialized from a `Modifier` chain, or
- * in the arguments other than lambdas of `stringResource`, `pluralStringResource`, `format`, `LaunchedEffect`,
- * `DisposableEffect`, `items`, `itemsIndexed` or an `animate…` call. A lambda inside one of these, such as a
- * `clickable` callback, is checked.
+ * Layout, animation and formatting stay in the composable, so a chain is not reported in the arguments of a `Modifier`
+ * chain's calls. That chain starts at Compose's `Modifier`, at a name declared with type `Modifier` or initialized from
+ * a `Modifier` chain, or at an `if`, `when` or `?:` whose every value is one. A branch that ends in `return`, `throw`,
+ * `break`, `continue` or `error(…)`, and a `null` before `?:`, give no value. `let` and `run` keep a `Modifier` chain
+ * when their lambda's every value is a `Modifier`, `it` or `this`, and an infix `then` on a `Modifier` keeps it too. A
+ * listed call that returns another type, such as `hashCode` or `toString`, ends the chain, and a read inside a chain's
+ * receiver rather than its arguments is checked. A chain is also not reported in the arguments other than lambdas of
+ * `stringResource`, `pluralStringResource`, `format`, `LaunchedEffect`, `DisposableEffect`, `items`, `itemsIndexed` or
+ * an `animate…` call. A lambda inside one of these, such as a `clickable` callback, is checked.
  */
 class ComposableDerivesState(
     config: Config,
@@ -62,12 +78,18 @@ class ComposableDerivesState(
                 properties.filter { it.delegateExpression.isCollectedState() }
         val holderDeclarations: Set<KtNamedDeclaration> =
             properties.filter { it.initializer.isCollectedState() }.toSet()
-        val derivations =
+        val candidates =
             body
                 .collectDescendantsOfType<KtQualifiedExpression>()
                 .filter { it.isChainEnd() }
                 .mapNotNull { it.derivation(stateDeclarations, holderDeclarations) }
-                .filterNot { it.isLayoutAnimationOrFormatting(function) }
+        val modifierResultMap = mutableMapOf<KtNamedDeclaration, Boolean>()
+        if (candidates.isNotEmpty()) {
+            properties.forEach { property ->
+                modifierResultMap.getOrPut(property) { property.isModifierDeclaration(modifierResultMap) }
+            }
+        }
+        val derivations = candidates.filterNot { it.isLayoutAnimationOrFormatting(function, modifierResultMap) }
         derivations
             .filterNot { derivation -> derivations.any { it !== derivation && it.isAncestor(derivation, true) } }
             .forEach { derivation ->
@@ -112,50 +134,160 @@ class ComposableDerivesState(
         return null
     }
 
-    private fun KtExpression.isLayoutAnimationOrFormatting(function: KtNamedFunction): Boolean =
-        parents.takeWhile { it != function && it !is KtLambdaExpression }.any { ancestor ->
-            when (ancestor) {
-                is KtDotQualifiedExpression -> {
-                    ancestor.startsAtModifier()
-                }
+    private fun KtExpression.isLayoutAnimationOrFormatting(
+        function: KtNamedFunction,
+        modifierResultMap: MutableMap<KtNamedDeclaration, Boolean>,
+    ): Boolean =
+        parentsWithSelf
+            .takeWhile { it != function && it !is KtLambdaExpression }
+            .zipWithNext()
+            .firstNotNullOfOrNull { (child, ancestor) ->
+                when (ancestor) {
+                    is KtQualifiedExpression -> {
+                        (ancestor.selectorExpression == child).takeIf {
+                            ancestor.receiverExpression.isModifierValue(modifierResultMap)
+                        }
+                    }
 
-                is KtValueArgument -> {
-                    ancestor.getArgumentExpression() !is KtLambdaExpression &&
-                        ancestor
-                            .getStrictParentOfType<KtCallExpression>()
-                            ?.calleeExpression
-                            ?.text
-                            ?.let { it in layoutAnimationAndFormattingCalls || it.startsWith("animate") } == true
-                }
+                    is KtValueArgument -> {
+                        true.takeIf { ancestor.isLayoutAnimationOrFormattingArgument() }
+                    }
 
-                else -> {
-                    false
+                    else -> {
+                        null
+                    }
                 }
+            } == true
+
+    private fun KtValueArgument.isLayoutAnimationOrFormattingArgument(): Boolean =
+        getArgumentExpression() !is KtLambdaExpression &&
+            getStrictParentOfType<KtCallExpression>()
+                ?.calleeExpression
+                ?.text
+                ?.let { it in layoutAnimationAndFormattingCalls || it.startsWith("animate") } == true
+
+    private fun KtExpression?.isModifierValue(modifierResultMap: MutableMap<KtNamedDeclaration, Boolean>): Boolean {
+        val values = valueExpressions().filterNot { it.exits() }
+        return values.isNotEmpty() && values.all { it.isModifierChain(modifierResultMap) }
+    }
+
+    private fun KtExpression?.valueExpressions(): List<KtExpression?> =
+        when {
+            this is KtParenthesizedExpression -> {
+                expression.valueExpressions()
+            }
+
+            this is KtBlockExpression -> {
+                statements.lastOrNull().valueExpressions()
+            }
+
+            this is KtIfExpression -> {
+                then.valueExpressions() + `else`.valueExpressions()
+            }
+
+            this is KtWhenExpression -> {
+                entries.flatMap { it.expression.valueExpressions() }
+            }
+
+            this is KtBinaryExpression && operationToken == KtTokens.ELVIS -> {
+                left.valueExpressions().filterNot { it.isNullLiteral() } + right.valueExpressions()
+            }
+
+            else -> {
+                listOf(this)
             }
         }
 
-    private fun KtExpression?.startsAtModifier(): Boolean =
+    private fun KtExpression?.exits(): Boolean =
+        this is KtReturnExpression || this is KtThrowExpression || this is KtBreakExpression ||
+            this is KtContinueExpression || (this is KtCallExpression && calleeExpression?.text == "error")
+
+    private fun KtExpression?.isNullLiteral(): Boolean = this is KtConstantExpression && text == "null"
+
+    private fun KtExpression?.isModifierChain(modifierResultMap: MutableMap<KtNamedDeclaration, Boolean>): Boolean =
         when (this) {
-            is KtNameReferenceExpression -> isModifier()
-            is KtDotQualifiedExpression -> links().first().receiverExpression.startsAtModifier()
-            else -> false
-        }
-
-    private fun KtNameReferenceExpression.isModifier(): Boolean =
-        when (val declaration = nearestDeclaration()) {
-            null -> {
-                getReferencedName() == "Modifier"
+            is KtNameReferenceExpression -> {
+                isModifier(modifierResultMap)
             }
 
-            is KtCallableDeclaration -> {
-                declaration.typeReference?.let { it.text.removeSuffix("?").substringAfterLast('.') == "Modifier" }
-                    ?: (declaration as? KtProperty)?.initializer.startsAtModifier()
+            is KtThisExpression -> {
+                getLabelName() == null && scopeReceiverIsModifier(modifierResultMap)
+            }
+
+            is KtCallExpression -> {
+                calleeExpression?.text !in nonModifierSelectors && scopeReceiverIsModifier(modifierResultMap)
+            }
+
+            is KtQualifiedExpression -> {
+                val selectorCall = selectorExpression as? KtCallExpression
+                when (selectorName()) {
+                    in nonModifierSelectors -> false
+                    in scopeFunctions -> selectorCall.lambdaResult().isModifierValue(modifierResultMap)
+                    else -> receiverExpression.isModifierValue(modifierResultMap)
+                }
+            }
+
+            is KtBinaryExpression -> {
+                operationReference.getReferencedName() == "then" && left.isModifierValue(modifierResultMap)
             }
 
             else -> {
                 false
             }
         }
+
+    private fun KtCallExpression?.lambdaResult(): KtExpression? =
+        this
+            ?.lambdaArguments
+            ?.singleOrNull()
+            ?.getLambdaExpression()
+            ?.bodyExpression
+            ?.statements
+            ?.lastOrNull()
+
+    private fun KtElement.scopeReceiverIsModifier(modifierResultMap: MutableMap<KtNamedDeclaration, Boolean>): Boolean {
+        val literal = getStrictParentOfType<KtFunctionLiteral>() ?: return false
+        return modifierResultMap.getOrPut(literal) { literal.scopeReceiver().isModifierValue(modifierResultMap) }
+    }
+
+    private fun KtFunctionLiteral.scopeReceiver(): KtExpression? {
+        val call = (parent?.parent as? KtValueArgument)?.getStrictParentOfType<KtCallExpression>()
+        val qualified = call?.parent as? KtQualifiedExpression
+        return qualified
+            ?.takeIf { it.selectorExpression == call && call.calleeExpression?.text in scopeFunctions }
+            ?.receiverExpression
+    }
+
+    private fun KtNameReferenceExpression.isModifier(
+        modifierResultMap: MutableMap<KtNamedDeclaration, Boolean>,
+    ): Boolean =
+        when (val declaration = nearestDeclaration()) {
+            null -> {
+                when (getReferencedName()) {
+                    "Modifier" -> true
+                    "it" -> scopeReceiverIsModifier(modifierResultMap)
+                    else -> false
+                }
+            }
+
+            is KtCallableDeclaration -> {
+                modifierResultMap.getOrPut(declaration) { declaration.isModifierDeclaration(modifierResultMap) }
+            }
+
+            else -> {
+                false
+            }
+        }
+
+    private fun KtCallableDeclaration.isModifierDeclaration(
+        modifierResultMap: MutableMap<KtNamedDeclaration, Boolean>,
+    ): Boolean =
+        typeReference?.let { it.text.removeSuffix("?").substringAfterLast('.') == "Modifier" }
+            ?: when (this) {
+                is KtProperty -> initializer.isModifierValue(modifierResultMap)
+                is KtParameter -> parent?.parent is KtFunctionLiteral && scopeReceiverIsModifier(modifierResultMap)
+                else -> false
+            }
 
     private fun KtNameReferenceExpression.nearestDeclaration(): KtNamedDeclaration? {
         val name = getReferencedName()
@@ -215,6 +347,9 @@ class ComposableDerivesState(
     private fun KtQualifiedExpression.links(): List<KtQualifiedExpression> =
         generateSequence(this) { it.receiverExpression as? KtQualifiedExpression }.toList().reversed()
 
+    private fun KtQualifiedExpression.selectorName(): String? =
+        (selectorExpression as? KtCallExpression)?.calleeExpression?.text ?: propertyName()
+
     private fun KtQualifiedExpression.propertyName(): String? =
         (selectorExpression as? KtNameReferenceExpression)?.getReferencedName()
 
@@ -254,6 +389,8 @@ class ComposableDerivesState(
                 "none",
                 "startsWith",
             )
+        val nonModifierSelectors = setOf("all", "any", "equals", "foldIn", "foldOut", "hashCode", "toString")
+        val scopeFunctions = setOf("let", "run")
         val layoutAnimationAndFormattingCalls =
             setOf(
                 "stringResource",
