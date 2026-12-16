@@ -4,11 +4,21 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import com.youversion.platform.core.bibles.domain.BibleChapterRepository
 import com.youversion.platform.core.bibles.domain.BibleIntroRepository
 import com.youversion.platform.core.bibles.domain.BibleVersionRepository
@@ -51,6 +61,8 @@ class BibleScreenLyricsTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
+    private val versionRepository = mockk<BibleVersionRepository>(relaxed = true)
+
     private val readerState =
         MutableStateFlow(BibleReaderViewModel.State(bibleReference = genesis1, bibleVersion = testVersion))
 
@@ -76,7 +88,7 @@ class BibleScreenLyricsTest {
         PlatformKoinGraph.start(
             listOf(
                 module {
-                    single { mockk<BibleVersionRepository>(relaxed = true) }
+                    single { versionRepository }
                     single { mockk<BibleChapterRepository>(relaxed = true) }
                     single { mockk<BibleIntroRepository>(relaxed = true) }
                     single { BibleHighlightsRepository(api = mockk(relaxed = true)) }
@@ -93,26 +105,37 @@ class BibleScreenLyricsTest {
 
     private var composedActions by mutableStateOf<List<ReaderLyricsViewModel.Action>>(emptyList())
 
-    private fun lyricsTest(block: suspend ReaderLyricsFixture.(ReaderLyricsViewModel) -> Unit) =
-        runTest {
-            val fixture = ReaderLyricsFixture(this)
-            fixture.catalog(audioBible("a"))
-            fixture.chapter("a", genesis1)
-            fixture.chapter("a", genesis2)
-            val lyrics = fixture.viewModel(collectsEvents = false)
-            composeTestRule.setContent {
-                BibleScreen(
-                    viewModel = reader,
-                    onReferencesClick = {},
-                    onVersionsClick = {},
-                    onFontsClick = {},
-                    lyricsViewModel = lyrics,
-                )
-                LaunchedEffect(composedActions) { composedActions.forEach(lyrics::onAction) }
-            }
-            fixture.sync()
-            fixture.block(lyrics)
+    private fun lyricsTest(
+        onReferencesClick: () -> Unit = {},
+        prepare: () -> Unit = {},
+        block: suspend ReaderLyricsFixture.(ReaderLyricsViewModel) -> Unit,
+    ) = runTest {
+        val fixture = ReaderLyricsFixture(this)
+        fixture.catalog(audioBible("a"))
+        fixture.chapter("a", genesis1)
+        fixture.chapter("a", genesis2)
+        val lyrics = fixture.viewModel(collectsEvents = false)
+        prepare()
+        composeTestRule.setContent {
+            BibleScreen(
+                viewModel = reader,
+                onReferencesClick = onReferencesClick,
+                onVersionsClick = {},
+                onFontsClick = {},
+                lyricsViewModel = lyrics,
+            )
+            LaunchedEffect(composedActions) { composedActions.forEach(lyrics::onAction) }
         }
+        fixture.sync()
+        fixture.block(lyrics)
+    }
+
+    private fun stubFailedTextLoad() {
+        coEvery { versionRepository.version(any()) } returns testVersion
+        coEvery {
+            BibleVersionRendering.textBlocks(any(), any(), any(), any(), any(), any(), any(), any(), any())
+        } returns null
+    }
 
     private fun ReaderLyricsFixture.sync() {
         repeat(3) {
@@ -200,4 +223,67 @@ class BibleScreenLyricsTest {
             composeTestRule.onNodeWithContentDescription("Play").assertDoesNotExist()
             assertIs<ReaderLyricsPhase.Idle>(lyrics.state.value.phase)
         }
+
+    @Test
+    fun `with Lyrics open the offline banner stays out of the accessibility tree`() =
+        lyricsTest(
+            prepare = {
+                stubFailedTextLoad()
+                readerState.value =
+                    BibleReaderViewModel.State(bibleReference = genesis1, bibleVersion = testVersion)
+            },
+        ) { lyrics ->
+            sync()
+
+            composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                composeTestRule
+                    .onAllNodesWithText(
+                        "difficulties with your connection",
+                        substring = true,
+                    ).fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+            composeTestRule.onNodeWithContentDescription("Play").performClick()
+            sync()
+
+            composeTestRule
+                .onNodeWithText(
+                    "difficulties with your connection",
+                    substring = true,
+                ).assertDoesNotExist()
+            assertIs<ReaderLyricsPhase.Active>(lyrics.state.value.phase)
+        }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun `with Lyrics open Tab and Enter cannot activate the reader passage`() {
+        var referencesClicks = 0
+        lyricsTest(onReferencesClick = { referencesClicks++ }) { lyrics ->
+            val passage = composeTestRule.onNode(hasText("GEN 1") and hasClickAction())
+            passage.requestFocus()
+            passage.assertIsFocused()
+            composeTestRule.onNodeWithContentDescription("Play").performClick()
+            sync()
+
+            composeTestRule.onNodeWithText("GEN 1").assertDoesNotExist()
+            val clicksWhileLyricsOpen = referencesClicks
+            composeTestRule.onRoot().performKeyInput { pressKey(Key.Enter) }
+            composeTestRule.onRoot().performKeyInput {
+                repeat(12) { pressKey(Key.Tab) }
+                pressKey(Key.Enter)
+            }
+            sync()
+            assertEquals(clicksWhileLyricsOpen, referencesClicks)
+
+            lyrics.onAction(ReaderLyricsViewModel.Action.Back)
+            sync()
+
+            val passageAfterClose = composeTestRule.onNode(hasText("GEN 1") and hasClickAction())
+            passageAfterClose.requestFocus()
+            passageAfterClose.assertIsFocused()
+            passageAfterClose.performKeyInput { pressKey(Key.Enter) }
+            sync()
+            assertEquals(clicksWhileLyricsOpen + 1, referencesClicks)
+        }
+    }
 }
