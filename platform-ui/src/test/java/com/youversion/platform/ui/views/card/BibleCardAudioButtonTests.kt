@@ -130,7 +130,7 @@ class BibleCardAudioButtonTests {
 
         button()
             .assertContentDescriptionEquals("Pause")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Playback progress 25%"))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "25%"))
     }
 
     @Test

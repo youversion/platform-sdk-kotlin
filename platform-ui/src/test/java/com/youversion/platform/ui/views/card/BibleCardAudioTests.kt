@@ -261,7 +261,7 @@ class BibleCardAudioTests {
         assertEquals(3_000L, playerFactory.latest.clip.endMilliseconds)
         audioButton
             .assertContentDescriptionEquals("Pause")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Playback progress 50%"))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "50%"))
         assertEquals(listOf("card started"), callbacks)
 
         audioButton.performClick()
