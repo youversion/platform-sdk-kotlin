@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -381,7 +382,7 @@ internal fun BibleScreen(
 
     Box {
         BottomSheetScaffold(
-            modifier = if (isLyricsOpen) Modifier.clearAndSetSemantics {} else Modifier,
+            modifier = Modifier.unreachableBehindLyrics(isLyricsOpen),
             scaffoldState = scaffoldState,
             sheetContent = {
                 Column(
@@ -783,13 +784,21 @@ internal fun BibleScreen(
                     Modifier
                         .statusBarsPadding()
                         .align(Alignment.TopCenter)
-                        .padding(top = 8.dp),
+                        .padding(top = 8.dp)
+                        .unreachableBehindLyrics(isLyricsOpen),
             )
         }
 
         lyricsViewModel?.let { ReaderLyrics(it) }
     }
 }
+
+private fun Modifier.unreachableBehindLyrics(isLyricsOpen: Boolean): Modifier =
+    if (isLyricsOpen) {
+        clearAndSetSemantics {}.focusProperties { canFocus = false }
+    } else {
+        this
+    }
 
 /**
  * Keeps [lyrics] told which reference [reader] shows, and shows each chapter [lyrics] asks for without a book intro.
