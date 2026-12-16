@@ -191,7 +191,10 @@ internal class BibleCardViewModel(
         }
         loadMissingBibleVersion()
         val isPassageAvailable = !_state.value.isReferenceUnavailable
-        if (hasReferenceChanged || (isShownPassageUnavailable && isPassageAvailable)) startAudioLookup()
+        val isClipMissing = isAudioEnabled && isPassageAvailable && _state.value.availableAudioClip == null
+        if (hasReferenceChanged || (isShownPassageUnavailable && isPassageAvailable) || isClipMissing) {
+            startAudioLookup()
+        }
     }
 
     private fun syncAudioConfiguration(

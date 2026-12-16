@@ -3,6 +3,7 @@ package com.youversion.platform.reader.audio
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import co.touchlab.kermit.Logger
 import com.youversion.platform.core.audiobibles.models.AudioBibleSelection
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.bibles.models.BibleVersion
@@ -67,6 +68,7 @@ internal class ReaderLyricsViewModel(
     private var load: Load? = null
     private var loadJob: Job? = null
     private var loadGeneration = 0L
+    private var hasLookupFailed = false
     private var sleepGeneration = 0L
     private var sleepJob: Job? = null
     private var textChapter: BibleReference? = null
@@ -159,7 +161,7 @@ internal class ReaderLyricsViewModel(
                 checkAvailability(reference)
             }
 
-            load == null || load?.reference != reference -> {
+            load == null || load?.reference != reference || hasLookupFailed -> {
                 checkAvailability(reference)
             }
         }
@@ -183,6 +185,7 @@ internal class ReaderLyricsViewModel(
     ) {
         loadJob?.cancel()
         load = Load(reference, generation)
+        hasLookupFailed = false
         val preferredId = retainedNarrator?.takeIf { it.versionId == reference.versionId }?.id
         loadJob =
             viewModelScope.launch {
@@ -193,6 +196,8 @@ internal class ReaderLyricsViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
+                    hasLookupFailed = true
+                    Logger.e("Could not look up Audio Bible recordings", e)
                     onRecordings(generation, emptyList(), isSettled = true)
                 }
             }

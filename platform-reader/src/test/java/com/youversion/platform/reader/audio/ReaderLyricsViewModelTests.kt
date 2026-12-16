@@ -1,10 +1,12 @@
 package com.youversion.platform.reader.audio
 
+import com.youversion.platform.core.api.PaginatedResponse
 import com.youversion.platform.core.audiobibles.models.AudioBible
 import com.youversion.platform.core.audiobibles.models.AudioBibleTiming
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.reader.audio.ReaderLyricsViewModel.Action
 import com.youversion.platform.reader.audio.ReaderLyricsViewModel.Event
+import io.mockk.coEvery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -80,6 +82,27 @@ class ReaderLyricsViewModelTests {
         }
 
     @Test
+    fun `a failed audio lookup can be tried again for the same chapter`() =
+        lyricsTest {
+            var attempts = 0
+            coEvery { api.audioBibles(versionId = VERSION_ID, pageSize = 99, pageToken = null) } coAnswers {
+                attempts++
+                if (attempts == 1) {
+                    error("offline")
+                } else {
+                    PaginatedResponse(data = listOf(audioBible("a")), nextPageToken = null)
+                }
+            }
+            val viewModel = viewModel()
+
+            viewModel.showInReader(genesis1)
+            assertFalse(viewModel.state.value.showsOpenButton)
+
+            viewModel.showInReader(genesis1)
+            assertTrue(viewModel.state.value.showsOpenButton)
+        }
+
+    @Test
     fun `a book intro does not offer Lyrics`() =
         lyricsTest {
             val viewModel = viewModel()
@@ -87,6 +110,25 @@ class ReaderLyricsViewModelTests {
             viewModel.showInReader(null)
 
             assertEquals(ReaderLyricsPhase.Idle(Availability.Unavailable), viewModel.state.value.phase)
+        }
+
+    @Test
+    fun `a replaced narrator selection is used for the next chapter`() =
+        lyricsTest {
+            catalog(audioBible("a"), audioBible("b"))
+            chapter("b", genesis1)
+            chapter("b", genesis2)
+            var chosenId = "a"
+            val viewModel =
+                viewModel(selection = { _, catalog -> catalog.filter { it.id == chosenId } })
+            viewModel.openOn(genesis1)
+            assertEquals("a", viewModel.active.recording?.id)
+
+            chosenId = "b"
+            viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
+            viewModel.followChapterRequests()
+
+            assertEquals("b", viewModel.active.recording?.id)
         }
 
     @Test

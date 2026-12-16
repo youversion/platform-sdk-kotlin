@@ -538,6 +538,32 @@ class BibleCardViewModelTests {
         }
 
     @Test
+    fun `a fuller version during a version switch still finds audio for the shown chapter`() =
+        runTest {
+            stubKjvAudio()
+            val partial = BibleVersion(id = 1, abbreviation = "KJV")
+            val full =
+                BibleVersion(
+                    id = 1,
+                    abbreviation = "KJV",
+                    title = "King James Version",
+                    copyright = "public domain",
+                )
+            coEvery { bibleVersionRepository.version(id = 42) } coAnswers
+                { CompletableDeferred<BibleVersion>().await() }
+            val viewModel = createViewModel(bibleVersion = partial, reference = genesis1v1)
+            viewModel.enableAudio()
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            viewModel.onAction(BibleCardViewModel.Action.SwitchToVersion(42))
+            viewModel.onAction(BibleCardViewModel.Action.SyncInputs(genesis1v1, full))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertEquals(1, viewModel.state.value.reference.versionId)
+            assertEquals(genesis1v1Clip, viewModel.state.value.availableAudioClip)
+        }
+
+    @Test
     fun `a passage that becomes available looks up audio`() =
         runTest {
             stubKjvAudio()
