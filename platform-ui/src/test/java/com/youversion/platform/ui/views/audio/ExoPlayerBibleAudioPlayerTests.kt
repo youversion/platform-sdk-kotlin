@@ -206,6 +206,16 @@ class ExoPlayerBibleAudioPlayerTests {
     }
 
     @Test
+    fun `a phone call pauses externally while play when ready stays true`() {
+        val audio = audioPlayer()
+
+        audio.onPlaybackSuppressionReasonChanged(Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS)
+
+        assertEquals(listOf("paused externally"), events)
+        verify { player.pause() }
+    }
+
+    @Test
     fun `losing audio focus or unplugging headphones pauses externally`() {
         val audio = audioPlayer()
 
@@ -254,6 +264,7 @@ class ExoPlayerBibleAudioPlayerTests {
         audio.release()
         audio.onIsPlayingChanged(true)
         audio.onPlayWhenReadyChanged(false, Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS)
+        audio.onPlaybackSuppressionReasonChanged(Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS)
         audio.onPlaybackStateChanged(Player.STATE_ENDED)
         advanceMilliseconds(1_000)
 

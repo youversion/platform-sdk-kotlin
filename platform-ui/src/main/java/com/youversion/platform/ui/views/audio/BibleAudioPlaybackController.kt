@@ -2,11 +2,8 @@ package com.youversion.platform.ui.views.audio
 
 import android.content.Context
 import com.youversion.platform.core.di.PlatformKoinGraph
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** Where the active clip's playback is. */
@@ -22,35 +19,6 @@ internal enum class BibleAudioPlaybackPhase {
 
     /** The audio is paused and keeps its position. */
     Paused,
-}
-
-/**
- * A change in an owner's playback.
- *
- * @property ownerId The owner whose playback changed.
- * @property type What changed.
- */
-internal data class BibleAudioPlaybackEvent(
-    val ownerId: String,
-    val type: Type,
-) {
-    /** What changed in an owner's playback. */
-    enum class Type {
-        /** A clip started playing from its start. */
-        Started,
-
-        /** Playing audio paused, by the user or another app. */
-        Paused,
-
-        /** Paused audio played on. */
-        Resumed,
-
-        /** The clip played to its end. */
-        Completed,
-
-        /** Audio that had played was stopped before its end, or failed. */
-        Stopped,
-    }
 }
 
 /**
@@ -81,14 +49,10 @@ internal class BibleAudioPlaybackController(
     }
 
     private val mutableState = MutableStateFlow(State())
-    private val mutableEvents = MutableSharedFlow<BibleAudioPlaybackEvent>(extraBufferCapacity = EVENT_BUFFER_SIZE)
     private var session: Session? = null
 
     /** The active owner's playback. */
     val state: StateFlow<State> = mutableState.asStateFlow()
-
-    /** Each start, pause, resume, completion, and stop, in order. */
-    val events: SharedFlow<BibleAudioPlaybackEvent> = mutableEvents.asSharedFlow()
 
     /**
      * Pauses [ownerId]'s playing clip, plays its paused [clip] on, or plays [clip] from its start.
@@ -120,23 +84,6 @@ internal class BibleAudioPlaybackController(
         started.player.start()
     }
 
-    /**
-     * Replaces [ownerId]'s start and stop callbacks when that owner is the one playing.
-     *
-     * Playback is left as it is. A card that returns to the screen uses this so later pause, completion, and stop
-     * call the callbacks from the composition that is showing.
-     */
-    fun replaceCallbacks(
-        ownerId: String,
-        onStarted: (() -> Unit)?,
-        onStopped: (() -> Unit)?,
-    ) {
-        val current = session ?: return
-        if (current.ownerId != ownerId) return
-        current.onStarted = onStarted
-        current.onStopped = onStopped
-    }
-
     /** Stops [ownerId]'s clip. Another owner's clip keeps playing. */
     fun stop(ownerId: String) {
         if (session?.ownerId == ownerId) endPlayback()
@@ -155,10 +102,7 @@ internal class BibleAudioPlaybackController(
         val shouldReportPause = mutableState.value.phase == BibleAudioPlaybackPhase.Playing
         current.player.pause()
         mutableState.value = mutableState.value.copy(phase = BibleAudioPlaybackPhase.Paused)
-        if (shouldReportPause) {
-            mutableEvents.tryEmit(BibleAudioPlaybackEvent(current.ownerId, BibleAudioPlaybackEvent.Type.Paused))
-            current.onStopped?.invoke()
-        }
+        if (shouldReportPause) current.onStopped?.invoke()
     }
 
     private fun resume(current: Session) {
@@ -168,7 +112,6 @@ internal class BibleAudioPlaybackController(
 
     private fun onPlaying(current: Session) {
         if (mutableState.value.phase != BibleAudioPlaybackPhase.Preparing) return
-        val type = if (current.hasPlayed) BibleAudioPlaybackEvent.Type.Resumed else BibleAudioPlaybackEvent.Type.Started
         current.hasPlayed = true
         mutableState.value =
             mutableState.value.copy(
@@ -176,7 +119,6 @@ internal class BibleAudioPlaybackController(
                 progress = mutableState.value.progress ?: 0f,
                 positionMilliseconds = mutableState.value.positionMilliseconds ?: current.clip.startMilliseconds,
             )
-        mutableEvents.tryEmit(BibleAudioPlaybackEvent(current.ownerId, type))
         current.onStarted?.invoke()
     }
 
@@ -199,7 +141,6 @@ internal class BibleAudioPlaybackController(
         session = null
         current.player.release()
         mutableState.value = State()
-        mutableEvents.tryEmit(BibleAudioPlaybackEvent(current.ownerId, BibleAudioPlaybackEvent.Type.Completed))
         if (shouldReportStop) current.onStopped?.invoke()
     }
 
@@ -209,9 +150,6 @@ internal class BibleAudioPlaybackController(
         session = null
         ended.player.release()
         mutableState.value = State()
-        if (ended.hasPlayed) {
-            mutableEvents.tryEmit(BibleAudioPlaybackEvent(ended.ownerId, BibleAudioPlaybackEvent.Type.Stopped))
-        }
         if (shouldReportStop) ended.onStopped?.invoke()
     }
 
@@ -250,7 +188,6 @@ internal class BibleAudioPlaybackController(
     }
 
     companion object {
-        private const val EVENT_BUFFER_SIZE = 64
         private var shared: BibleAudioPlaybackController? = null
 
         /**

@@ -115,7 +115,6 @@ public fun BibleCard(
 }
 
 /** Shows a passage. A trailing lambda is [onVersionChange]. */
-@Deprecated("Use the overload that takes audioOptions and audioBibleSelection.")
 @Composable
 public fun BibleCard(
     reference: BibleReference,
@@ -137,7 +136,6 @@ public fun BibleCard(
 }
 
 /** Shows a passage with [textOptions]. A trailing lambda is [onVersionChange]. */
-@Deprecated("Use the overload that takes audioOptions and audioBibleSelection.")
 @Composable
 public fun BibleCard(
     reference: BibleReference,

@@ -83,8 +83,8 @@ internal class ExoPlayerBibleAudioPlayerFactory(
  * The media ends at the clip's end, so playback stops there even when the main thread is busy. While audio is
  * playing, the position is reported from player events and a poll of at most 250 milliseconds. The next poll arrives
  * sooner when the clip end is closer than that.
- * Media3 requests audio focus and pauses when headphones are unplugged; both report
- * [BibleAudioPlayerListener.onPausedExternally].
+ * Media3 requests audio focus and pauses when headphones are unplugged. A phone call suppresses playback while
+ * leaving play-when-ready set. Each of those reports [BibleAudioPlayerListener.onPausedExternally].
  */
 internal class ExoPlayerBibleAudioPlayer(
     private val player: Player,
@@ -166,6 +166,16 @@ internal class ExoPlayerBibleAudioPlayer(
                 reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY
         if (!playWhenReady && isExternalPause && !hasFinished) {
             handler.removeCallbacks(ticker)
+            listener.onPausedExternally()
+        }
+    }
+
+    override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
+        val isPausedByAPhoneCall =
+            playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS
+        if (isPausedByAPhoneCall && !hasFinished) {
+            handler.removeCallbacks(ticker)
+            player.pause()
             listener.onPausedExternally()
         }
     }
