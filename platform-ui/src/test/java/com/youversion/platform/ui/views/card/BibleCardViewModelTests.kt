@@ -380,6 +380,181 @@ class BibleCardViewModelTests {
         }
 
     @Test
+    fun `a version that loads after the clip hides an unavailable passage`() =
+        runTest {
+            val versionLoad = CompletableDeferred<BibleVersion>()
+            val unavailable = BibleVersion(id = 1, abbreviation = "KJV", books = emptyList())
+            coEvery { bibleVersionRepository.version(id = 1) } coAnswers { versionLoad.await() }
+            stubKjvAudio()
+            val playerFactory = FakeBibleAudioPlayerFactory()
+            val playbackController = BibleAudioPlaybackController(playerFactory)
+            val viewModel =
+                createViewModel(
+                    bibleVersion = null,
+                    reference = genesis1v1,
+                    playbackController = playbackController,
+                )
+            viewModel.enableAudio()
+            viewModel.onAction(BibleCardViewModel.Action.ToggleAudio(viewModel.state.value.ownerId))
+            playerFactory.latest.listener.onPlaying()
+
+            assertEquals(genesis1v1Clip, viewModel.state.value.availableAudioClip)
+
+            versionLoad.complete(unavailable)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertFalse(viewModel.state.value.showsAudioButton)
+            assertEquals(BibleAudioPlaybackPhase.Idle, playbackController.state.value.phase)
+        }
+
+    @Test
+    fun `another card's playback progress leaves this card unchanged`() =
+        runTest {
+            stubKjvAudio()
+            val playerFactory = FakeBibleAudioPlayerFactory()
+            val playbackController = BibleAudioPlaybackController(playerFactory)
+            val playing =
+                createViewModel(
+                    bibleVersion = testBibleVersion,
+                    reference = genesis1v1,
+                    playbackController = playbackController,
+                )
+            val idle =
+                createViewModel(
+                    bibleVersion = testBibleVersion,
+                    reference = genesis1v1,
+                    playbackController = playbackController,
+                )
+            testDispatcher.scheduler.advanceUntilIdle()
+            playing.enableAudio()
+            playing.onAction(BibleCardViewModel.Action.ToggleAudio(playing.state.value.ownerId))
+            playerFactory.latest.listener.onPlaying()
+            testDispatcher.scheduler.advanceUntilIdle()
+            playerFactory.latest.listener.onPositionChanged(1_500)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertNull(idle.state.value.playbackOwnerId)
+            assertNull(idle.state.value.playbackProgress)
+            assertTrue(playing.state.value.showsPause)
+            assertTrue(playing.state.value.audioProgress != null)
+        }
+
+    @Test
+    fun `a fuller version for the same passage keeps playback`() =
+        runTest {
+            stubKjvAudio()
+            val playerFactory = FakeBibleAudioPlayerFactory()
+            val playbackController = BibleAudioPlaybackController(playerFactory)
+            val partial = BibleVersion(id = 1, abbreviation = "KJV")
+            val full =
+                BibleVersion(
+                    id = 1,
+                    abbreviation = "KJV",
+                    title = "King James Version",
+                    copyright = "public domain",
+                )
+            val viewModel =
+                createViewModel(
+                    bibleVersion = partial,
+                    reference = genesis1v1,
+                    playbackController = playbackController,
+                )
+            viewModel.enableAudio()
+            viewModel.onAction(BibleCardViewModel.Action.ToggleAudio(viewModel.state.value.ownerId))
+            playerFactory.latest.listener.onPlaying()
+
+            viewModel.onAction(BibleCardViewModel.Action.SyncInputs(genesis1v1, full))
+
+            assertEquals(BibleAudioPlaybackPhase.Playing, playbackController.state.value.phase)
+            assertEquals(genesis1v1Clip, viewModel.state.value.availableAudioClip)
+            assertEquals(
+                "public domain",
+                viewModel.state.value.bibleVersion
+                    ?.copyright,
+            )
+        }
+
+    @Test
+    fun `a fuller version that makes the passage unavailable stops playback`() =
+        runTest {
+            stubKjvAudio()
+            val playerFactory = FakeBibleAudioPlayerFactory()
+            val playbackController = BibleAudioPlaybackController(playerFactory)
+            val partial = BibleVersion(id = 1, abbreviation = "KJV")
+            val unavailable = BibleVersion(id = 1, abbreviation = "KJV", books = emptyList())
+            val viewModel =
+                createViewModel(
+                    bibleVersion = partial,
+                    reference = genesis1v1,
+                    playbackController = playbackController,
+                )
+            viewModel.enableAudio()
+            viewModel.onAction(BibleCardViewModel.Action.ToggleAudio(viewModel.state.value.ownerId))
+            playerFactory.latest.listener.onPlaying()
+
+            viewModel.onAction(BibleCardViewModel.Action.SyncInputs(genesis1v1, unavailable))
+
+            assertEquals(BibleAudioPlaybackPhase.Idle, playbackController.state.value.phase)
+            assertFalse(viewModel.state.value.showsAudioButton)
+        }
+
+    @Test
+    fun `a metadata refresh for the host version drops the picked version's clip`() =
+        runTest {
+            stubKjvAudio()
+            val pickedClip = BibleAudioClip("https://example.test/niv.mp3", "mp3", 0, 3_000)
+            coEvery { audioBiblesApi.audioBibles(versionId = 42, pageSize = 99, pageToken = null) } returns
+                audioBiblePage(audioBible("niv", versionId = 42))
+            coEvery { audioBiblesApi.chapter("niv", "GEN", "1") } returns
+                audioChapter(
+                    url = "https://example.test/niv.mp3",
+                    timings = listOf(AudioBibleTiming("GEN.1.1", 200, 3_000)),
+                )
+            val partial = BibleVersion(id = 1, abbreviation = "KJV")
+            val full =
+                BibleVersion(
+                    id = 1,
+                    abbreviation = "KJV",
+                    title = "King James Version",
+                    copyright = "public domain",
+                )
+            coEvery { bibleVersionRepository.version(id = 42) } returns BibleVersion(id = 42, abbreviation = "NIV")
+            val viewModel = createViewModel(bibleVersion = partial, reference = genesis1v1)
+            viewModel.enableAudio()
+            viewModel.onAction(BibleCardViewModel.Action.SwitchToVersion(42))
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertEquals(pickedClip, viewModel.state.value.availableAudioClip)
+
+            viewModel.onAction(BibleCardViewModel.Action.SyncInputs(genesis1v1, full))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertEquals(1, viewModel.state.value.reference.versionId)
+            assertEquals(genesis1v1Clip, viewModel.state.value.availableAudioClip)
+            assertEquals(
+                "public domain",
+                viewModel.state.value.bibleVersion
+                    ?.copyright,
+            )
+        }
+
+    @Test
+    fun `a passage that becomes available looks up audio`() =
+        runTest {
+            stubKjvAudio()
+            val missingBook = BibleVersion(id = 1, abbreviation = "KJV", books = emptyList())
+            val withBook = BibleVersion(id = 1, abbreviation = "KJV", title = "King James Version")
+            val viewModel = createViewModel(bibleVersion = missingBook, reference = genesis1v1)
+            viewModel.enableAudio()
+            coVerify(exactly = 0) { audioBiblesApi.audioBibles(any(), any(), any(), any()) }
+
+            viewModel.onAction(BibleCardViewModel.Action.SyncInputs(genesis1v1, withBook))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertFalse(viewModel.state.value.isReferenceUnavailable)
+            assertEquals(genesis1v1Clip, viewModel.state.value.availableAudioClip)
+        }
+
+    @Test
     fun `a fuller version with the same id replaces the partial one`() =
         runTest {
             val partial = BibleVersion(id = 1, abbreviation = "KJV")

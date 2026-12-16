@@ -52,12 +52,24 @@ internal class BibleCardViewModel(
         loadMissingBibleVersion()
         viewModelScope.launch {
             playbackController.state.collect { playback ->
-                _state.update {
-                    it.copy(
-                        playbackOwnerId = playback.activeOwnerId,
-                        isPlaybackRequested = playback.isPlaybackRequested,
-                        playbackProgress = playback.progress,
-                    )
+                _state.update { current ->
+                    val isThisOwner = playback.activeOwnerId == current.ownerId
+                    val nextOwnerId = playback.activeOwnerId.takeIf { isThisOwner }
+                    val isPlaybackRequestedForOwner = playback.isPlaybackRequested && isThisOwner
+                    val nextProgress = playback.progress.takeIf { isThisOwner }
+                    if (
+                        current.playbackOwnerId == nextOwnerId &&
+                        current.isPlaybackRequested == isPlaybackRequestedForOwner &&
+                        current.playbackProgress == nextProgress
+                    ) {
+                        current
+                    } else {
+                        current.copy(
+                            playbackOwnerId = nextOwnerId,
+                            isPlaybackRequested = isPlaybackRequestedForOwner,
+                            playbackProgress = nextProgress,
+                        )
+                    }
                 }
             }
         }
@@ -82,12 +94,7 @@ internal class BibleCardViewModel(
             }
 
             is Action.SyncAudioConfiguration -> {
-                syncAudioConfiguration(
-                    action.isEnabled,
-                    action.audioBibleSelection,
-                    action.onPlaybackStarted,
-                    action.onPlaybackStopped,
-                )
+                syncAudioConfiguration(action.isEnabled, action.audioBibleSelection)
             }
 
             is Action.ReplacePlaybackCallbacks -> {
@@ -111,7 +118,18 @@ internal class BibleCardViewModel(
             viewModelScope.launch {
                 try {
                     val loadedVersion = bibleVersionRepository.version(id = versionId)
-                    _state.update { it.copy(bibleVersion = loadedVersion) }
+                    publish { current ->
+                        if (current.reference.versionId != versionId || current.bibleVersion != null) {
+                            current
+                        } else {
+                            val withVersion = current.copy(bibleVersion = loadedVersion)
+                            if (withVersion.isReferenceUnavailable) {
+                                withVersion.copy(availableAudioClip = null)
+                            } else {
+                                withVersion
+                            }
+                        }
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -156,27 +174,30 @@ internal class BibleCardViewModel(
         bibleVersion: BibleVersion?,
     ) {
         if (reference == hostReference && hostBibleVersion.rendersLike(bibleVersion, reference)) return
+        val hasReferenceChanged = reference != _state.value.reference
+        val isShownPassageUnavailable = _state.value.isReferenceUnavailable
         hostReference = reference
         hostBibleVersion = bibleVersion
         versionJob?.cancel()
-        publish {
-            it.copy(
-                reference = reference,
-                bibleVersion = bibleVersion ?: it.bibleVersion?.takeIf { version -> version.id == reference.versionId },
-            )
+        publish { current ->
+            val nextVersion =
+                bibleVersion ?: current.bibleVersion?.takeIf { version -> version.id == reference.versionId }
+            val withInputs = current.copy(reference = reference, bibleVersion = nextVersion)
+            if (hasReferenceChanged || withInputs.isReferenceUnavailable) {
+                withInputs.copy(availableAudioClip = null)
+            } else {
+                withInputs
+            }
         }
         loadMissingBibleVersion()
-        startAudioLookup()
+        val isPassageAvailable = !_state.value.isReferenceUnavailable
+        if (hasReferenceChanged || (isShownPassageUnavailable && isPassageAvailable)) startAudioLookup()
     }
 
     private fun syncAudioConfiguration(
         isEnabled: Boolean,
         selection: AudioBibleSelection?,
-        onStarted: (() -> Unit)?,
-        onStopped: (() -> Unit)?,
     ) {
-        if (onStarted != null) onPlaybackStarted = onStarted
-        if (onStopped != null) onPlaybackStopped = onStopped
         val isSameConfiguration = isAudioEnabled == isEnabled && (audioBibleSelection != null) == (selection != null)
         isAudioEnabled = isEnabled
         audioBibleSelection = selection
@@ -188,8 +209,8 @@ internal class BibleCardViewModel(
         onStarted: (() -> Unit)?,
         onStopped: (() -> Unit)?,
     ) {
-        if (onStarted != null) onPlaybackStarted = onStarted
-        if (onStopped != null) onPlaybackStopped = onStopped
+        onPlaybackStarted = onStarted
+        onPlaybackStopped = onStopped
     }
 
     private fun cancelAudioLookup() {
@@ -204,16 +225,9 @@ internal class BibleCardViewModel(
             clip = clip,
             ownerId = ownerId,
             scopeId = scopeId,
-            onStarted = { reportPlayback(Event.PlaybackStarted, onPlaybackStarted) },
-            onStopped = { reportPlayback(Event.PlaybackStopped, onPlaybackStopped) },
+            onStarted = { onPlaybackStarted?.invoke() },
+            onStopped = { onPlaybackStopped?.invoke() },
         )
-    }
-
-    private fun reportPlayback(
-        event: Event,
-        callback: (() -> Unit)?,
-    ) {
-        if (!_events.trySend(event).isSuccess) callback?.invoke()
     }
 
     private fun publish(transform: (State) -> State) {
@@ -262,9 +276,12 @@ internal class BibleCardViewModel(
                         Logger.w("Error finding Bible audio", e)
                         null
                     }
-                val current = _state.value
-                if (current.reference == targetReference && isAudioEnabled && !current.isReferenceUnavailable) {
-                    _state.update { it.copy(availableAudioClip = clip) }
+                _state.update { current ->
+                    if (current.reference == targetReference && isAudioEnabled && !current.isReferenceUnavailable) {
+                        current.copy(availableAudioClip = clip)
+                    } else {
+                        current
+                    }
                 }
             }
     }
@@ -324,12 +341,6 @@ internal class BibleCardViewModel(
     // ----- Events
     sealed interface Event {
         data object OnErrorLoadingBibleVersion : Event
-
-        /** This card's audio started or resumed. */
-        data object PlaybackStarted : Event
-
-        /** This card's audio paused, ended, or stopped. */
-        data object PlaybackStopped : Event
     }
 
     // ----- Actions
@@ -350,25 +361,18 @@ internal class BibleCardViewModel(
         ) : Action
 
         /**
-         * Remember [onPlaybackStarted] and [onPlaybackStopped] for a stop that happens after this card has left
-         * composition. Does not look up audio again.
+         * Stores [onPlaybackStarted] and [onPlaybackStopped], including `null`, for the next start or stop.
+         * Does not look up audio again.
          */
         data class ReplacePlaybackCallbacks(
             val onPlaybackStarted: (() -> Unit)?,
             val onPlaybackStopped: (() -> Unit)?,
         ) : Action
 
-        /**
-         * Look up the passage's audio with [audioBibleSelection] when [isEnabled], and otherwise show none.
-         *
-         * [onPlaybackStarted] and [onPlaybackStopped] are kept when a later call passes `null`, so turning audio off
-         * can still report the stop after the host has cleared the options.
-         */
+        /** Look up the passage's audio with [audioBibleSelection] when [isEnabled], and otherwise show none. */
         data class SyncAudioConfiguration(
             val isEnabled: Boolean,
             val audioBibleSelection: AudioBibleSelection?,
-            val onPlaybackStarted: (() -> Unit)? = null,
-            val onPlaybackStopped: (() -> Unit)? = null,
         ) : Action
 
         /** Play, pause, or resume this card's clip. [scopeId] is the screen scope, or this card when it has none. */

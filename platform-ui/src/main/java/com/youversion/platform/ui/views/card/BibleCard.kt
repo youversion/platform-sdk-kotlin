@@ -82,7 +82,8 @@ import java.util.UUID
  * @param showVersionPicker Whether the card shows a button that switches the passage's version.
  * @param onVersionChange Called with the version the reader picks, when [showVersionPicker] is on.
  * @param audioOptions Turns on a button that plays the passage's audio, when a recording times every verse of it.
- *     `null` hides the button.
+ *     Required, so a trailing lambda still binds to [onVersionChange] on the overload without audio. `null` hides the
+ *     button.
  * @param audioBibleSelection Chooses and orders the recordings the card may play. `null` tries them in the server's
  *     order. It is applied each time the card looks up audio, as when its passage or version changes.
  */
@@ -94,7 +95,7 @@ public fun BibleCard(
     fontSize: TextUnit = 23.sp,
     showVersionPicker: Boolean = false,
     onVersionChange: ((BibleVersion) -> Unit)? = null,
-    audioOptions: BibleCardAudioOptions? = null,
+    audioOptions: BibleCardAudioOptions?,
     audioBibleSelection: AudioBibleSelection? = null,
 ) {
     BibleCard(
@@ -113,8 +114,7 @@ public fun BibleCard(
     )
 }
 
-/** Shows a passage. Kept for apps built against the overload without audio. */
-@Deprecated("Use the overload that takes audioOptions and audioBibleSelection.", level = DeprecationLevel.HIDDEN)
+/** Shows a passage. A trailing lambda is [onVersionChange]. */
 @Composable
 public fun BibleCard(
     reference: BibleReference,
@@ -135,8 +135,7 @@ public fun BibleCard(
     )
 }
 
-/** Shows a passage with [textOptions]. Kept for apps built against the overload without audio. */
-@Deprecated("Use the overload that takes audioOptions and audioBibleSelection.", level = DeprecationLevel.HIDDEN)
+/** Shows a passage with [textOptions]. A trailing lambda is [onVersionChange]. */
 @Composable
 public fun BibleCard(
     reference: BibleReference,
@@ -173,7 +172,8 @@ public fun BibleCard(
  * @param showVersionPicker Whether the card shows a button that switches the passage's version.
  * @param onVersionChange Called with the version the reader picks, when [showVersionPicker] is on.
  * @param audioOptions Turns on a button that plays the passage's audio, when a recording times every verse of it.
- *     `null` hides the button.
+ *     Required, so a trailing lambda still binds to [onVersionChange] on the overload without audio. `null` hides the
+ *     button.
  * @param audioBibleSelection Chooses and orders the recordings the card may play. `null` tries them in the server's
  *     order. It is applied each time the card looks up audio, as when its passage or version changes.
  */
@@ -186,7 +186,7 @@ public fun BibleCard(
     version: BibleVersion? = null,
     showVersionPicker: Boolean = false,
     onVersionChange: ((BibleVersion) -> Unit)? = null,
-    audioOptions: BibleCardAudioOptions? = null,
+    audioOptions: BibleCardAudioOptions?,
     audioBibleSelection: AudioBibleSelection? = null,
 ) {
     KoinIsolatedContext(
@@ -202,10 +202,8 @@ public fun BibleCard(
         val viewModel: BibleCardViewModel =
             koinViewModel(key = viewModelKey) { parametersOf(reference, version, playbackController) }
         val state by viewModel.state.collectAsStateWithLifecycle()
-        val reportedAudioOptions = remember { mutableStateOf(audioOptions) }
         SideEffect {
             val options = audioOptions ?: return@SideEffect
-            reportedAudioOptions.value = options
             viewModel.onAction(
                 BibleCardViewModel.Action.ReplacePlaybackCallbacks(
                     onPlaybackStarted = options.onPlaybackStarted,
@@ -215,27 +213,17 @@ public fun BibleCard(
         }
 
         ObserveAsEvents(viewModel.events) { event ->
-            when (event) {
-                is BibleCardViewModel.Event.OnErrorLoadingBibleVersion -> {
-                    Toast
-                        .makeText(
-                            context,
-                            versionLoadError,
-                            Toast.LENGTH_LONG,
-                        ).show()
-                }
-
-                is BibleCardViewModel.Event.PlaybackStarted -> {
-                    reportedAudioOptions.value?.onPlaybackStarted?.invoke()
-                }
-
-                is BibleCardViewModel.Event.PlaybackStopped -> {
-                    reportedAudioOptions.value?.onPlaybackStopped?.invoke()
-                }
+            if (event is BibleCardViewModel.Event.OnErrorLoadingBibleVersion) {
+                Toast
+                    .makeText(
+                        context,
+                        versionLoadError,
+                        Toast.LENGTH_LONG,
+                    ).show()
             }
         }
 
-        LaunchedEffect(viewModel, reference, version) {
+        SideEffect {
             viewModel.onAction(BibleCardViewModel.Action.SyncInputs(reference, version))
         }
 
@@ -244,7 +232,6 @@ public fun BibleCard(
         val hasAudioBibleSelection = audioBibleSelection != null
 
         LaunchedEffect(viewModel, audioOptions != null, hasAudioBibleSelection) {
-            val options = audioOptions ?: reportedAudioOptions.value
             viewModel.onAction(
                 BibleCardViewModel.Action.SyncAudioConfiguration(
                     isEnabled = audioOptions != null,
@@ -259,8 +246,6 @@ public fun BibleCard(
                         } else {
                             null
                         },
-                    onPlaybackStarted = options?.onPlaybackStarted,
-                    onPlaybackStopped = options?.onPlaybackStopped,
                 ),
             )
         }
@@ -468,6 +453,7 @@ private fun Preview_BibleCard() {
                         ),
                     version = BibleVersion.preview,
                     fontSize = 18.sp,
+                    audioOptions = null,
                     modifier =
                         Modifier
                             .fillMaxWidth()

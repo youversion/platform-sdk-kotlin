@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.os.ConfigurationCompat
 import com.youversion.platform.ui.R
 import com.youversion.platform.ui.icons.AudioPauseIcon
 import com.youversion.platform.ui.icons.AudioPlayIcon
@@ -46,6 +47,7 @@ import com.youversion.platform.ui.theme.BibleReaderMaterialTheme
 import com.youversion.platform.ui.theme.readerColorScheme
 import com.youversion.platform.ui.theme.ui.BibleReaderTheme
 import java.text.NumberFormat
+import java.util.Locale
 
 /** Whether animations are off. `null`, the default, follows the system's animator duration scale. */
 internal val LocalReduceMotion = compositionLocalOf<Boolean?> { null }
@@ -188,6 +190,6 @@ private fun isReduceMotionEnabled(): Boolean {
 
 @Composable
 private fun percentText(progress: Float): String {
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = ConfigurationCompat.getLocales(LocalConfiguration.current)[0] ?: Locale.getDefault()
     return NumberFormat.getPercentInstance(locale).format(progress.toDouble())
 }
