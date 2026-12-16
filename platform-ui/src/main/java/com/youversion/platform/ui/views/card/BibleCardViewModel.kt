@@ -174,7 +174,8 @@ internal class BibleCardViewModel(
         bibleVersion: BibleVersion?,
     ) {
         if (reference == hostReference && hostBibleVersion.rendersLike(bibleVersion, reference)) return
-        val hasReferenceChanged = reference != hostReference
+        val hasReferenceChanged = reference != _state.value.reference
+        val isShownPassageUnavailable = _state.value.isReferenceUnavailable
         hostReference = reference
         hostBibleVersion = bibleVersion
         versionJob?.cancel()
@@ -182,14 +183,15 @@ internal class BibleCardViewModel(
             val nextVersion =
                 bibleVersion ?: current.bibleVersion?.takeIf { version -> version.id == reference.versionId }
             val withInputs = current.copy(reference = reference, bibleVersion = nextVersion)
-            if (!hasReferenceChanged && withInputs.isReferenceUnavailable) {
+            if (hasReferenceChanged || withInputs.isReferenceUnavailable) {
                 withInputs.copy(availableAudioClip = null)
             } else {
                 withInputs
             }
         }
         loadMissingBibleVersion()
-        if (hasReferenceChanged) startAudioLookup()
+        val isPassageAvailable = !_state.value.isReferenceUnavailable
+        if (hasReferenceChanged || (isShownPassageUnavailable && isPassageAvailable)) startAudioLookup()
     }
 
     private fun syncAudioConfiguration(
