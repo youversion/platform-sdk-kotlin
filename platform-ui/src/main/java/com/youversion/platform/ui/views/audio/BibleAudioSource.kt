@@ -9,6 +9,22 @@ import kotlinx.coroutines.CancellationException
 import java.net.URI
 import java.net.URISyntaxException
 
+/** The outcome of looking up a single recording's chapter coverage. */
+internal sealed interface BibleAudioCoverageResult {
+    /** The recording plays the requested passage. */
+    data class Available(
+        val coverage: BibleAudioCoverage,
+    ) : BibleAudioCoverageResult
+
+    /** The recording does not play the requested passage. */
+    data object Unavailable : BibleAudioCoverageResult
+
+    /** Fetching the chapter failed, so availability is unknown and may succeed on retry. */
+    data class Failed(
+        val cause: Exception,
+    ) : BibleAudioCoverageResult
+}
+
 /** Finds a passage's audio through the Audio Bibles catalog and chapter routes. */
 internal object BibleAudioSource {
     private const val PAGE_SIZE = 99
@@ -86,7 +102,18 @@ internal object BibleAudioSource {
         reference: BibleReference,
         entry: AudioBible,
         audioBiblesApi: AudioBiblesApi,
-    ): BibleAudioCoverage? {
+    ): BibleAudioCoverage? =
+        (coverageResult(reference, entry, audioBiblesApi) as? BibleAudioCoverageResult.Available)?.coverage
+
+    /**
+     * Looks up the span of [entry]'s chapter audio that plays [reference], distinguishing a failed chapter request
+     * from a recording that does not cover the passage.
+     */
+    suspend fun coverageResult(
+        reference: BibleReference,
+        entry: AudioBible,
+        audioBiblesApi: AudioBiblesApi,
+    ): BibleAudioCoverageResult {
         val chapter =
             try {
                 audioBiblesApi.chapter(
@@ -97,10 +124,10 @@ internal object BibleAudioSource {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                null
+                return BibleAudioCoverageResult.Failed(e)
             }
         if (chapter == null || chapter.passageId != reference.chapterUSFM || chapter.durationMilliseconds <= 0) {
-            return null
+            return BibleAudioCoverageResult.Unavailable
         }
         val source =
             chapter.playbackSources
@@ -110,14 +137,16 @@ internal object BibleAudioSource {
                         sources.find { it.format == format }
                     }
                 }
-                ?: return null
-        return BibleAudioClip.cover(
-            reference = reference,
-            url = source.url,
-            format = source.format,
-            cues = chapter.cues(),
-            durationMilliseconds = chapter.durationMilliseconds.toLong(),
-        )
+                ?: return BibleAudioCoverageResult.Unavailable
+        val coverage =
+            BibleAudioClip.cover(
+                reference = reference,
+                url = source.url,
+                format = source.format,
+                cues = chapter.cues(),
+                durationMilliseconds = chapter.durationMilliseconds.toLong(),
+            ) ?: return BibleAudioCoverageResult.Unavailable
+        return BibleAudioCoverageResult.Available(coverage)
     }
 
     private suspend inline fun forEachPage(

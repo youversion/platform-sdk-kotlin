@@ -4,8 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -158,17 +158,11 @@ private fun BibleReaderContent(
                 )
             }
         val context = LocalContext.current
-        val latestAudioBibleSelection by rememberUpdatedState(audioBibleSelection)
         val lyricsViewModel: ReaderLyricsViewModel =
             koinViewModel {
                 parametersOf(
                     BibleAudioTransport.current(context),
-                    audioBibleSelection?.let {
-                        val selection: AudioBibleSelection = { reference, catalog ->
-                            latestAudioBibleSelection?.invoke(reference, catalog).orEmpty()
-                        }
-                        selection
-                    },
+                    audioBibleSelection,
                     ReaderPassageHost(
                         passages = bibleReaderViewModel.state.map { ReaderPassage(it.audioReference, it.bibleVersion) },
                         openChapter = { reference ->
@@ -177,6 +171,9 @@ private fun BibleReaderContent(
                     ),
                 )
             }
+        SideEffect {
+            lyricsViewModel.onAction(ReaderLyricsViewModel.Action.UpdateAudioBibleSelection(audioBibleSelection))
+        }
 
         val navController = rememberNavController()
         val onDestinationClick: (BibleReaderDestination) -> Unit = { destination ->

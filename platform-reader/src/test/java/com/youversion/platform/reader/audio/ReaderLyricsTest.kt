@@ -17,6 +17,8 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -306,11 +308,17 @@ class ReaderLyricsTest {
             listOf("Off", "5 minutes", "10 minutes", "15 minutes", "30 minutes", "1 hour", "2 hours").forEach {
                 composeTestRule.onNodeWithText(it).assertIsDisplayed()
             }
+            composeTestRule.onNodeWithText("Off").assertIsSelected()
+            composeTestRule.onNodeWithText("15 minutes").assertIsNotSelected()
             composeTestRule.onNodeWithText("15 minutes").performClick()
             composeTestRule.waitForIdle()
 
             assertEquals(15.minutes, assertIs<Sleep.Armed>(viewModel.active.sleep).duration)
             composeTestRule.onNodeWithText("5 minutes").assertDoesNotExist()
+
+            click("Sleep Timer")
+            composeTestRule.onNodeWithText("15 minutes").assertIsSelected()
+            composeTestRule.onNodeWithText("Off").assertIsNotSelected()
         }
 
     @Config(sdk = [23])

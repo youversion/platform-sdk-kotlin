@@ -18,11 +18,13 @@ import kotlinx.coroutines.launch
  *
  * @property recordings The eligible recordings, the preferred one first.
  * @property isSettled Whether every candidate recording has been tried, so no more will be added.
+ * @property hasLookupFailure Whether at least one candidate chapter request failed rather than returning unavailable.
  */
 @PlatformInternalApi
 public class BibleAudioChapterRecordings internal constructor(
     public val recordings: List<BibleAudioChapterRecording>,
     public val isSettled: Boolean,
+    public val hasLookupFailure: Boolean = false,
 ) {
     /** The recording to play, or `null` when none plays the passage. */
     public val preferred: BibleAudioChapterRecording?
@@ -31,12 +33,20 @@ public class BibleAudioChapterRecordings internal constructor(
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is BibleAudioChapterRecordings) return false
-        return recordings == other.recordings && isSettled == other.isSettled
+        return recordings == other.recordings &&
+            isSettled == other.isSettled &&
+            hasLookupFailure == other.hasLookupFailure
     }
 
-    override fun hashCode(): Int = 31 * recordings.hashCode() + isSettled.hashCode()
+    override fun hashCode(): Int {
+        var result = recordings.hashCode()
+        result = 31 * result + isSettled.hashCode()
+        result = 31 * result + hasLookupFailure.hashCode()
+        return result
+    }
 
-    override fun toString(): String = "BibleAudioChapterRecordings(recordings=$recordings, isSettled=$isSettled)"
+    override fun toString(): String =
+        "BibleAudioChapterRecordings(recordings=$recordings, isSettled=$isSettled, hasLookupFailure=$hasLookupFailure)"
 }
 
 /**
@@ -81,24 +91,26 @@ public class BibleAudioChapterLoader(
                 send(BibleAudioChapterRecordings(emptyList(), isSettled = true))
                 return@channelFlow
             }
-            val resolutions = Channel<Pair<Int, BibleAudioChapterRecording?>>(Channel.UNLIMITED)
+            val resolutions = Channel<CandidateResolution>(Channel.UNLIMITED)
             candidates.forEachIndexed { index, entry ->
-                launch { resolutions.send(index to recording(reference, entry)) }
+                launch { resolutions.send(resolveCandidate(index, reference, entry)) }
             }
             val isResolved = BooleanArray(candidates.size)
             val eligible = arrayOfNulls<BibleAudioChapterRecording>(candidates.size)
+            var hasFailure = false
             var sent: BibleAudioChapterRecordings? = null
             repeat(candidates.size) { count ->
-                val (index, recording) = resolutions.receive()
-                isResolved[index] = true
-                eligible[index] = recording
+                val resolution = resolutions.receive()
+                isResolved[resolution.index] = true
+                eligible[resolution.index] = resolution.recording
+                if (resolution.hasFailure) hasFailure = true
                 val resolvedPrefix = isResolved.indexOfFirst { !it }.takeIf { it >= 0 } ?: candidates.size
                 val isPreferredKnown = eligible.take(resolvedPrefix).any { it != null }
                 val found =
                     BibleAudioChapterRecordings(
                         eligible.filterNotNull(),
-                        isSettled =
-                            count == candidates.lastIndex,
+                        isSettled = count == candidates.lastIndex,
+                        hasLookupFailure = hasFailure,
                     )
                 if ((isPreferredKnown || found.isSettled) && found != sent) {
                     send(found)
@@ -107,19 +119,41 @@ public class BibleAudioChapterLoader(
             }
         }.flowOn(coverageDispatcher)
 
-    private suspend fun recording(
+    private suspend fun resolveCandidate(
+        index: Int,
         reference: BibleReference,
         entry: AudioBible,
-    ): BibleAudioChapterRecording? {
-        val coverage = BibleAudioSource.coverage(reference, entry, audioBiblesApi) ?: return null
-        return BibleAudioChapterRecording(
-            id = entry.id,
-            title = entry.title,
-            isDramatized = entry.isDramatized,
-            copyright = entry.copyright,
-            reference = reference,
-            clip = coverage.clip,
-            verses = coverage.verses,
-        )
-    }
+    ): CandidateResolution =
+        when (val result = BibleAudioSource.coverageResult(reference, entry, audioBiblesApi)) {
+            is BibleAudioCoverageResult.Available -> {
+                CandidateResolution(
+                    index = index,
+                    recording =
+                        BibleAudioChapterRecording(
+                            id = entry.id,
+                            title = entry.title,
+                            isDramatized = entry.isDramatized,
+                            copyright = entry.copyright,
+                            reference = reference,
+                            clip = result.coverage.clip,
+                            verses = result.coverage.verses,
+                        ),
+                    hasFailure = false,
+                )
+            }
+
+            is BibleAudioCoverageResult.Unavailable -> {
+                CandidateResolution(index = index, recording = null, hasFailure = false)
+            }
+
+            is BibleAudioCoverageResult.Failed -> {
+                CandidateResolution(index = index, recording = null, hasFailure = true)
+            }
+        }
+
+    private data class CandidateResolution(
+        val index: Int,
+        val recording: BibleAudioChapterRecording?,
+        val hasFailure: Boolean,
+    )
 }

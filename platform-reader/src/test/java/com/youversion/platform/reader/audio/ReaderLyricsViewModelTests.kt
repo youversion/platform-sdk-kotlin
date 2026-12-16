@@ -8,6 +8,7 @@ import com.youversion.platform.reader.audio.ReaderLyricsViewModel.Action
 import io.mockk.coEvery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -92,13 +93,62 @@ class ReaderLyricsViewModelTests {
                     PaginatedResponse(data = listOf(audioBible("a")), nextPageToken = null)
                 }
             }
-            val viewModel = viewModel()
+            val passageReports = MutableSharedFlow<ReaderPassage>(extraBufferCapacity = 4)
+            val viewModel = viewModel(passageHost = ReaderPassageHost(passageReports) { requestedChapters += it })
 
-            viewModel.showInReader(genesis1, version = null)
+            passageReports.tryEmit(ReaderPassage(genesis1, testVersion))
+            settle()
             assertFalse(viewModel.state.value.showsOpenButton)
 
-            viewModel.showInReader(genesis1, version = testVersion)
+            passageReports.tryEmit(ReaderPassage(genesis1, testVersion))
+            settle()
             assertTrue(viewModel.state.value.showsOpenButton)
+        }
+
+    @Test
+    fun `a failed chapter request can be tried again for the same chapter`() =
+        lyricsTest {
+            var attempts = 0
+            coEvery { api.chapter("a", "GEN", "1") } coAnswers {
+                attempts++
+                if (attempts == 1) error("timeout") else audioChapter("a", genesis1)
+            }
+            val passageReports = MutableSharedFlow<ReaderPassage>(extraBufferCapacity = 4)
+            val viewModel = viewModel(passageHost = ReaderPassageHost(passageReports) { requestedChapters += it })
+
+            passageReports.tryEmit(ReaderPassage(genesis1, testVersion))
+            settle()
+            assertFalse(viewModel.state.value.showsOpenButton)
+
+            passageReports.tryEmit(ReaderPassage(genesis1, testVersion))
+            settle()
+            assertTrue(viewModel.state.value.showsOpenButton)
+        }
+
+    @Test
+    fun `UpdateAudioBibleSelection replaces the selection for subsequent lookups`() =
+        lyricsTest {
+            catalog(audioBible("a"), audioBible("b"))
+            chapter("a", genesis1)
+            chapter("b", genesis1)
+            chapter("a", genesis2)
+            chapter("b", genesis2)
+            val viewModel = viewModel(selection = { _, catalog -> catalog.filter { it.id == "a" } })
+
+            viewModel.showInReader(genesis1)
+            val initial =
+                assertIs<Availability.Playable>(
+                    assertIs<ReaderLyricsPhase.Idle>(viewModel.state.value.phase).availability,
+                )
+            assertEquals("a", initial.recording.id)
+
+            viewModel.onAction(Action.UpdateAudioBibleSelection { _, catalog -> catalog.filter { it.id == "b" } })
+            viewModel.showInReader(genesis2)
+            val updated =
+                assertIs<Availability.Playable>(
+                    assertIs<ReaderLyricsPhase.Idle>(viewModel.state.value.phase).availability,
+                )
+            assertEquals("b", updated.recording.id)
         }
 
     @Test

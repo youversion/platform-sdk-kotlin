@@ -44,7 +44,7 @@ import kotlin.time.Duration
 internal class ReaderLyricsViewModel(
     private val transport: BibleAudioTransport,
     private val loader: BibleAudioChapterLoader,
-    private val selection: AudioBibleSelection?,
+    private var selection: AudioBibleSelection?,
     private val passageHost: ReaderPassageHost,
     private val bibleReaderRepository: BibleReaderRepository,
     private val verseTexts: suspend (BibleReference) -> Map<Int, String>?,
@@ -78,7 +78,7 @@ internal class ReaderLyricsViewModel(
 
     init {
         passageHost.passages
-            .distinctUntilChanged()
+            .distinctUntilChanged { old, new -> old == new && !hasLookupFailed }
             .onEach { passage -> syncReader(passage.reference, passage.version, chapterRequestId = null) }
             .launchIn(viewModelScope)
         transport.state
@@ -108,6 +108,7 @@ internal class ReaderLyricsViewModel(
             is Action.Seek -> seekToFraction(action.fraction)
             is Action.SelectNarrator -> selectNarrator(action.id)
             is Action.SetSleepTimer -> setSleepTimer(action.duration)
+            is Action.UpdateAudioBibleSelection -> selection = action.selection
         }
     }
 
@@ -169,6 +170,9 @@ internal class ReaderLyricsViewModel(
             viewModelScope.launch {
                 try {
                     loader.recordings(reference, selection, preferredId).collect { found ->
+                        if (found.isSettled && found.recordings.isEmpty() && found.hasLookupFailure) {
+                            hasLookupFailed = true
+                        }
                         onRecordings(generation, found.recordings, found.isSettled)
                     }
                 } catch (e: CancellationException) {
@@ -753,6 +757,11 @@ internal class ReaderLyricsViewModel(
 
         /** The screen left, as when the app stopped other than for a configuration change. */
         data object Release : Action
+
+        /** Updates the host's [selection] used for subsequent audio lookups. */
+        data class UpdateAudioBibleSelection(
+            val selection: AudioBibleSelection?,
+        ) : Action
     }
 }
 
