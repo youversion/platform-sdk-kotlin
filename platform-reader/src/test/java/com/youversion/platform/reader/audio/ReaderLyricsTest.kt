@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.boundsInRoot
@@ -28,6 +29,8 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.youversion.platform.core.audiobibles.models.AudioBibleTiming
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.reader.audio.ReaderLyricsViewModel.Action
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -66,8 +69,9 @@ class ReaderLyricsTest {
     private fun ReaderLyricsFixture.showLyrics(viewModel: ReaderLyricsViewModel) {
         viewModel.openOn(genesis1)
         composeTestRule.setContent {
+            val state by viewModel.state.collectAsStateWithLifecycle()
             CompositionLocalProvider(LocalLyricsTextCompositionObserver provides { textCompositions++ }) {
-                ReaderLyrics(viewModel)
+                ReaderLyrics(state = state, onAction = viewModel::onAction)
             }
         }
         composeTestRule.waitForIdle()
@@ -149,9 +153,10 @@ class ReaderLyricsTest {
             var passedThrough = 0
             viewModel.openOn(genesis1)
             composeTestRule.setContent {
+                val state by viewModel.state.collectAsStateWithLifecycle()
                 Box(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().clickable { passedThrough++ })
-                    ReaderLyrics(viewModel)
+                    ReaderLyrics(state = state, onAction = viewModel::onAction)
                 }
             }
             composeTestRule.waitForIdle()
@@ -203,20 +208,20 @@ class ReaderLyricsTest {
     fun `a right-to-left version lays out Latin lyrics right to left`() =
         lyricsTest {
             val viewModel = viewModel()
-            viewModel.onAction(
-                Action.SyncReader(
-                    genesis1,
-                    BibleVersion(
-                        id = VERSION_ID,
-                        abbreviation = "NIV",
-                        books = testVersion.books,
-                        textDirection = "rtl",
-                    ),
+            viewModel.showInReader(
+                genesis1,
+                BibleVersion(
+                    id = VERSION_ID,
+                    abbreviation = "NIV",
+                    books = testVersion.books,
+                    textDirection = "rtl",
                 ),
             )
-            settle()
             viewModel.onAction(Action.Open)
-            composeTestRule.setContent { ReaderLyrics(viewModel) }
+            composeTestRule.setContent {
+                val state by viewModel.state.collectAsStateWithLifecycle()
+                ReaderLyrics(state = state, onAction = viewModel::onAction)
+            }
             composeTestRule.waitForIdle()
 
             val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
@@ -441,7 +446,10 @@ class ReaderLyricsTest {
             assertTrue(transport.isAudible)
 
             composeTestRule.activityRule.scenario.recreate()
-            composeTestRule.setContent { ReaderLyrics(viewModel) }
+            composeTestRule.setContent {
+                val state by viewModel.state.collectAsStateWithLifecycle()
+                ReaderLyrics(state = state, onAction = viewModel::onAction)
+            }
             composeTestRule.waitForIdle()
 
             assertTrue(transport.isAudible)
@@ -463,5 +471,23 @@ class ReaderLyricsTest {
             viewModel.onAction(Action.Open)
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithText("In the beginning").assertIsDisplayed()
+        }
+
+    @Test
+    fun `a non-contiguous verse cue announces its separate verses instead of a range`() =
+        lyricsTest {
+            chapter(
+                "a",
+                genesis1,
+                timings =
+                    listOf(
+                        AudioBibleTiming("GEN.1.1", 200, 2_000),
+                        AudioBibleTiming("GEN.1.2+GEN.1.4", 2_000, 5_000),
+                    ),
+            )
+            val viewModel = viewModel()
+            showLyrics(viewModel)
+
+            composeTestRule.onNodeWithContentDescription("Verses 2, 4").assertIsDisplayed()
         }
 }

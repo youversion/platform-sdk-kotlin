@@ -32,6 +32,8 @@ import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,7 +72,6 @@ import com.youversion.platform.reader.BibleReaderVerseAction
 import com.youversion.platform.reader.BibleReaderViewModel
 import com.youversion.platform.reader.R
 import com.youversion.platform.reader.audio.ReaderLyrics
-import com.youversion.platform.reader.audio.ReaderLyricsPhase
 import com.youversion.platform.reader.audio.ReaderLyricsViewModel
 import com.youversion.platform.reader.components.BibleReaderBanner
 import com.youversion.platform.reader.components.BibleReaderBannerType
@@ -100,10 +101,8 @@ import com.youversion.platform.ui.views.bibleTextBlocks
 import com.youversion.platform.ui.views.rememberBibleNoteIndicators
 import com.youversion.platform.ui.views.rememberBibleTextBlocksState
 import com.youversion.platform.ui.views.rememberBibleTextLayoutState
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -127,9 +126,13 @@ internal fun BibleScreen(
     lyricsViewModel: ReaderLyricsViewModel? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val lyricsState = lyricsViewModel?.state?.collectAsStateWithLifecycle()?.value
-    val isLyricsOpen = lyricsState?.phase is ReaderLyricsPhase.Active
-    lyricsViewModel?.let { SyncReaderLyrics(viewModel, it) }
+    val lyricsStateHolder = lyricsViewModel?.state?.collectAsStateWithLifecycle()
+    val isLyricsOpen by remember(lyricsStateHolder) {
+        derivedStateOf { lyricsStateHolder?.value?.isLyricsOpen == true }
+    }
+    val showsLyricsOpenButton by remember(lyricsStateHolder) {
+        derivedStateOf { lyricsStateHolder?.value?.showsOpenButton == true }
+    }
 
     val signInViewModel = viewModel<SignInViewModel>()
     val signInState by signInViewModel.state.collectAsStateWithLifecycle()
@@ -607,7 +610,7 @@ internal fun BibleScreen(
                                 onNextChapter = { viewModel.onAction(BibleReaderViewModel.Action.GoToNextChapter) },
                                 onPlayAudio =
                                     lyricsViewModel
-                                        ?.takeIf { lyricsState?.showsOpenButton == true }
+                                        ?.takeIf { showsLyricsOpenButton }
                                         ?.let { lyrics -> { lyrics.onAction(ReaderLyricsViewModel.Action.Open) } },
                                 bottomBarScrollBehavior = bottomBar?.let { bottomScrollBehavior },
                                 scrollBehavior = passageSelectionScrollBehavior,
@@ -789,8 +792,24 @@ internal fun BibleScreen(
             )
         }
 
-        lyricsViewModel?.let { ReaderLyrics(it) }
+        if (lyricsStateHolder != null && lyricsViewModel != null) {
+            ReaderLyricsHost(
+                state = lyricsStateHolder,
+                onAction = lyricsViewModel::onAction,
+            )
+        }
     }
+}
+
+@Composable
+private fun ReaderLyricsHost(
+    state: State<ReaderLyricsViewModel.State>,
+    onAction: (ReaderLyricsViewModel.Action) -> Unit,
+) {
+    ReaderLyrics(
+        state = state.value,
+        onAction = onAction,
+    )
 }
 
 private fun Modifier.unreachableBehindLyrics(isLyricsOpen: Boolean): Modifier =
@@ -799,45 +818,6 @@ private fun Modifier.unreachableBehindLyrics(isLyricsOpen: Boolean): Modifier =
     } else {
         this
     }
-
-/**
- * Keeps [lyrics] told which reference [reader] shows, and shows each chapter [lyrics] asks for without a book intro.
- *
- * Each step has an id. The reader can still report an earlier step after a later one was asked for, and only the
- * latest id is applied. A step is acknowledged once the reader shows its reference, so a version fetch that has not
- * finished yet cannot answer it with the chapter that was showing before.
- */
-@Composable
-private fun SyncReaderLyrics(
-    reader: BibleReaderViewModel,
-    lyrics: ReaderLyricsViewModel,
-) {
-    LaunchedEffect(reader, lyrics) {
-        reader.state
-            .map { it.audioReference to it.bibleVersion }
-            .distinctUntilChanged()
-            .collect { (reference, version) ->
-                lyrics.onAction(ReaderLyricsViewModel.Action.SyncReader(reference, version))
-            }
-    }
-    LaunchedEffect(reader, lyrics) {
-        lyrics.events.collect { event ->
-            when (event) {
-                is ReaderLyricsViewModel.Event.OpenChapter -> {
-                    reader.onAction(BibleReaderViewModel.Action.SelectReference(event.reference))
-                    val shown = reader.state.first { it.audioReference == event.reference }
-                    lyrics.onAction(
-                        ReaderLyricsViewModel.Action.SyncReader(
-                            shown.audioReference,
-                            shown.bibleVersion,
-                            event.requestId,
-                        ),
-                    )
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun Copyright(version: BibleVersion?) {

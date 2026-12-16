@@ -3,10 +3,14 @@ package com.youversion.platform.ui.views.rendering
 import com.youversion.platform.core.bibles.data.BibleVersionMemoryCache
 import com.youversion.platform.core.bibles.domain.BibleChapterRepository
 import com.youversion.platform.core.bibles.domain.BibleReference
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.test.runTest
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class BibleVersionRenderingVerseTextsTests {
     private val chapter = BibleReference(versionId = 111, bookUSFM = "GEN", chapter = 1)
@@ -84,5 +88,29 @@ class BibleVersionRenderingVerseTextsTests {
     fun `a chapter with no text has no verse texts`() =
         runTest {
             assertNull(BibleVersionRendering.verseTexts(repositoryWithHtml("<div></div>"), chapter))
+        }
+
+    @Test
+    fun `verseTexts splits text on the injected dispatcher`() =
+        runTest {
+            val threadsCreated = AtomicInteger(0)
+            val executor =
+                Executors.newSingleThreadExecutor { runnable ->
+                    threadsCreated.incrementAndGet()
+                    Thread(runnable, "verse-texts-test")
+                }
+            val html = """<div><div class="p"><span class="yv-v" v="1"></span>Hello</div></div>"""
+            try {
+                val texts =
+                    BibleVersionRendering.verseTexts(
+                        bibleChapterRepository = repositoryWithHtml(html),
+                        reference = chapter,
+                        dispatcher = executor.asCoroutineDispatcher(),
+                    )
+                assertEquals(mapOf(1 to "Hello"), texts)
+                assertTrue(threadsCreated.get() >= 1)
+            } finally {
+                executor.shutdown()
+            }
         }
 }

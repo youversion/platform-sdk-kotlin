@@ -23,6 +23,7 @@ import com.youversion.platform.ui.views.BibleTextFootnoteMode
 import com.youversion.platform.ui.views.ImageFootnoteMarker
 import com.youversion.platform.ui.views.convertToEnumeration
 import com.youversion.platform.ui.views.fromAnnotation
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.UUID
@@ -71,13 +72,14 @@ public object BibleVersionRendering {
      * The whole chapter is read once, whatever verses [reference] names. A paragraph that holds several verses is split
      * between them, and a verse that runs on into another paragraph keeps a line break between its parts. Table cells
      * are read in order, left to right and top to bottom. Verse numbers, headings, and footnotes are left out. The
-     * text is split up on [Dispatchers.Default].
+     * text is split up on [dispatcher].
      *
      * @throws BibleVersionApiException if the version is not available to the app.
      */
     public suspend fun verseTexts(
         bibleChapterRepository: BibleChapterRepository,
         reference: BibleReference,
+        dispatcher: CoroutineDispatcher = Dispatchers.Default,
     ): Map<Int, String>? {
         val blocks =
             textBlocks(
@@ -88,7 +90,7 @@ public object BibleVersionRendering {
                 footnoteMode = BibleTextFootnoteMode.NONE,
                 fonts = BibleTextFonts(fontFamily = FontFamily.Default, baseSize = 16.sp),
             ) ?: return null
-        return withContext(Dispatchers.Default) {
+        return withContext(dispatcher) {
             val texts = sortedMapOf<Int, StringBuilder>()
 
             fun appendPiece(piece: AnnotatedString) {

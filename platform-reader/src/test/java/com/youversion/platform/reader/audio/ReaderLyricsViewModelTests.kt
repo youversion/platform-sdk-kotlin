@@ -5,7 +5,6 @@ import com.youversion.platform.core.audiobibles.models.AudioBible
 import com.youversion.platform.core.audiobibles.models.AudioBibleTiming
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.reader.audio.ReaderLyricsViewModel.Action
-import com.youversion.platform.reader.audio.ReaderLyricsViewModel.Event
 import io.mockk.coEvery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -95,10 +94,10 @@ class ReaderLyricsViewModelTests {
             }
             val viewModel = viewModel()
 
-            viewModel.showInReader(genesis1)
+            viewModel.showInReader(genesis1, version = null)
             assertFalse(viewModel.state.value.showsOpenButton)
 
-            viewModel.showInReader(genesis1)
+            viewModel.showInReader(genesis1, version = testVersion)
             assertTrue(viewModel.state.value.showsOpenButton)
         }
 
@@ -149,7 +148,8 @@ class ReaderLyricsViewModelTests {
                     ?.single()
                     ?.verseStart,
             )
-            assertEquals(ReaderLyricsViewModel.Playback(showsPause = false, 3_500), viewModel.playback.value)
+            assertFalse(viewModel.state.value.showsPause)
+            assertEquals(3_500, viewModel.state.value.positionMilliseconds)
 
             viewModel.onAction(Action.ToggleControls)
 
@@ -220,7 +220,7 @@ class ReaderLyricsViewModelTests {
             viewModel.onAction(Action.SetSleepTimer(5.minutes))
             assertEquals(Sleep.Off, viewModel.active.sleep)
             viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
-            assertTrue(events.isEmpty())
+            assertTrue(requestedChapters.isEmpty())
 
             viewModel.onAction(Action.GoToVerse(isNext = true))
 
@@ -243,7 +243,7 @@ class ReaderLyricsViewModelTests {
 
             viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
 
-            assertEquals(listOf(exodus1), events.filterIsInstance<Event.OpenChapter>().map { it.reference })
+            assertEquals(listOf(exodus1), requestedChapters)
             viewModel.followChapterRequests()
             assertEquals(exodus1, viewModel.active.reference)
             assertNull(viewModel.active.nextChapter)
@@ -251,9 +251,9 @@ class ReaderLyricsViewModelTests {
 
             viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
 
-            assertTrue(events.isEmpty())
+            assertTrue(requestedChapters.isEmpty())
             viewModel.onAction(Action.GoToAdjacentChapter(isNext = false))
-            assertEquals(listOf(genesis2), events.filterIsInstance<Event.OpenChapter>().map { it.reference })
+            assertEquals(listOf(genesis2), requestedChapters)
         }
 
     @Test
@@ -268,7 +268,7 @@ class ReaderLyricsViewModelTests {
 
             assertEquals(ReaderLyricsPhase.Idle(Availability.Unavailable), viewModel.state.value.phase)
             assertFalse(transport.isAudible)
-            assertTrue(events.isEmpty())
+            assertTrue(requestedChapters.isEmpty())
             assertEquals(1, transport.plays.size)
         }
 
@@ -290,7 +290,7 @@ class ReaderLyricsViewModelTests {
             settle()
             assertIs<Media.Ready>(viewModel.active.media)
             assertEquals(1, transport.plays.size)
-            assertFalse(viewModel.playback.value.showsPause)
+            assertFalse(viewModel.state.value.showsPause)
         }
 
     @Test
@@ -317,7 +317,7 @@ class ReaderLyricsViewModelTests {
 
             viewModel.onAction(Action.TogglePlayback)
 
-            assertFalse(viewModel.playback.value.showsPause)
+            assertFalse(viewModel.state.value.showsPause)
             held.complete(audioChapter("a", genesis2))
             settle()
             assertEquals(1, transport.plays.size)
@@ -333,7 +333,7 @@ class ReaderLyricsViewModelTests {
             transport.complete()
 
             assertEquals(genesis1, viewModel.active.reference)
-            assertTrue(events.none { it is Event.OpenChapter })
+            assertTrue(requestedChapters.isEmpty())
             viewModel.onAction(Action.TogglePlayback)
             assertEquals(0, lastPlay.positionMilliseconds)
         }
@@ -348,12 +348,12 @@ class ReaderLyricsViewModelTests {
             transport.complete()
             genesis1Completion()
 
-            assertEquals(listOf(genesis2), events.filterIsInstance<Event.OpenChapter>().map { it.reference })
+            assertEquals(listOf(genesis2), requestedChapters)
             viewModel.followChapterRequests()
             genesis1Completion()
-            assertTrue(events.isEmpty())
+            assertTrue(requestedChapters.isEmpty())
             transport.complete()
-            assertEquals(listOf(exodus1), events.filterIsInstance<Event.OpenChapter>().map { it.reference })
+            assertEquals(listOf(exodus1), requestedChapters)
             viewModel.followChapterRequests()
             assertEquals(listOf(genesis1, genesis2, exodus1), transport.plays.map { it.reference })
             assertTrue(transport.isAudible)
@@ -367,9 +367,10 @@ class ReaderLyricsViewModelTests {
 
             transport.complete()
 
-            assertTrue(events.isEmpty())
+            assertTrue(requestedChapters.isEmpty())
             assertEquals(exodus1, viewModel.active.reference)
-            assertEquals(ReaderLyricsViewModel.Playback(showsPause = false, 6_000), viewModel.playback.value)
+            assertFalse(viewModel.state.value.showsPause)
+            assertEquals(6_000, viewModel.state.value.positionMilliseconds)
             viewModel.onAction(Action.TogglePlayback)
             assertEquals(0, lastPlay.positionMilliseconds)
         }
@@ -382,7 +383,7 @@ class ReaderLyricsViewModelTests {
 
             transport.complete()
 
-            assertTrue(events.isEmpty())
+            assertTrue(requestedChapters.isEmpty())
             assertFalse(transport.isAudible)
             assertEquals(1, transport.plays.size)
         }
@@ -449,7 +450,7 @@ class ReaderLyricsViewModelTests {
                     ?.verseStart,
             )
 
-            viewModel.onAction(Action.Seek(500))
+            viewModel.onAction(Action.Seek(500f / 6_000f))
 
             assertEquals(500, transport.state.value.positionMilliseconds)
             assertEquals(
@@ -469,7 +470,7 @@ class ReaderLyricsViewModelTests {
             viewModel.openOn(genesis1)
             viewModel.onAction(Action.TogglePlayback)
 
-            viewModel.onAction(Action.Seek(4_000))
+            viewModel.onAction(Action.Seek(4_000f / 6_000f))
 
             assertEquals(
                 2,
@@ -483,21 +484,21 @@ class ReaderLyricsViewModelTests {
         }
 
     @Test
-    fun `position ticks inside one cue do not change the state the text reads`() =
-        lyricsTest { scope ->
+    fun `position ticks inside one cue update progress without changing displayed verse or text`() =
+        lyricsTest {
             val viewModel = viewModel()
             viewModel.openOn(genesis1)
-            val emissions = mutableListOf<ReaderLyricsViewModel.State>()
-            scope.backgroundScope.launch(UnconfinedTestDispatcher(scope.testScheduler)) {
-                viewModel.state.collect { emissions += it }
-            }
+            val initialVerse = viewModel.state.value.displayedVerse
+            val initialText = viewModel.state.value.lyricsText
 
             transport.tick(500)
             transport.tick(1_500)
             transport.tick(2_500)
 
-            assertEquals(1, emissions.size)
-            assertEquals(2_500, viewModel.playback.value.positionMilliseconds)
+            assertEquals(initialVerse, viewModel.state.value.displayedVerse)
+            assertEquals(initialText, viewModel.state.value.lyricsText)
+            assertEquals(2_500, viewModel.state.value.positionMilliseconds)
+            assertEquals(2_500f / 6_000f, viewModel.state.value.progressFraction, 0.001f)
         }
 
     @Test
@@ -506,9 +507,81 @@ class ReaderLyricsViewModelTests {
             val viewModel = viewModel()
             viewModel.openOn(genesis1)
 
-            viewModel.onAction(Action.Seek(60_000))
-
+            viewModel.onAction(Action.Seek(10f))
             assertEquals(6_000, transport.state.value.positionMilliseconds)
+
+            viewModel.onAction(Action.Seek(-0.5f))
+            assertEquals(0, transport.state.value.positionMilliseconds)
+        }
+
+    @Test
+    fun `seek and progressFraction handle missing or zero-length recordings safely`() =
+        lyricsTest {
+            val viewModel = viewModel()
+            assertEquals(0f, viewModel.state.value.progressFraction)
+            viewModel.onAction(Action.Seek(0.5f))
+            assertEquals(emptyList(), transport.seeks)
+
+            chapter("a", genesis1, timings = null, durationMilliseconds = 0)
+            viewModel.openOn(genesis1)
+            assertEquals(0f, viewModel.state.value.progressFraction)
+            assertFalse(viewModel.state.value.showsNarratorButton)
+        }
+
+    @Test
+    fun `derived state properties expose verse ranges, narrator choices, and sleep timer choices`() =
+        lyricsTest {
+            catalog(audioBible("a"), audioBible("b", isDramatized = true))
+            chapter(
+                "a",
+                genesis1,
+                timings =
+                    listOf(
+                        AudioBibleTiming("GEN.1.1", 200, 2_000),
+                        AudioBibleTiming("GEN.1.2+GEN.1.4", 2_000, 4_000),
+                        AudioBibleTiming("GEN.1.5+GEN.1.6", 4_000, 6_000),
+                    ),
+            )
+            chapter("b", genesis1)
+            val viewModel = viewModel()
+            viewModel.showInReader(genesis1)
+            assertFalse(viewModel.state.value.isLyricsOpen)
+
+            viewModel.onAction(Action.Open)
+            assertTrue(viewModel.state.value.isLyricsOpen)
+            assertTrue(viewModel.state.value.isVerseStepEnabled)
+            assertFalse(viewModel.state.value.isWholeChapterText)
+            assertEquals(emptyList(), viewModel.state.value.previousVerseRanges)
+            assertEquals(listOf(2..2, 4..4), viewModel.state.value.nextVerseRanges)
+            assertTrue(viewModel.state.value.showsNarratorButton)
+            assertEquals(
+                listOf(
+                    NarratorChoice("a", "Narrator a", isDramatized = false, isSelected = true),
+                    NarratorChoice("b", "Narrator b", isDramatized = true, isSelected = false),
+                ),
+                viewModel.state.value.narratorChoices,
+            )
+            assertTrue(
+                viewModel.state.value.sleepTimerChoices
+                    .first { it.duration == null }
+                    .isArmed,
+            )
+
+            viewModel.onAction(Action.SetSleepTimer(15.minutes))
+            assertFalse(
+                viewModel.state.value.sleepTimerChoices
+                    .first { it.duration == null }
+                    .isArmed,
+            )
+            assertTrue(
+                viewModel.state.value.sleepTimerChoices
+                    .first { it.duration == 15.minutes }
+                    .isArmed,
+            )
+
+            viewModel.onAction(Action.GoToVerse(isNext = true))
+            assertEquals(listOf(1..1), viewModel.state.value.previousVerseRanges)
+            assertEquals(listOf(5..6), viewModel.state.value.nextVerseRanges)
         }
 
     @Test

@@ -14,6 +14,7 @@ import com.youversion.platform.reader.audio.Availability
 import com.youversion.platform.reader.audio.FakeBibleAudioTransport
 import com.youversion.platform.reader.audio.ReaderLyricsPhase
 import com.youversion.platform.reader.audio.ReaderLyricsViewModel
+import com.youversion.platform.reader.audio.ReaderPassageHost
 import com.youversion.platform.reader.domain.BibleReaderRepository
 import com.youversion.platform.reader.domain.CopyManager
 import com.youversion.platform.reader.domain.SearchRepository
@@ -24,6 +25,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -159,9 +161,10 @@ class PlatformReaderKoinModuleTest {
         val koin = createKoin()
         val transport = FakeBibleAudioTransport()
         val selection: AudioBibleSelection = { _, audioBibles -> audioBibles }
+        val passageHost = ReaderPassageHost(emptyFlow()) {}
 
-        val withSelection = koin.get<ReaderLyricsViewModel> { parametersOf(transport, selection) }
-        val withoutSelection = koin.get<ReaderLyricsViewModel> { parametersOf(transport, null) }
+        val withSelection = koin.get<ReaderLyricsViewModel> { parametersOf(transport, selection, passageHost) }
+        val withoutSelection = koin.get<ReaderLyricsViewModel> { parametersOf(transport, null, passageHost) }
 
         assertNotSame(withSelection, withoutSelection)
         assertEquals(ReaderLyricsPhase.Idle(Availability.Checking), withoutSelection.state.value.phase)

@@ -87,25 +87,14 @@ import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.youversion.platform.reader.audio.ReaderLyricsViewModel.Action
 import com.youversion.platform.ui.theme.readerColorScheme
-import com.youversion.platform.ui.views.audio.BibleAudioChapterRecording
-import com.youversion.platform.ui.views.audio.BibleAudioVerse
-import kotlinx.coroutines.flow.StateFlow
 import java.text.NumberFormat
 import java.util.Locale
-import kotlin.math.roundToLong
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
 import com.youversion.platform.ui.R as UiR
 
 private const val VERSE_TRANSITION_MILLIS = 300
-
-/** The sleep timer lengths a listener can choose, after Off. */
-internal val sleepTimerChoices: List<Duration> =
-    listOf(5.minutes, 10.minutes, 15.minutes, 30.minutes, 1.hours, 2.hours)
 
 /** Called each time the Lyrics text composes, so a test can count how often it does. */
 internal val LocalLyricsTextCompositionObserver = staticCompositionLocalOf<(() -> Unit)?> { null }
@@ -113,18 +102,18 @@ internal val LocalLyricsTextCompositionObserver = staticCompositionLocalOf<(() -
 /**
  * The reader's Lyrics overlay: the verse playing, large, over the controls for the chapter's audio.
  *
- * It shows only while [viewModel]'s session is open. Back closes it and stops its audio, after first dismissing any
- * open sheet or menu. Leaving the screen, or the app stopping other than for a configuration change, ends the session.
+ * It shows only while [state] has `isLyricsOpen == true`. Back closes it and stops its audio, after first dismissing
+ * any open sheet or menu. Leaving the screen, or the app stopping other than for a configuration change, ends the
+ * session.
  */
 @Composable
 internal fun ReaderLyrics(
-    viewModel: ReaderLyricsViewModel,
+    state: ReaderLyricsViewModel.State,
+    onAction: (Action) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
     val active = state.phase as? ReaderLyricsPhase.Active ?: return
     var showsAttribution by rememberSaveable { mutableStateOf(false) }
-    val onAction = viewModel::onAction
 
     BackHandler { onAction(Action.Back) }
     ReleaseOnLeave { onAction(Action.Release) }
@@ -144,7 +133,7 @@ internal fun ReaderLyrics(
                 label = stringResource(UiR.string.back),
                 onClick = { onAction(Action.Back) },
             )
-            if (active.recording != null) {
+            if (state.showsAttributionButton) {
                 LyricsIconButton(
                     icon = Icons.Outlined.Info,
                     label = stringResource(UiR.string.bible_version_details_content_desc),
@@ -154,7 +143,7 @@ internal fun ReaderLyrics(
         }
         ReaderLyricsText(
             text = state.lyricsText,
-            isWholeChapter = state.displayedVerse == null,
+            isWholeChapter = state.isWholeChapterText,
             isRightToLeft = state.isRightToLeft,
             isTextFailed = state.isTextFailed,
             modifier = Modifier.weight(1f),
@@ -162,7 +151,6 @@ internal fun ReaderLyrics(
         ReaderLyricsControls(
             state = state,
             active = active,
-            playback = viewModel.playback,
             onAction = onAction,
         )
     }
@@ -174,14 +162,15 @@ internal fun ReaderLyrics(
             confirmButton = {
                 TextButton(onClick = { showsAttribution = false }) { Text(stringResource(UiR.string.ok)) }
             },
-            title = { Text(narratorTitle(recording)) },
+            title = { Text(narratorTitle(recording.title, recording.isDramatized)) },
             text = recording.copyright?.let { copyright -> { Text(copyright) } },
         )
     }
 }
 
 /**
- * The verse playing, or the whole chapter for a recording without timings. It reads nothing that ticks.
+ * The verse playing, or the whole chapter for a recording without timings. It takes only text parameters so position
+ * ticks skip recomposing it.
  *
  * Scripture follows the Bible version's direction. Playback controls stay in the app's direction, so their icons keep
  * pointing the way the listener's device does.
@@ -240,22 +229,18 @@ private fun ReaderLyricsText(
     }
 }
 
-/** The only Lyrics composable that reads [playback], so a position tick recomposes nothing else. */
 @Composable
 private fun ReaderLyricsControls(
     state: ReaderLyricsViewModel.State,
     active: ReaderLyricsPhase.Active,
-    playback: StateFlow<ReaderLyricsViewModel.Playback>,
     onAction: (Action) -> Unit,
 ) {
-    val current by playback.collectAsStateWithLifecycle()
-    val isReady = active.media is Media.Ready
-    if (active.controls == Controls.Collapsed) {
+    if (state.isControlsCollapsed) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             horizontalArrangement = Arrangement.Center,
         ) {
-            PlayPauseButton(current.showsPause, isEnabled = true, onAction)
+            PlayPauseButton(state.showsPause, isEnabled = true, onAction)
             LyricsIconButton(
                 icon = Icons.Filled.KeyboardArrowUp,
                 label = stringResource(UiR.string.audio_expand_controls),
@@ -265,7 +250,12 @@ private fun ReaderLyricsControls(
         return
     }
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        LyricsScrubber(active.recording, current.positionMilliseconds) { onAction(Action.Seek(it)) }
+        LyricsScrubber(
+            progressFraction = state.progressFraction,
+            isEnabled = state.isVerseStepEnabled,
+            scrubberKey = active.recording,
+            onSeek = { onAction(Action.Seek(it)) },
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -275,33 +265,43 @@ private fun ReaderLyricsControls(
                 LyricsIconButton(
                     icon = Icons.Filled.SkipPrevious,
                     label = stringResource(UiR.string.previous_chapter_aria_label),
-                    isEnabled = active.previousChapter != null,
+                    isEnabled = state.isPreviousChapterEnabled,
                     onClick = { onAction(Action.GoToAdjacentChapter(isNext = false)) },
                 )
             }
             if (active.showsVerseControls) {
-                VerseButton(state.previousVerse, Icons.AutoMirrored.Filled.KeyboardArrowLeft, isReady) {
-                    onAction(Action.GoToVerse(isNext = false))
-                }
+                VerseButton(
+                    ranges = state.previousVerseRanges,
+                    icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                    isEnabled = state.isVerseStepEnabled,
+                    onClick = { onAction(Action.GoToVerse(isNext = false)) },
+                )
             }
-            PlayPauseButton(current.showsPause, isEnabled = true, onAction)
+            PlayPauseButton(state.showsPause, isEnabled = true, onAction)
             if (active.showsVerseControls) {
-                VerseButton(state.nextVerse, Icons.AutoMirrored.Filled.KeyboardArrowRight, isReady) {
-                    onAction(Action.GoToVerse(isNext = true))
-                }
+                VerseButton(
+                    ranges = state.nextVerseRanges,
+                    icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    isEnabled = state.isVerseStepEnabled,
+                    onClick = { onAction(Action.GoToVerse(isNext = true)) },
+                )
             }
             if (active.isWholeChapter) {
                 LyricsIconButton(
                     icon = Icons.Filled.SkipNext,
                     label = stringResource(UiR.string.next_chapter_aria_label),
-                    isEnabled = active.nextChapter != null,
+                    isEnabled = state.isNextChapterEnabled,
                     onClick = { onAction(Action.GoToAdjacentChapter(isNext = true)) },
                 )
             }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            NarratorButton(active, onAction)
-            if (active.isWholeChapter) SleepTimerButton(active.sleep, onAction)
+            NarratorButton(
+                choices = state.narratorChoices,
+                showsButton = state.showsNarratorButton,
+                onAction = onAction,
+            )
+            if (active.isWholeChapter) SleepTimerButton(state.sleepTimerChoices, onAction)
             LyricsIconButton(
                 icon = Icons.Filled.KeyboardArrowDown,
                 label = stringResource(UiR.string.audio_collapse_controls),
@@ -327,45 +327,47 @@ private fun PlayPauseButton(
 
 @Composable
 private fun VerseButton(
-    target: BibleAudioVerse?,
+    ranges: List<IntRange>,
     icon: ImageVector,
     isEnabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val numbers = target?.references?.mapNotNull { it.verseStart }.orEmpty()
-    if (numbers.isEmpty()) {
+    if (ranges.isEmpty()) {
         Spacer(modifier = Modifier.size(48.dp))
         return
     }
+    val single = ranges.singleOrNull()
     val label =
-        if (numbers.size > 1) {
-            stringResource(UiR.string.audio_verses_indicator, "${numbers.first()}-${numbers.last()}")
+        if (single != null && single.first == single.last) {
+            stringResource(UiR.string.audio_verse_indicator, single.first.toString())
         } else {
-            stringResource(UiR.string.audio_verse_indicator, numbers.single().toString())
+            val formatted =
+                ranges.joinToString(", ") { range ->
+                    if (range.first == range.last) range.first.toString() else "${range.first}-${range.last}"
+                }
+            stringResource(UiR.string.audio_verses_indicator, formatted)
         }
     LyricsIconButton(icon = icon, label = label, isEnabled = isEnabled, onClick = onClick)
 }
 
-/** Seeks only when the listener lets go, inside the recording's span. */
+/** Seeks only when the listener lets go, sending the released fraction for the ViewModel to resolve. */
 @Composable
 private fun LyricsScrubber(
-    recording: BibleAudioChapterRecording?,
-    positionMilliseconds: Long,
-    onSeek: (Long) -> Unit,
+    progressFraction: Float,
+    isEnabled: Boolean,
+    scrubberKey: Any?,
+    onSeek: (Float) -> Unit,
 ) {
-    val startMilliseconds = recording?.startMilliseconds ?: 0L
-    val spanMilliseconds = ((recording?.endMilliseconds ?: 1L) - startMilliseconds).coerceAtLeast(1L)
-    var dragFraction by remember(recording) { mutableStateOf<Float?>(null) }
-    val fraction = ((positionMilliseconds - startMilliseconds).toFloat() / spanMilliseconds).coerceIn(0f, 1f)
+    var dragFraction by remember(scrubberKey) { mutableStateOf<Float?>(null) }
     val progressLabel = stringResource(UiR.string.audio_progress)
     Slider(
-        value = dragFraction ?: fraction,
+        value = dragFraction ?: progressFraction,
         onValueChange = { dragFraction = it },
         onValueChangeFinished = {
-            dragFraction?.let { onSeek(startMilliseconds + (it * spanMilliseconds).roundToLong()) }
+            dragFraction?.let(onSeek)
             dragFraction = null
         },
-        enabled = recording != null,
+        enabled = isEnabled,
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = progressLabel },
     )
 }
@@ -373,12 +375,11 @@ private fun LyricsScrubber(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NarratorButton(
-    active: ReaderLyricsPhase.Active,
+    choices: List<NarratorChoice>,
+    showsButton: Boolean,
     onAction: (Action) -> Unit,
 ) {
-    val narrators = active.narrators.known
-    val selected = active.recording ?: return
-    if (narrators.size < 2) return
+    if (!showsButton) return
     var showsNarrators by rememberSaveable { mutableStateOf(false) }
     LyricsIconButton(
         icon = Icons.Outlined.RecordVoiceOver,
@@ -393,21 +394,20 @@ private fun NarratorButton(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
             )
-            narrators.forEach { recording ->
-                val isSelected = recording.id == selected.id
+            choices.forEach { choice ->
                 Row(
                     modifier =
                         Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
-                            .selectable(selected = isSelected, role = Role.RadioButton) {
+                            .selectable(selected = choice.isSelected, role = Role.RadioButton) {
                                 showsNarrators = false
-                                onAction(Action.SelectNarrator(recording.id))
+                                onAction(Action.SelectNarrator(choice.id))
                             }.padding(horizontal = 24.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(text = narratorTitle(recording), modifier = Modifier.weight(1f))
-                    if (isSelected) Icon(Icons.Filled.Check, contentDescription = null)
+                    Text(text = narratorTitle(choice.title, choice.isDramatized), modifier = Modifier.weight(1f))
+                    if (choice.isSelected) Icon(Icons.Filled.Check, contentDescription = null)
                 }
             }
         }
@@ -416,11 +416,10 @@ private fun NarratorButton(
 
 @Composable
 private fun SleepTimerButton(
-    sleep: Sleep,
+    choices: List<SleepTimerChoice>,
     onAction: (Action) -> Unit,
 ) {
     var showsMenu by rememberSaveable { mutableStateOf(false) }
-    val armedDuration: Duration? = (sleep as? Sleep.Armed)?.duration
     Box {
         LyricsIconButton(
             icon = Icons.Outlined.Bedtime,
@@ -428,16 +427,18 @@ private fun SleepTimerButton(
             onClick = { showsMenu = true },
         )
         DropdownMenu(expanded = showsMenu, onDismissRequest = { showsMenu = false }) {
-            (listOf(null) + sleepTimerChoices).forEach { duration: Duration? ->
-                val isArmed = armedDuration == duration
+            choices.forEach { choice ->
                 DropdownMenuItem(
                     text = {
-                        Text(duration?.let { sleepTimerLabel(it) } ?: stringResource(UiR.string.audio_sleep_timer_off))
+                        Text(
+                            choice.duration?.let { sleepTimerLabel(it) }
+                                ?: stringResource(UiR.string.audio_sleep_timer_off),
+                        )
                     },
-                    trailingIcon = { if (isArmed) Icon(Icons.Filled.Check, contentDescription = null) },
+                    trailingIcon = { if (choice.isArmed) Icon(Icons.Filled.Check, contentDescription = null) },
                     onClick = {
                         showsMenu = false
-                        onAction(Action.SetSleepTimer(duration))
+                        onAction(Action.SetSleepTimer(choice.duration))
                     },
                 )
             }
@@ -462,11 +463,14 @@ private fun LyricsIconButton(
 }
 
 @Composable
-private fun narratorTitle(recording: BibleAudioChapterRecording): String =
-    if (recording.isDramatized) {
-        stringResource(UiR.string.audio_dramatized_narrator, recording.title)
+private fun narratorTitle(
+    title: String,
+    isDramatized: Boolean,
+): String =
+    if (isDramatized) {
+        stringResource(UiR.string.audio_dramatized_narrator, title)
     } else {
-        recording.title
+        title
     }
 
 /** A sleep timer length in the composition's locale, as a number of minutes on API 23. */

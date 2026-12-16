@@ -1,6 +1,8 @@
 package com.youversion.platform.reader.screens.bible
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -29,6 +31,8 @@ import com.youversion.platform.reader.audio.Media
 import com.youversion.platform.reader.audio.ReaderLyricsFixture
 import com.youversion.platform.reader.audio.ReaderLyricsPhase
 import com.youversion.platform.reader.audio.ReaderLyricsViewModel
+import com.youversion.platform.reader.audio.ReaderPassage
+import com.youversion.platform.reader.audio.ReaderPassageHost
 import com.youversion.platform.reader.audio.audioBible
 import com.youversion.platform.reader.audio.genesis1
 import com.youversion.platform.reader.audio.genesis2
@@ -43,6 +47,7 @@ import io.mockk.unmockkObject
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -107,6 +112,7 @@ class BibleScreenLyricsTest {
 
     private fun lyricsTest(
         onReferencesClick: () -> Unit = {},
+        bottomBar: @Composable (() -> Unit)? = null,
         prepare: () -> Unit = {},
         block: suspend ReaderLyricsFixture.(ReaderLyricsViewModel) -> Unit,
     ) = runTest {
@@ -114,11 +120,21 @@ class BibleScreenLyricsTest {
         fixture.catalog(audioBible("a"))
         fixture.chapter("a", genesis1)
         fixture.chapter("a", genesis2)
-        val lyrics = fixture.viewModel(collectsEvents = false)
+        val lyrics =
+            fixture.viewModel(
+                passageHost =
+                    ReaderPassageHost(
+                        passages = readerState.map { ReaderPassage(it.audioReference, it.bibleVersion) },
+                        openChapter = { reference ->
+                            reader.onAction(BibleReaderViewModel.Action.SelectReference(reference))
+                        },
+                    ),
+            )
         prepare()
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = reader,
+                bottomBar = bottomBar,
                 onReferencesClick = onReferencesClick,
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -284,6 +300,23 @@ class BibleScreenLyricsTest {
             passageAfterClose.performKeyInput { pressKey(Key.Enter) }
             sync()
             assertEquals(clicksWhileLyricsOpen + 1, referencesClicks)
+        }
+    }
+
+    @Test
+    fun `position ticks while Lyrics is open do not recompose the reader behind it`() {
+        var readerCompositions = 0
+        lyricsTest(bottomBar = { SideEffect { readerCompositions++ } }) {
+            composeTestRule.onNodeWithContentDescription("Play").performClick()
+            sync()
+            val compositionsAfterOpen = readerCompositions
+
+            listOf(600L, 1_200L, 1_800L, 2_400L).forEach {
+                transport.tick(it)
+                composeTestRule.waitForIdle()
+            }
+
+            assertEquals(compositionsAfterOpen, readerCompositions)
         }
     }
 }

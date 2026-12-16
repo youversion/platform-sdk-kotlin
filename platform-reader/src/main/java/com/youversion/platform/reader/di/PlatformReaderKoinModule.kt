@@ -1,5 +1,6 @@
 package com.youversion.platform.reader.di
 
+import android.os.SystemClock
 import com.youversion.platform.core.api.YouVersionApi
 import com.youversion.platform.core.audiobibles.api.AudioBiblesApi
 import com.youversion.platform.core.bibles.domain.BibleChapterRepository
@@ -49,8 +50,10 @@ internal val PlatformReaderKoinModule =
                 transport = params.get(),
                 loader = BibleAudioChapterLoader(getOrNull<AudioBiblesApi>() ?: YouVersionApi.audioBibles),
                 selection = params.getOrNull(),
+                passageHost = params.get(),
                 bibleReaderRepository = get(),
                 verseTexts = { reference -> BibleVersionRendering.verseTexts(bibleChapterRepository, reference) },
+                elapsedRealtime = SystemClock::elapsedRealtime,
             )
         }
     }

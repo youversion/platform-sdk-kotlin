@@ -17,12 +17,10 @@ import com.youversion.platform.ui.views.audio.BibleAudioChapterLoader
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 
 internal const val VERSION_ID = 111
@@ -85,7 +83,8 @@ internal class ReaderLyricsFixture(
     val api = mockk<AudioBiblesApi>()
     val transport = FakeBibleAudioTransport()
     var elapsedRealtimeMilliseconds = 0L
-    val events = mutableListOf<ReaderLyricsViewModel.Event>()
+    val passages = MutableStateFlow(ReaderPassage(null, null))
+    val requestedChapters = mutableListOf<BibleReference>()
 
     fun catalog(
         vararg audioBibles: AudioBible,
@@ -138,54 +137,44 @@ internal class ReaderLyricsFixture(
     fun viewModel(
         selection: AudioBibleSelection? = null,
         verseTexts: suspend (BibleReference) -> Map<Int, String>? = { mapOf(1 to "In the beginning", 2 to "Empty") },
-        textDispatcher: CoroutineDispatcher = UnconfinedTestDispatcher(scope.testScheduler),
-        collectsEvents: Boolean = true,
-    ): ReaderLyricsViewModel {
-        val viewModel =
-            ReaderLyricsViewModel(
-                transport = transport,
-                loader = BibleAudioChapterLoader(api, StandardTestDispatcher(scope.testScheduler)),
-                selection = selection,
-                bibleReaderRepository =
-                    BibleReaderRepository(
-                        storage = mockk(relaxed = true),
-                        bibleVersionRepository = mockk(relaxed = true),
-                        scope = scope.backgroundScope,
-                        currentSessionId = { null },
-                        sessionIdChanges = emptyFlow(),
-                    ),
-                verseTexts = verseTexts,
-                textDispatcher = textDispatcher,
-                elapsedRealtime = { elapsedRealtimeMilliseconds },
-            )
-        if (collectsEvents) {
-            scope.backgroundScope.launch(UnconfinedTestDispatcher(scope.testScheduler)) {
-                viewModel.events.collect { events += it }
-            }
-        }
-        return viewModel
-    }
+        passageHost: ReaderPassageHost = ReaderPassageHost(passages) { requestedChapters += it },
+    ): ReaderLyricsViewModel =
+        ReaderLyricsViewModel(
+            transport = transport,
+            loader = BibleAudioChapterLoader(api, StandardTestDispatcher(scope.testScheduler)),
+            selection = selection,
+            passageHost = passageHost,
+            bibleReaderRepository =
+                BibleReaderRepository(
+                    storage = mockk(relaxed = true),
+                    bibleVersionRepository = mockk(relaxed = true),
+                    scope = scope.backgroundScope,
+                    currentSessionId = { null },
+                    sessionIdChanges = emptyFlow(),
+                ),
+            verseTexts = verseTexts,
+            elapsedRealtime = { elapsedRealtimeMilliseconds },
+        )
 
     /** Lets every load that is due run, without moving the clock. */
     fun settle() {
         scope.runCurrent()
     }
 
-    /** Shows [reference] in the reader, as the screen reports it, and lets the loads run. */
-    fun ReaderLyricsViewModel.showInReader(reference: BibleReference?) {
-        onAction(ReaderLyricsViewModel.Action.SyncReader(reference, testVersion))
+    /** Shows [reference] in the reader and lets the loads run. */
+    fun ReaderLyricsViewModel.showInReader(
+        reference: BibleReference?,
+        version: BibleVersion? = testVersion,
+    ) {
+        passages.value = ReaderPassage(reference, version)
         settle()
     }
 
-    /** Applies each chapter the session asked the reader to open, as the screen does, and lets the loads run. */
+    /** Applies each chapter the session asked the reader to open, and lets the loads run. */
     fun ReaderLyricsViewModel.followChapterRequests() {
-        val requests = this@ReaderLyricsFixture.events
-        while (requests.isNotEmpty()) {
-            val event = requests.removeAt(0)
-            if (event is ReaderLyricsViewModel.Event.OpenChapter) {
-                onAction(ReaderLyricsViewModel.Action.SyncReader(event.reference, testVersion, event.requestId))
-                settle()
-            }
+        while (requestedChapters.isNotEmpty()) {
+            val reference = requestedChapters.removeAt(0)
+            showInReader(reference)
         }
     }
 

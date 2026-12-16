@@ -1,7 +1,6 @@
 package com.youversion.platform.reader.audio
 
 import com.youversion.platform.reader.audio.ReaderLyricsViewModel.Action
-import com.youversion.platform.reader.audio.ReaderLyricsViewModel.Event
 import io.mockk.coVerify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -14,6 +13,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -69,7 +69,7 @@ class ReaderLyricsViewModelRaceTests {
             settle()
 
             coVerify(exactly = 0) { api.chapter("a", "GEN", "2") }
-            assertEquals(listOf(genesis2), events.filterIsInstance<Event.OpenChapter>().map { it.reference })
+            assertEquals(listOf(genesis2), requestedChapters)
             viewModel.followChapterRequests()
             coVerify(exactly = 1) { api.chapter("a", "GEN", "2") }
         }
@@ -106,10 +106,9 @@ class ReaderLyricsViewModelRaceTests {
 
             viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
             viewModel.onAction(Action.GoToAdjacentChapter(isNext = false))
-            val last = events.filterIsInstance<Event.OpenChapter>().last()
-            events.clear()
-            viewModel.onAction(Action.SyncReader(last.reference, testVersion, last.requestId))
-            settle()
+            val last = requestedChapters.last()
+            requestedChapters.clear()
+            viewModel.showInReader(last)
 
             assertEquals(listOf(genesis1, genesis1), transport.plays.map { it.reference })
             assertIs<Media.Ready>(viewModel.active.media)
@@ -120,20 +119,17 @@ class ReaderLyricsViewModelRaceTests {
         lyricsTest {
             val viewModel = viewModel()
             viewModel.openOn(genesis1)
-            events.clear()
+            requestedChapters.clear()
 
             viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
             viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
             viewModel.onAction(Action.GoToAdjacentChapter(isNext = false))
-            val steps = events.filterIsInstance<Event.OpenChapter>()
-            assertEquals(listOf(genesis2, exodus1, genesis2), steps.map { it.reference })
+            assertEquals(listOf(genesis2, exodus1, genesis2), requestedChapters)
 
-            viewModel.showInReader(genesis2)
             viewModel.showInReader(exodus1)
             assertEquals(genesis2, viewModel.active.reference)
 
-            viewModel.onAction(Action.SyncReader(steps[2].reference, testVersion, steps[2].requestId))
-            settle()
+            viewModel.showInReader(genesis2)
 
             assertEquals(genesis2, viewModel.active.reference)
             assertIs<Media.Ready>(viewModel.active.media)
@@ -200,7 +196,7 @@ class ReaderLyricsViewModelRaceTests {
 
             assertEquals(Sleep.Off, viewModel.active.sleep)
             assertFalse(transport.isAudible)
-            assertFalse(viewModel.playback.value.showsPause)
+            assertFalse(viewModel.state.value.showsPause)
         }
 
     @Test
@@ -262,7 +258,7 @@ class ReaderLyricsViewModelRaceTests {
 
             assertEquals(1, transport.plays.size)
             assertIs<Media.Ready>(viewModel.active.media)
-            assertFalse(viewModel.playback.value.showsPause)
+            assertFalse(viewModel.state.value.showsPause)
         }
 
     @Test
@@ -312,15 +308,15 @@ class ReaderLyricsViewModelRaceTests {
             viewModel.openOn(genesis1)
             viewModel.onAction(Action.TogglePlayback)
             transport.tick(4_000)
-            viewModel.onAction(Action.Seek(4_000))
+            viewModel.onAction(Action.Seek(4_000f / 6_000f))
 
             transport.complete()
             viewModel.onAction(Action.TogglePlayback)
 
             assertEquals(0, transport.plays.last().positionMilliseconds)
             assertEquals(genesis1, viewModel.active.reference)
-            assertTrue(events.none { it is Event.OpenChapter })
-            assertTrue(viewModel.playback.value.showsPause)
+            assertTrue(requestedChapters.isEmpty())
+            assertTrue(viewModel.state.value.showsPause)
         }
 
     @Test
@@ -335,7 +331,7 @@ class ReaderLyricsViewModelRaceTests {
             scope.runCurrent()
 
             assertEquals(genesis1, viewModel.active.reference)
-            assertTrue(events.none { it is Event.OpenChapter })
+            assertTrue(requestedChapters.isEmpty())
             assertEquals(1, transport.plays.size)
             assertEquals(Sleep.Off, viewModel.active.sleep)
         }
@@ -351,7 +347,7 @@ class ReaderLyricsViewModelRaceTests {
             transport.complete()
             scope.runCurrent()
 
-            assertTrue(events.isEmpty())
+            assertTrue(requestedChapters.isEmpty())
             assertEquals(Sleep.Off, viewModel.active.sleep)
         }
 
@@ -371,7 +367,7 @@ class ReaderLyricsViewModelRaceTests {
             assertEquals("card", transport.state.value.activeOwnerId)
             assertEquals(1, transport.plays.size)
             assertIs<Media.Ready>(viewModel.active.media)
-            assertFalse(viewModel.playback.value.showsPause)
+            assertFalse(viewModel.state.value.showsPause)
         }
 
     @Test
@@ -395,13 +391,13 @@ class ReaderLyricsViewModelRaceTests {
             viewModel.openOn(genesis1)
             transport.tick(3_500)
             transport.playCard("card")
-            assertFalse(viewModel.playback.value.showsPause)
+            assertFalse(viewModel.state.value.showsPause)
 
             viewModel.onAction(Action.TogglePlayback)
 
             assertEquals(3_500, transport.plays.last().positionMilliseconds)
             assertNotEquals("card", transport.state.value.activeOwnerId)
-            assertTrue(viewModel.playback.value.showsPause)
+            assertTrue(viewModel.state.value.showsPause)
         }
 
     @Test
@@ -409,13 +405,15 @@ class ReaderLyricsViewModelRaceTests {
         lyricsTest {
             val indexThreads = mutableListOf<Thread>()
             val executor = Executors.newSingleThreadExecutor()
+            val textDispatcher = executor.asCoroutineDispatcher()
             val viewModel =
                 viewModel(
                     verseTexts = {
-                        indexThreads += Thread.currentThread()
-                        mapOf(1 to "In the beginning")
+                        withContext(textDispatcher) {
+                            indexThreads += Thread.currentThread()
+                            mapOf(1 to "In the beginning")
+                        }
                     },
-                    textDispatcher = executor.asCoroutineDispatcher(),
                 )
 
             viewModel.openOn(genesis1)

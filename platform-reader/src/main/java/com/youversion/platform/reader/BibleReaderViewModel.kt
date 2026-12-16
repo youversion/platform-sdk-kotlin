@@ -109,6 +109,7 @@ internal class BibleReaderViewModel(
      */
     private var pendingNoteDraft: NoteDraft? = null
     private var noteMutationJob: Job? = null
+    private var headerSelectionJob: Job? = null
     private val _state: MutableStateFlow<State>
     val state: StateFlow<State> by lazy { _state.asStateFlow() }
 
@@ -583,14 +584,16 @@ internal class BibleReaderViewModel(
 
     private fun onHeaderSelectionChange(newReference: BibleReference) {
         clearVerseSelection()
-        viewModelScope.launch {
-            if (bibleVersion?.id != newReference.versionId) {
-                val newVersion = bibleVersionRepository.version(id = newReference.versionId)
-                bibleVersion = newVersion
+        headerSelectionJob?.cancel()
+        headerSelectionJob =
+            viewModelScope.launch {
+                if (bibleVersion?.id != newReference.versionId) {
+                    val newVersion = bibleVersionRepository.version(id = newReference.versionId)
+                    bibleVersion = newVersion
+                }
+                _state.update { it.copy(introBookUSFM = null, introPassageId = null) }
+                bibleReference = newReference
             }
-            _state.update { it.copy(introBookUSFM = null, introPassageId = null) }
-            bibleReference = newReference
-        }
     }
 
     private fun toggleVerseSelection(reference: BibleReference) {

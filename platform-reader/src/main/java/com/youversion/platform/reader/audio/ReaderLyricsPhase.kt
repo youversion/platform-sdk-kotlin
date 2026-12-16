@@ -1,8 +1,47 @@
 package com.youversion.platform.reader.audio
 
 import com.youversion.platform.core.bibles.domain.BibleReference
+import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.ui.views.audio.BibleAudioChapterRecording
+import kotlinx.coroutines.flow.Flow
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+
+/** The sleep timer lengths a listener can choose, after Off. */
+internal val sleepTimerOptions: List<Duration> =
+    listOf(5.minutes, 10.minutes, 15.minutes, 30.minutes, 1.hours, 2.hours)
+
+/** The chapter or book intro the reader is showing, with its loaded [version]. */
+internal data class ReaderPassage(
+    val reference: BibleReference?,
+    val version: BibleVersion?,
+)
+
+/**
+ * Connects Lyrics to the reader's current passage and lets Lyrics ask the reader to show another chapter.
+ *
+ * [openChapter] must cancel any superseded in-flight chapter request so only the latest requested chapter reaches
+ * [passages], and must eventually cause [passages] to emit that destination.
+ */
+internal class ReaderPassageHost(
+    val passages: Flow<ReaderPassage>,
+    val openChapter: (BibleReference) -> Unit,
+)
+
+/** A narrator recording offered in the narrator picker. */
+internal data class NarratorChoice(
+    val id: String,
+    val title: String,
+    val isDramatized: Boolean,
+    val isSelected: Boolean,
+)
+
+/** A sleep timer option in the sleep timer menu, where `null` [duration] means Off. */
+internal data class SleepTimerChoice(
+    val duration: Duration?,
+    val isArmed: Boolean,
+)
 
 /** Whether Lyrics is open, and what it is playing when it is. */
 internal sealed interface ReaderLyricsPhase {
