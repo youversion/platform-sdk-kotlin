@@ -2,7 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>BooleanPropertyNaming:BibleCardViewModel.kt:BibleCardViewModel.State$val showCopyright: Boolean = false</ID>
     <ID>BooleanPropertyNaming:BibleText.kt:BibleTextOptions$public val renderHeadlines: Boolean = true</ID>
     <ID>BooleanPropertyNaming:BibleText.kt:BibleTextOptions$public val renderVerseNumbers: Boolean = true</ID>
     <ID>BooleanPropertyNaming:BibleTextBlocks.kt:var hadHighlightsAccess by remember { mutableStateOf(hasHighlightsAccess) }</ID>
@@ -124,8 +123,6 @@
     <ID>UndocumentedPublicClass:SignInWithYouVersionActivity.kt:SignInWithYouVersionActivity : ComponentActivity</ID>
     <ID>UndocumentedPublicClass:SignInWithYouVersionButton.kt:SignInWithYouVersionButtonDefaults</ID>
     <ID>UndocumentedPublicClass:SignInWithYouVersionButton.kt:SignInWithYouVersionButtonMode</ID>
-    <ID>UndocumentedPublicFunction:BibleCard.kt:@Composable public fun BibleCard</ID>
-    <ID>UndocumentedPublicFunction:BibleCard.kt:@OptIn(ExperimentalMaterial3Api::class, KoinExperimentalAPI::class) @Composable public fun BibleCard</ID>
     <ID>UndocumentedPublicFunction:BibleReaderTopAppBar.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable @PlatformInternalApi public fun BibleReaderTopAppBar</ID>
     <ID>UndocumentedPublicFunction:BibleReaderTopAppBar.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable @PlatformInternalApi public fun BibleReaderTopAppBar: Unit</ID>
     <ID>UndocumentedPublicFunction:BibleText.kt:@PlatformInternalApi public fun Int.convertToEnumeration: String</ID>
@@ -267,7 +264,6 @@
     <ID>UndocumentedPublicProperty:LanguageRowItem.kt:LanguageRowItem$val displayName: String</ID>
     <ID>UndocumentedPublicProperty:LanguageRowItem.kt:LanguageRowItem$val languageTag: String</ID>
     <ID>UndocumentedPublicProperty:LanguageRowItem.kt:LanguageRowItem$val localeDisplayName: String?</ID>
-    <ID>UndocumentedPublicProperty:PlatformUIKoinModule.kt:@PlatformInternalApi public val PlatformUIKoinModule: Module = module { // View Models factory { params -&gt; BibleCardViewModel( reference = params[0], bibleVersion = params[1], bibleVersionRepository = get(), ) } factory { params -&gt; VerseOfTheDayViewModel( bibleVersionId = params[0], bibleVersionRepository = get(), ) } factory { params -&gt; BibleVersionsViewModel( initialVersionId = params.getOrNull&lt;Int&gt;(), onVersionChange = params.getOrNull&lt;(BibleVersion) -&gt; Unit&gt;() ?: {}, languageRepository = get(), bibleVersionRepository = get(), ) } }</ID>
     <ID>UndocumentedPublicProperty:ReaderColorScheme.kt:ReaderColorScheme$val background: Color</ID>
     <ID>UndocumentedPublicProperty:ReaderColorScheme.kt:ReaderColorScheme$val borderPrimaryColor: Color</ID>
     <ID>UndocumentedPublicProperty:ReaderColorScheme.kt:ReaderColorScheme$val borderSecondaryColor: Color</ID>

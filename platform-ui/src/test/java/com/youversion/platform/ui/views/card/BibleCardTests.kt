@@ -1,6 +1,10 @@
 package com.youversion.platform.ui.views.card
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -152,6 +156,86 @@ class BibleCardTests {
 
         composeTestRule.onNodeWithText("Genesis 1:1 KJV").assertIsDisplayed()
         composeTestRule.onNodeWithText("© Test").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a trailing lambda is the version change callback`() {
+        coEvery {
+            BibleVersionRendering.textBlocks(
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+            )
+        } returns emptyList()
+        var picked: BibleVersion? = null
+        composeTestRule.setContent {
+            MaterialTheme {
+                BibleCard(reference = testReference, showVersionPicker = true) { version ->
+                    picked = version
+                }
+            }
+        }
+        composeTestRule.waitUntil(conditionDescription = "The trailing lambda receives the loaded version") {
+            picked != null
+        }
+
+        assertEquals(testBibleVersion.id, picked?.id)
+    }
+
+    @Test
+    fun `a fuller version with the same id replaces the header and copyright`() {
+        coEvery {
+            BibleVersionRendering.textBlocks(
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+            )
+        } returns emptyList()
+        var version by mutableStateOf(
+            BibleVersion(
+                id = 1,
+                abbreviation = "KJV",
+                localizedAbbreviation = "KJV",
+                books = listOf(genesisBook),
+            ),
+            referentialEqualityPolicy(),
+        )
+        composeTestRule.setContent {
+            MaterialTheme {
+                BibleCard(reference = testReference, version = version, fontSize = 20.sp)
+            }
+        }
+        composeTestRule.waitUntil(conditionDescription = "The partial version's header appears") {
+            composeTestRule.onAllNodesWithText("Genesis 1:1 KJV").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        version =
+            BibleVersion(
+                id = 1,
+                abbreviation = "KJX",
+                localizedAbbreviation = "KJX",
+                title = "King James Version",
+                copyright = "public domain",
+                books = listOf(genesisBook),
+            )
+
+        composeTestRule.waitUntil(conditionDescription = "The fuller version's copyright appears") {
+            composeTestRule.onAllNodesWithText("public domain").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithText("Genesis 1:1 KJX").assertIsDisplayed()
+        composeTestRule.onNodeWithText("public domain").assertIsDisplayed()
     }
 
     @Test

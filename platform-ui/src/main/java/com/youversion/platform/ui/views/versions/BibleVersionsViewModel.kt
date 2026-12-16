@@ -13,16 +13,23 @@ import com.youversion.platform.core.languages.domain.LanguageRepository
 import com.youversion.platform.core.organizations.models.Organization
 import com.youversion.platform.ui.views.components.LanguageRowItem
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * @param onVersionChange called when the user has chosen a new version (or their first). The caller
- *   should ensure their current reference exists in this new version and choose a new one if not.
+ * @param onVersionChange called when the user has chosen a new version (or their first). A later change the host
+ *   makes to the initial version updates [State.currentVersion] and does not call this when that version loads. It
+ *   does call this when that version cannot load and a fallback is shown, and when the reader picks the version
+ *   already shown while a different version is still loading. The caller should ensure their current reference
+ *   exists in this new version and choose a new one if not.
  */
 @PlatformInternalApi
 public class BibleVersionsViewModel(
@@ -34,14 +41,32 @@ public class BibleVersionsViewModel(
     private val _state = MutableStateFlow(State())
     public val state: StateFlow<State> by lazy { _state.asStateFlow() }
 
+    private val versionChoices = Channel<Event>(Channel.CONFLATED)
+    internal val events: Flow<Event> = versionChoices.receiveAsFlow()
+
+    private var requestedVersionId: Int? = initialVersionId
+    private var versionJob: Job? = null
+
     init {
-        viewModelScope.launch {
-            loadVersion(versionId = initialVersionId)
-        }
+        loadRequestedVersion(initialVersionId, reportsChoice = true)
         loadVersions()
     }
 
-    private suspend fun loadVersion(versionId: Int?) {
+    private fun loadRequestedVersion(
+        versionId: Int?,
+        reportsChoice: Boolean,
+    ) {
+        versionJob?.cancel()
+        versionJob =
+            viewModelScope.launch {
+                loadVersion(versionId = versionId, reportsChoice = reportsChoice)
+            }
+    }
+
+    private suspend fun loadVersion(
+        versionId: Int?,
+        reportsChoice: Boolean,
+    ) {
         var loadedVersion: BibleVersion? = null
         if (versionId != null && YouVersionPlatformConfiguration.isPermittedByVersionIdFilters(versionId)) {
             try {
@@ -53,18 +78,43 @@ public class BibleVersionsViewModel(
             }
         }
         if (loadedVersion != null && loadedVersion.isPermittedByConfiguration()) {
-            setCurrentVersion(loadedVersion)
+            setCurrentVersion(loadedVersion, reportsChoice, loadedForVersionId = versionId)
         } else {
-            selectFallbackVersion()
+            selectFallbackVersion(reportsChoice, requestedVersionId = versionId)
         }
     }
 
-    private fun setCurrentVersion(version: BibleVersion) {
-        _state.update { it.copy(currentVersion = version) }
-        onVersionChange(version)
+    private fun syncInitialVersion(versionId: Int) {
+        if (versionId == requestedVersionId) return
+        requestedVersionId = versionId
+        while (versionChoices.tryReceive().getOrNull() != null) {
+            continue
+        }
+        loadRequestedVersion(versionId, reportsChoice = false)
     }
 
-    private suspend fun selectFallbackVersion() {
+    private fun setCurrentVersion(
+        version: BibleVersion,
+        reportsChoice: Boolean,
+        loadedForVersionId: Int? = version.id,
+    ) {
+        val isDifferentFromShown = _state.value.currentVersion?.id != version.id
+        val isDifferentFromRequest = this.requestedVersionId != version.id
+        val isNewChoice = isDifferentFromShown || isDifferentFromRequest
+        val isFallbackForRequest = loadedForVersionId != null && version.id != loadedForVersionId
+        versionJob?.cancel()
+        versionJob = null
+        this.requestedVersionId = version.id
+        _state.update { it.copy(currentVersion = version) }
+        if ((!reportsChoice || !isNewChoice) && !isFallbackForRequest) return
+        onVersionChange(version)
+        versionChoices.trySend(VersionChosen(version))
+    }
+
+    private suspend fun selectFallbackVersion(
+        reportsChoice: Boolean,
+        requestedVersionId: Int? = null,
+    ) {
         val fallbackId = acceptableFallbackVersionId()
         val version =
             fallbackId?.let {
@@ -80,7 +130,7 @@ public class BibleVersionsViewModel(
             // TODO: navigate to the VersionsScreen so user can select a version.
             return
         }
-        setCurrentVersion(version)
+        setCurrentVersion(version, reportsChoice, loadedForVersionId = requestedVersionId)
     }
 
     private suspend fun acceptableFallbackVersionId(): Int? {
@@ -217,8 +267,12 @@ public class BibleVersionsViewModel(
             }
 
             is Action.VersionSelected -> {
-                setCurrentVersion(action.bibleVersion)
+                setCurrentVersion(action.bibleVersion, reportsChoice = true)
                 _state.update { it.copy(versionSearchQuery = "") }
+            }
+
+            is SyncInitialVersion -> {
+                syncInitialVersion(action.versionId)
             }
 
             is Action.LanguageSelected -> {
@@ -400,6 +454,28 @@ public class BibleVersionsViewModel(
             val query: String,
         ) : Action
     }
+}
+
+/**
+ * The reader picked [version]. The host's own initial-version change does not emit this.
+ */
+internal data class VersionChosen(
+    val version: BibleVersion,
+) : BibleVersionsViewModel.Event
+
+/**
+ * Shows [versionId] when the host changes the passage's version after the picker was created.
+ *
+ * Only [BibleVersionPickingButton] sends this. It stays internal so it is not part of the public action set.
+ */
+internal class SyncInitialVersion(
+    val versionId: Int,
+) : BibleVersionsViewModel.Action {
+    override fun equals(other: Any?): Boolean = other is SyncInitialVersion && other.versionId == versionId
+
+    override fun hashCode(): Int = versionId.hashCode()
+
+    override fun toString(): String = "SyncInitialVersion(versionId=$versionId)"
 }
 
 /**

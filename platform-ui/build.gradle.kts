@@ -27,6 +27,8 @@ dependencies {
     implementation(libs.androidx.compose.icons.core)
     implementation(libs.androidx.compose.icons.extended)
     implementation(libs.androidx.compose.navigation)
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.exoplayer.hls)
     implementation(libs.touchlab.kermit)
 
     debugImplementation(libs.androidx.compose.ui.tooling)

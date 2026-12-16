@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -27,12 +28,19 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -45,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.youversion.platform.core.BibleDefaults
+import com.youversion.platform.core.audiobibles.models.AudioBibleSelection
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.core.di.PlatformKoinGraph
@@ -63,6 +72,21 @@ import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.core.parameter.parametersOf
 import java.util.UUID
 
+/**
+ * Shows a passage with its reference, its version's copyright, and the YouVersion logo.
+ *
+ * @param reference The passage to show.
+ * @param modifier The card's modifier.
+ * @param version The passage's version, or `null` to load it.
+ * @param fontSize The passage's text size.
+ * @param showVersionPicker Whether the card shows a button that switches the passage's version.
+ * @param onVersionChange Called with the version the reader picks, when [showVersionPicker] is on.
+ * @param audioOptions Turns on a button that plays the passage's audio, when a recording times every verse of it.
+ *     Required, so a trailing lambda still binds to [onVersionChange] on the overload without audio. `null` hides the
+ *     button.
+ * @param audioBibleSelection Chooses and orders the recordings the card may play. `null` tries them in the server's
+ *     order. It is applied each time the card looks up audio, as when its passage or version changes.
+ */
 @Composable
 public fun BibleCard(
     reference: BibleReference,
@@ -71,6 +95,8 @@ public fun BibleCard(
     fontSize: TextUnit = 23.sp,
     showVersionPicker: Boolean = false,
     onVersionChange: ((BibleVersion) -> Unit)? = null,
+    audioOptions: BibleCardAudioOptions?,
+    audioBibleSelection: AudioBibleSelection? = null,
 ) {
     BibleCard(
         reference = reference,
@@ -83,10 +109,33 @@ public fun BibleCard(
             ),
         showVersionPicker = showVersionPicker,
         onVersionChange = onVersionChange,
+        audioOptions = audioOptions,
+        audioBibleSelection = audioBibleSelection,
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, KoinExperimentalAPI::class)
+/** Shows a passage. A trailing lambda is [onVersionChange]. */
+@Composable
+public fun BibleCard(
+    reference: BibleReference,
+    modifier: Modifier = Modifier,
+    version: BibleVersion? = null,
+    fontSize: TextUnit = 23.sp,
+    showVersionPicker: Boolean = false,
+    onVersionChange: ((BibleVersion) -> Unit)? = null,
+) {
+    BibleCard(
+        reference = reference,
+        modifier = modifier,
+        version = version,
+        fontSize = fontSize,
+        showVersionPicker = showVersionPicker,
+        onVersionChange = onVersionChange,
+        audioOptions = null,
+    )
+}
+
+/** Shows a passage with [textOptions]. A trailing lambda is [onVersionChange]. */
 @Composable
 public fun BibleCard(
     reference: BibleReference,
@@ -96,6 +145,50 @@ public fun BibleCard(
     showVersionPicker: Boolean = false,
     onVersionChange: ((BibleVersion) -> Unit)? = null,
 ) {
+    BibleCard(
+        reference = reference,
+        textOptions = textOptions,
+        modifier = modifier,
+        version = version,
+        showVersionPicker = showVersionPicker,
+        onVersionChange = onVersionChange,
+        audioOptions = null,
+    )
+}
+
+/**
+ * Shows a passage with its reference, its version's copyright, and the YouVersion logo, styled by [textOptions].
+ *
+ * With [audioOptions], a Play button appears beside the reference once a recording of the passage's version has
+ * audio and verse timings for the whole passage. One card plays at a time: playing another card stops this one. The
+ * card stops its audio when its passage changes, when it leaves the composition, and when its screen stops. Inside
+ * [BibleCardAudioPlaybackScope], audio keeps playing while the card scrolls away, until the scope ends. Removing the
+ * card's item from a lazy list, as when a keyed passage is replaced, stops the audio.
+ *
+ * @param reference The passage to show.
+ * @param textOptions How the passage's text is drawn.
+ * @param modifier The card's modifier.
+ * @param version The passage's version, or `null` to load it.
+ * @param showVersionPicker Whether the card shows a button that switches the passage's version.
+ * @param onVersionChange Called with the version the reader picks, when [showVersionPicker] is on.
+ * @param audioOptions Turns on a button that plays the passage's audio, when a recording times every verse of it.
+ *     Required, so a trailing lambda still binds to [onVersionChange] on the overload without audio. `null` hides the
+ *     button.
+ * @param audioBibleSelection Chooses and orders the recordings the card may play. `null` tries them in the server's
+ *     order. It is applied each time the card looks up audio, as when its passage or version changes.
+ */
+@OptIn(ExperimentalMaterial3Api::class, KoinExperimentalAPI::class)
+@Composable
+public fun BibleCard(
+    reference: BibleReference,
+    textOptions: BibleTextOptions,
+    modifier: Modifier = Modifier,
+    version: BibleVersion? = null,
+    showVersionPicker: Boolean = false,
+    onVersionChange: ((BibleVersion) -> Unit)? = null,
+    audioOptions: BibleCardAudioOptions?,
+    audioBibleSelection: AudioBibleSelection? = null,
+) {
     KoinIsolatedContext(
         context = PlatformKoinGraph.koinApplication,
     ) {
@@ -104,22 +197,67 @@ public fun BibleCard(
         val context = LocalContext.current
         val versionLoadError by rememberUpdatedState(stringResource(R.string.bible_version_load_error))
 
+        val playbackController = rememberBibleAudioPlaybackController()
         val viewModelKey = rememberSaveable { UUID.randomUUID().toString() }
         val viewModel: BibleCardViewModel =
-            koinViewModel(key = viewModelKey) { parametersOf(reference, version) }
+            koinViewModel(key = viewModelKey) { parametersOf(reference, version, playbackController) }
         val state by viewModel.state.collectAsStateWithLifecycle()
+        SideEffect {
+            val options = audioOptions ?: return@SideEffect
+            viewModel.onAction(
+                BibleCardViewModel.Action.ReplacePlaybackCallbacks(
+                    onPlaybackStarted = options.onPlaybackStarted,
+                    onPlaybackStopped = options.onPlaybackStopped,
+                ),
+            )
+        }
 
         ObserveAsEvents(viewModel.events) { event ->
-            when (event) {
-                is BibleCardViewModel.Event.OnErrorLoadingBibleVersion -> {
-                    Toast
-                        .makeText(
-                            context,
-                            versionLoadError,
-                            Toast.LENGTH_LONG,
-                        ).show()
-                }
+            if (event is BibleCardViewModel.Event.OnErrorLoadingBibleVersion) {
+                Toast
+                    .makeText(
+                        context,
+                        versionLoadError,
+                        Toast.LENGTH_LONG,
+                    ).show()
             }
+        }
+
+        SideEffect {
+            viewModel.onAction(BibleCardViewModel.Action.SyncInputs(reference, version))
+        }
+
+        val scopeId = LocalBibleCardAudioScopeId.current
+        val latestAudioBibleSelection by rememberUpdatedState(audioBibleSelection)
+        val hasAudioBibleSelection = audioBibleSelection != null
+
+        LaunchedEffect(viewModel, audioOptions != null, hasAudioBibleSelection) {
+            viewModel.onAction(
+                BibleCardViewModel.Action.SyncAudioConfiguration(
+                    isEnabled = audioOptions != null,
+                    audioBibleSelection =
+                        if (hasAudioBibleSelection) {
+                            {
+                                passage,
+                                audioBibles,
+                                ->
+                                latestAudioBibleSelection?.invoke(passage, audioBibles).orEmpty()
+                            }
+                        } else {
+                            null
+                        },
+                ),
+            )
+        }
+        val pinnableContainer = LocalPinnableContainer.current
+        if (scopeId != null && pinnableContainer != null && state.isActiveAudioOwner) {
+            DisposableEffect(pinnableContainer) {
+                val pinnedHandle = pinnableContainer.pin()
+                onDispose { pinnedHandle.release() }
+            }
+        }
+        if (scopeId == null || pinnableContainer != null) {
+            StopBibleAudioOnLeave { viewModel.onAction(BibleCardViewModel.Action.StopAudio) }
         }
 
         Column(
@@ -127,23 +265,42 @@ public fun BibleCard(
             modifier = modifier,
         ) {
             Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 HeaderReference(
-                    reference = state.reference,
-                    version = state.bibleVersion,
+                    title = state.headerTitle,
+                    modifier = Modifier.weight(1f),
                 )
-                if (showVersionPicker) {
-                    BibleVersionPickingButton(
-                        initialVersionId = state.reference.versionId,
-                        modifier = Modifier.testTag("bible_card_version_picker"),
-                        onVersionChange = { newVersion ->
-                            viewModel.onAction(BibleCardViewModel.Action.SwitchToVersion(newVersion.id))
-                            onVersionChange?.invoke(newVersion)
-                        },
-                    )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    var pickerPillHeight by remember { mutableStateOf(ButtonDefaults.MinHeight) }
+                    if (state.showsAudioButton && audioOptions != null) {
+                        BibleCardAudioButton(
+                            showsPause = state.showsPause,
+                            progress = state.audioProgress,
+                            audioOptions = audioOptions,
+                            diameter = if (showVersionPicker) pickerPillHeight else ButtonDefaults.MinHeight,
+                            onClick = {
+                                viewModel.onAction(
+                                    BibleCardViewModel.Action.ToggleAudio(scopeId ?: state.ownerId),
+                                )
+                            },
+                        )
+                    }
+                    if (showVersionPicker) {
+                        BibleVersionPickingButton(
+                            initialVersionId = state.reference.versionId,
+                            modifier = Modifier.testTag("bible_card_version_picker"),
+                            onVersionChange = { newVersion ->
+                                viewModel.onAction(BibleCardViewModel.Action.SwitchToVersion(newVersion.id))
+                                onVersionChange?.invoke(newVersion)
+                            },
+                            onPillHeightChange = { pickerPillHeight = it },
+                        )
+                    }
                 }
             }
             if (state.isReferenceUnavailable) {
@@ -170,7 +327,7 @@ public fun BibleCard(
             }
         }
 
-        if (state.showCopyright) {
+        if (state.isShowingCopyright) {
             ModalBottomSheet(
                 onDismissRequest = { viewModel.onAction(BibleCardViewModel.Action.OnCloseCopyright) },
             ) {
@@ -184,12 +341,11 @@ public fun BibleCard(
 
 @Composable
 private fun HeaderReference(
-    reference: BibleReference,
-    version: BibleVersion?,
+    title: String?,
+    modifier: Modifier = Modifier,
 ) {
-    version
-        ?.displayTitle(reference)
-        ?.let { refText ->
+    Box(modifier = modifier) {
+        title?.let { refText ->
             Text(
                 text = refText,
                 style =
@@ -199,6 +355,7 @@ private fun HeaderReference(
                     ),
             )
         }
+    }
 }
 
 @Composable
@@ -296,6 +453,7 @@ private fun Preview_BibleCard() {
                         ),
                     version = BibleVersion.preview,
                     fontSize = 18.sp,
+                    audioOptions = null,
                     modifier =
                         Modifier
                             .fillMaxWidth()

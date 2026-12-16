@@ -18,8 +18,10 @@ import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -139,6 +141,108 @@ class BibleVersionsViewModelTest {
 
             verify(exactly = 0) { onVersionChange(any()) }
             coVerify(exactly = 0) { bibleVersionRepository.version(any()) }
+        }
+
+    @Test
+    fun `a host version change drops a choice the picker has not collected`() =
+        runTest(testDispatcher) {
+            val first = BibleVersion(id = 1, abbreviation = "KJV", languageTag = "en")
+            val host = BibleVersion(id = 2, abbreviation = "NIV", languageTag = "en")
+            coEvery { bibleVersionRepository.version(id = 1) } returns first
+            coEvery { bibleVersionRepository.version(id = 2) } returns host
+            val viewModel = createViewModel(initialVersionId = 1)
+            advanceUntilIdle()
+
+            viewModel.onAction(SyncInitialVersion(2))
+            advanceUntilIdle()
+            val receivedVersionIds = mutableListOf<Int>()
+            val collection =
+                launch {
+                    viewModel.events.collect { event ->
+                        if (event is VersionChosen) receivedVersionIds += event.version.id
+                    }
+                }
+            advanceUntilIdle()
+            collection.cancel()
+
+            assertEquals(emptyList(), receivedVersionIds)
+            assertEquals(
+                2,
+                viewModel.state.value.currentVersion
+                    ?.id,
+            )
+        }
+
+    @Test
+    fun `picking the shown version while a host change loads reports that pick`() =
+        runTest(testDispatcher) {
+            val shown = BibleVersion(id = 1, abbreviation = "KJV", languageTag = "en")
+            val hostLoad = CompletableDeferred<BibleVersion>()
+            val requested = BibleVersion(id = 2, abbreviation = "NIV", languageTag = "en")
+            coEvery { bibleVersionRepository.version(id = 1) } returns shown
+            coEvery { bibleVersionRepository.version(id = 2) } coAnswers { hostLoad.await() }
+            val receivedVersionIds = mutableListOf<Int>()
+            val viewModel = createViewModel(initialVersionId = 1, onVersionChange = { receivedVersionIds += it.id })
+            advanceUntilIdle()
+
+            viewModel.onAction(SyncInitialVersion(2))
+            advanceUntilIdle()
+            viewModel.onAction(BibleVersionsViewModel.Action.VersionSelected(shown))
+            hostLoad.complete(requested)
+            advanceUntilIdle()
+
+            assertEquals(listOf(1, 1), receivedVersionIds)
+            assertEquals(
+                1,
+                viewModel.state.value.currentVersion
+                    ?.id,
+            )
+        }
+
+    @Test
+    fun `a host version that cannot load reports the fallback`() =
+        runTest(testDispatcher) {
+            val first = BibleVersion(id = 1, abbreviation = "KJV", languageTag = "en")
+            val fallback = BibleVersion(id = 77, abbreviation = "D", languageTag = "en")
+            every { bibleVersionRepository.downloadedVersions } returns listOf(77)
+            coEvery { bibleVersionRepository.version(id = 1) } returns first
+            coEvery { bibleVersionRepository.version(id = 99) } throws RuntimeException("missing")
+            coEvery { bibleVersionRepository.version(id = 77) } returns fallback
+            val receivedVersionIds = mutableListOf<Int>()
+            val viewModel = createViewModel(initialVersionId = 1, onVersionChange = { receivedVersionIds += it.id })
+            advanceUntilIdle()
+
+            viewModel.onAction(SyncInitialVersion(99))
+            advanceUntilIdle()
+
+            assertEquals(listOf(1, 77), receivedVersionIds)
+            assertEquals(
+                77,
+                viewModel.state.value.currentVersion
+                    ?.id,
+            )
+        }
+
+    @Test
+    fun `a host version that cannot load reports the fallback already on the pill`() =
+        runTest(testDispatcher) {
+            val first = BibleVersion(id = 1, abbreviation = "KJV", languageTag = "en")
+            every { bibleVersionRepository.downloadedVersions } returns listOf(1)
+            coEvery { bibleVersionRepository.version(id = 1) } returns first
+            coEvery { bibleVersionRepository.version(id = 99) } throws RuntimeException("missing")
+            val receivedVersionIds = mutableListOf<Int>()
+            val viewModel = createViewModel(initialVersionId = 1, onVersionChange = { receivedVersionIds += it.id })
+            advanceUntilIdle()
+
+            viewModel.onAction(SyncInitialVersion(99))
+            advanceUntilIdle()
+
+            assertEquals(listOf(1, 1), receivedVersionIds)
+            assertEquals(
+                1,
+                viewModel.state.value.currentVersion
+                    ?.id,
+            )
         }
 
     @Test
