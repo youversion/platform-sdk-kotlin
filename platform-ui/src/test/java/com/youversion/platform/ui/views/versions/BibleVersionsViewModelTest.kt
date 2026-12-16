@@ -21,6 +21,7 @@ import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -140,6 +141,36 @@ class BibleVersionsViewModelTest {
 
             verify(exactly = 0) { onVersionChange(any()) }
             coVerify(exactly = 0) { bibleVersionRepository.version(any()) }
+        }
+
+    @Test
+    fun `a host version change drops a choice the picker has not collected`() =
+        runTest(testDispatcher) {
+            val first = BibleVersion(id = 1, abbreviation = "KJV", languageTag = "en")
+            val host = BibleVersion(id = 2, abbreviation = "NIV", languageTag = "en")
+            coEvery { bibleVersionRepository.version(id = 1) } returns first
+            coEvery { bibleVersionRepository.version(id = 2) } returns host
+            val viewModel = createViewModel(initialVersionId = 1)
+            advanceUntilIdle()
+
+            viewModel.onAction(SyncInitialVersion(2))
+            advanceUntilIdle()
+            val receivedVersionIds = mutableListOf<Int>()
+            val collection =
+                launch {
+                    viewModel.events.collect { event ->
+                        if (event is VersionChosen) receivedVersionIds += event.version.id
+                    }
+                }
+            advanceUntilIdle()
+            collection.cancel()
+
+            assertEquals(emptyList(), receivedVersionIds)
+            assertEquals(
+                2,
+                viewModel.state.value.currentVersion
+                    ?.id,
+            )
         }
 
     @Test

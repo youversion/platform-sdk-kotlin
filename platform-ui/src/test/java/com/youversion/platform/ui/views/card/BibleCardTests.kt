@@ -159,6 +159,36 @@ class BibleCardTests {
     }
 
     @Test
+    fun `a trailing lambda is the version change callback`() {
+        coEvery {
+            BibleVersionRendering.textBlocks(
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+            )
+        } returns emptyList()
+        var picked: BibleVersion? = null
+        composeTestRule.setContent {
+            MaterialTheme {
+                BibleCard(reference = testReference, showVersionPicker = true) { version ->
+                    picked = version
+                }
+            }
+        }
+        composeTestRule.waitUntil(conditionDescription = "The trailing lambda receives the loaded version") {
+            picked != null
+        }
+
+        assertEquals(testBibleVersion.id, picked?.id)
+    }
+
+    @Test
     fun `a fuller version with the same id replaces the header and copyright`() {
         coEvery {
             BibleVersionRendering.textBlocks(

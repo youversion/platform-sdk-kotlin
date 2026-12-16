@@ -57,7 +57,7 @@ internal object BibleAudioSource {
     ): List<AudioBible> {
         val catalogById = mutableMapOf<String, AudioBible>()
         for (entry in catalog) {
-            catalogById.putIfAbsent(entry.id, entry)
+            catalogById.getOrPut(entry.id) { entry }
         }
         return selection(reference, catalog).mapNotNull { catalogById.remove(it.id) }
     }

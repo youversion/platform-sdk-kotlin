@@ -87,6 +87,9 @@ public class BibleVersionsViewModel(
     private fun syncInitialVersion(versionId: Int) {
         if (versionId == requestedVersionId) return
         requestedVersionId = versionId
+        while (versionChoices.tryReceive().getOrNull() != null) {
+            continue
+        }
         loadRequestedVersion(versionId, reportsChoice = false)
     }
 

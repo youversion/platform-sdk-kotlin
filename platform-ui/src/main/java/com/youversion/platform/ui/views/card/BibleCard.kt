@@ -30,7 +30,6 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.NonSkippableComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -83,12 +82,12 @@ import java.util.UUID
  * @param showVersionPicker Whether the card shows a button that switches the passage's version.
  * @param onVersionChange Called with the version the reader picks, when [showVersionPicker] is on.
  * @param audioOptions Turns on a button that plays the passage's audio, when a recording times every verse of it.
- *     `null` hides the button.
+ *     Required, so a trailing lambda still binds to [onVersionChange] on the overload without audio. `null` hides the
+ *     button.
  * @param audioBibleSelection Chooses and orders the recordings the card may play. `null` tries them in the server's
  *     order. It is applied each time the card looks up audio, as when its passage or version changes.
  */
 @Composable
-@NonSkippableComposable
 public fun BibleCard(
     reference: BibleReference,
     modifier: Modifier = Modifier,
@@ -96,7 +95,7 @@ public fun BibleCard(
     fontSize: TextUnit = 23.sp,
     showVersionPicker: Boolean = false,
     onVersionChange: ((BibleVersion) -> Unit)? = null,
-    audioOptions: BibleCardAudioOptions? = null,
+    audioOptions: BibleCardAudioOptions?,
     audioBibleSelection: AudioBibleSelection? = null,
 ) {
     BibleCard(
@@ -115,10 +114,9 @@ public fun BibleCard(
     )
 }
 
-/** Shows a passage. Kept for apps built against the overload without audio. */
-@Deprecated("Use the overload that takes audioOptions and audioBibleSelection.", level = DeprecationLevel.HIDDEN)
+/** Shows a passage. A trailing lambda is [onVersionChange]. */
+@Deprecated("Use the overload that takes audioOptions and audioBibleSelection.")
 @Composable
-@NonSkippableComposable
 public fun BibleCard(
     reference: BibleReference,
     modifier: Modifier = Modifier,
@@ -138,10 +136,9 @@ public fun BibleCard(
     )
 }
 
-/** Shows a passage with [textOptions]. Kept for apps built against the overload without audio. */
-@Deprecated("Use the overload that takes audioOptions and audioBibleSelection.", level = DeprecationLevel.HIDDEN)
+/** Shows a passage with [textOptions]. A trailing lambda is [onVersionChange]. */
+@Deprecated("Use the overload that takes audioOptions and audioBibleSelection.")
 @Composable
-@NonSkippableComposable
 public fun BibleCard(
     reference: BibleReference,
     textOptions: BibleTextOptions,
@@ -177,13 +174,13 @@ public fun BibleCard(
  * @param showVersionPicker Whether the card shows a button that switches the passage's version.
  * @param onVersionChange Called with the version the reader picks, when [showVersionPicker] is on.
  * @param audioOptions Turns on a button that plays the passage's audio, when a recording times every verse of it.
- *     `null` hides the button.
+ *     Required, so a trailing lambda still binds to [onVersionChange] on the overload without audio. `null` hides the
+ *     button.
  * @param audioBibleSelection Chooses and orders the recordings the card may play. `null` tries them in the server's
  *     order. It is applied each time the card looks up audio, as when its passage or version changes.
  */
 @OptIn(ExperimentalMaterial3Api::class, KoinExperimentalAPI::class)
 @Composable
-@NonSkippableComposable
 public fun BibleCard(
     reference: BibleReference,
     textOptions: BibleTextOptions,
@@ -191,7 +188,7 @@ public fun BibleCard(
     version: BibleVersion? = null,
     showVersionPicker: Boolean = false,
     onVersionChange: ((BibleVersion) -> Unit)? = null,
-    audioOptions: BibleCardAudioOptions? = null,
+    audioOptions: BibleCardAudioOptions?,
     audioBibleSelection: AudioBibleSelection? = null,
 ) {
     KoinIsolatedContext(
@@ -228,7 +225,7 @@ public fun BibleCard(
             }
         }
 
-        LaunchedEffect(viewModel, reference, bibleCardVersionContentKey(version, reference)) {
+        SideEffect {
             viewModel.onAction(BibleCardViewModel.Action.SyncInputs(reference, version))
         }
 
@@ -458,6 +455,7 @@ private fun Preview_BibleCard() {
                         ),
                     version = BibleVersion.preview,
                     fontSize = 18.sp,
+                    audioOptions = null,
                     modifier =
                         Modifier
                             .fillMaxWidth()
@@ -467,20 +465,3 @@ private fun Preview_BibleCard() {
         }
     }
 }
-
-/**
- * Identifies the version text the card shows. [BibleVersion.equals] compares only the id, so this is what restarts the
- * card when a fuller version replaces a partial one.
- */
-internal fun bibleCardVersionContentKey(
-    version: BibleVersion?,
-    reference: BibleReference,
-): String =
-    listOf(
-        version?.displayTitle(reference),
-        version?.copyright,
-        version?.promotionalContent,
-        version?.title,
-        version?.localizedTitle,
-        version?.books?.hashCode(),
-    ).joinToString(separator = "|")

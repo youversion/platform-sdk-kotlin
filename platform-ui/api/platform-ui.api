@@ -324,9 +324,9 @@ public final class com/youversion/platform/ui/views/card/BibleCardAudioPlaybackS
 }
 
 public final class com/youversion/platform/ui/views/card/BibleCardKt {
-	public static final synthetic fun BibleCard (Lcom/youversion/platform/core/bibles/domain/BibleReference;Lcom/youversion/platform/ui/views/BibleTextOptions;Landroidx/compose/ui/Modifier;Lcom/youversion/platform/core/bibles/models/BibleVersion;ZLkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+	public static final fun BibleCard (Lcom/youversion/platform/core/bibles/domain/BibleReference;Lcom/youversion/platform/ui/views/BibleTextOptions;Landroidx/compose/ui/Modifier;Lcom/youversion/platform/core/bibles/models/BibleVersion;ZLkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
 	public static final fun BibleCard (Lcom/youversion/platform/core/bibles/domain/BibleReference;Lcom/youversion/platform/ui/views/BibleTextOptions;Landroidx/compose/ui/Modifier;Lcom/youversion/platform/core/bibles/models/BibleVersion;ZLkotlin/jvm/functions/Function1;Lcom/youversion/platform/ui/views/card/BibleCardAudioOptions;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
-	public static final synthetic fun BibleCard-KgUXRuw (Lcom/youversion/platform/core/bibles/domain/BibleReference;Landroidx/compose/ui/Modifier;Lcom/youversion/platform/core/bibles/models/BibleVersion;JZLkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+	public static final fun BibleCard-KgUXRuw (Lcom/youversion/platform/core/bibles/domain/BibleReference;Landroidx/compose/ui/Modifier;Lcom/youversion/platform/core/bibles/models/BibleVersion;JZLkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
 	public static final fun BibleCard-O8_xDFU (Lcom/youversion/platform/core/bibles/domain/BibleReference;Landroidx/compose/ui/Modifier;Lcom/youversion/platform/core/bibles/models/BibleVersion;JZLkotlin/jvm/functions/Function1;Lcom/youversion/platform/ui/views/card/BibleCardAudioOptions;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 }
 
