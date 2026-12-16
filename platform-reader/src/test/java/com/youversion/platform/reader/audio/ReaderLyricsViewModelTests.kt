@@ -282,6 +282,21 @@ class ReaderLyricsViewModelTests {
         }
 
     @Test
+    fun `a pause from outside Lyrics does not play the next chapter when the clip ends`() =
+        lyricsTest {
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+
+            transport.pauseExternally()
+            transport.complete()
+
+            assertEquals(genesis1, viewModel.active.reference)
+            assertTrue(events.none { it is Event.OpenChapter })
+            viewModel.onAction(Action.TogglePlayback)
+            assertEquals(0, lastPlay.positionMilliseconds)
+        }
+
+    @Test
     fun `completion of a whole chapter plays the next chapter once, including across a book`() =
         lyricsTest {
             val viewModel = viewModel()

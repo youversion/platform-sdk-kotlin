@@ -9,6 +9,7 @@ import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.reader.domain.BibleReaderRepository
 import com.youversion.platform.ui.views.audio.BibleAudioChapterLoader
 import com.youversion.platform.ui.views.audio.BibleAudioChapterRecording
+import com.youversion.platform.ui.views.audio.BibleAudioPlaybackPhase
 import com.youversion.platform.ui.views.audio.BibleAudioTransport
 import com.youversion.platform.ui.views.audio.BibleAudioVerse
 import kotlinx.coroutines.CancellationException
@@ -40,7 +41,8 @@ import kotlin.time.Duration
  * step does not load audio itself: it emits [Event.OpenChapter] for the reader to show, and the load starts once the
  * reader reports that chapter. Every load takes a new generation, and a result applies only to the generation that is
  * still current. Audio starts only while the generation, the play intent, the sleep deadline, and ownership of
- * [transport] all still allow it.
+ * [transport] all still allow it. A pause withdraws permission to open the next chapter, including a pause from
+ * outside Lyrics, such as headphones unplugged or audio focus lost.
  *
  * @param verseTexts The plain text of each verse in a chapter, keyed by verse number, run on [textDispatcher].
  * @param elapsedRealtime The clock the sleep deadline is measured on.
@@ -106,8 +108,10 @@ internal class ReaderLyricsViewModel(
     init {
         transport.state
             .onEach { transportState ->
+                if (transportState.activeOwnerId != ownerId) return@onEach
+                if (transportState.phase == BibleAudioPlaybackPhase.Paused) shouldAdvanceOnCompletion = false
                 val position = transportState.positionMilliseconds
-                if (transportState.activeOwnerId == ownerId && position != null) moveTo(position)
+                if (position != null) moveTo(position)
             }.launchIn(viewModelScope)
     }
 

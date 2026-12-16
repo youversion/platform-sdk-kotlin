@@ -43,6 +43,13 @@ internal class FakeBibleAudioTransport : BibleAudioTransport {
         mutableState.value = BibleAudioTransport.State(ownerId, phase, null, position)
     }
 
+    /** Pauses whoever is playing, as headphones unplugged or audio focus lost would. */
+    fun pauseExternally() {
+        val current = mutableState.value
+        if (!current.isPlaybackRequested) return
+        mutableState.value = current.with(phase = BibleAudioPlaybackPhase.Paused)
+    }
+
     override fun pause(ownerId: String) {
         val current = mutableState.value
         if (current.activeOwnerId != ownerId || !current.isPlaybackRequested) return
