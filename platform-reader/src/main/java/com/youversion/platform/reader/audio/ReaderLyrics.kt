@@ -147,7 +147,7 @@ internal fun ReaderLyrics(
             text = state.lyricsText,
             isWholeChapter = state.isWholeChapterText,
             isRightToLeft = state.isRightToLeft,
-            isTextFailed = state.isTextFailed,
+            isTextFailed = state.showsErrorText,
             modifier = Modifier.weight(1f),
         )
         ReaderLyricsControls(

@@ -170,17 +170,16 @@ internal class ReaderLyricsViewModel(
             viewModelScope.launch {
                 try {
                     loader.recordings(reference, selection, preferredId).collect { found ->
-                        if (found.isSettled && found.recordings.isEmpty() && found.hasLookupFailure) {
-                            hasLookupFailed = true
-                        }
-                        onRecordings(generation, found.recordings, found.isSettled)
+                        val hasFailure = found.isSettled && found.recordings.isEmpty() && found.hasLookupFailure
+                        if (hasFailure) hasLookupFailed = true
+                        onRecordings(generation, found.recordings, found.isSettled, hasFailure)
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     hasLookupFailed = true
                     Logger.e("Could not look up Audio Bible recordings", e)
-                    onRecordings(generation, emptyList(), isSettled = true)
+                    onRecordings(generation, emptyList(), isSettled = true, hasFailure = true)
                 }
             }
     }
@@ -189,6 +188,7 @@ internal class ReaderLyricsViewModel(
         generation: Long,
         found: List<BibleAudioChapterRecording>,
         isSettled: Boolean,
+        hasFailure: Boolean,
     ) {
         if (load?.generation != generation) return
         expireSleepIfDue()
@@ -207,7 +207,7 @@ internal class ReaderLyricsViewModel(
             is ReaderLyricsPhase.Active -> {
                 when (val media = phase.media) {
                     is Media.Loading -> {
-                        if (media.generation == generation) onChapterFound(phase, media, found, isSettled)
+                        if (media.generation == generation) onChapterFound(phase, media, found, isSettled, hasFailure)
                     }
 
                     is Media.Ready -> {
@@ -215,6 +215,8 @@ internal class ReaderLyricsViewModel(
                             render(phase.copy(narrators = narrators(found, isSettled)))
                         }
                     }
+
+                    is Media.Failed -> {}
                 }
             }
         }
@@ -225,11 +227,16 @@ internal class ReaderLyricsViewModel(
         media: Media.Loading,
         found: List<BibleAudioChapterRecording>,
         isSettled: Boolean,
+        hasFailure: Boolean,
     ) {
         val recording = found.firstOrNull()
         if (recording == null) {
-            endSession()
-            render(ReaderLyricsPhase.Idle(Availability.Unavailable))
+            if (hasFailure) {
+                render(active.copy(media = Media.Failed))
+            } else {
+                endSession()
+                render(ReaderLyricsPhase.Idle(Availability.Unavailable))
+            }
             return
         }
         val playingOwnerId = transport.state.value.activeOwnerId
@@ -278,10 +285,10 @@ internal class ReaderLyricsViewModel(
         val media = active.media
         render(
             ReaderLyricsPhase.Idle(
-                if (media is Media.Ready) {
-                    Availability.Playable(media.recording, active.narrators)
-                } else {
-                    Availability.Checking
+                when (media) {
+                    is Media.Ready -> Availability.Playable(media.recording, active.narrators)
+                    is Media.Loading -> Availability.Checking
+                    is Media.Failed -> Availability.Unavailable
                 },
             ),
         )
@@ -330,6 +337,12 @@ internal class ReaderLyricsViewModel(
                         start(recording, position, isSoundRequested = true)
                     }
                 }
+            }
+
+            is Media.Failed -> {
+                val generation = ++loadGeneration
+                render(active.copy(media = Media.Loading(generation, TransportIntent.Playing)))
+                startLoad(active.reference, generation)
             }
         }
     }
@@ -383,6 +396,10 @@ internal class ReaderLyricsViewModel(
                     TransportIntent.Paused
                 }
             }
+
+            is Media.Failed -> {
+                TransportIntent.Paused
+            }
         }
 
     private fun goToVerse(isNext: Boolean) {
@@ -414,8 +431,7 @@ internal class ReaderLyricsViewModel(
         val position =
             verse
                 ?.references
-                ?.firstOrNull()
-                ?.let(recording::verseContaining)
+                ?.firstNotNullOfOrNull(recording::verseContaining)
                 ?.startMilliseconds
                 ?: recording.startMilliseconds
         val isPlaying = isOwner && transport.state.value.isPlaybackRequested
@@ -553,7 +569,7 @@ internal class ReaderLyricsViewModel(
         return when (val media = (phase as? ReaderLyricsPhase.Active)?.media) {
             is Media.Loading -> media.intent == TransportIntent.Playing
             is Media.Ready -> isCurrentOwner && transportState.isPlaybackRequested
-            null -> false
+            is Media.Failed, null -> false
         }
     }
 
@@ -624,6 +640,10 @@ internal class ReaderLyricsViewModel(
         /** Whether the reader offers to open Lyrics. */
         val showsOpenButton: Boolean
             get() = (phase as? ReaderLyricsPhase.Idle)?.availability is Availability.Playable
+
+        /** Whether the text area shows an error because either the chapter text or chapter audio lookup failed. */
+        val showsErrorText: Boolean
+            get() = isTextFailed || (phase as? ReaderLyricsPhase.Active)?.media is Media.Failed
 
         /** Whether the displayed text is the whole chapter rather than a single timed verse. */
         val isWholeChapterText: Boolean

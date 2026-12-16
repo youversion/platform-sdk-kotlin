@@ -126,6 +126,57 @@ class ReaderLyricsViewModelTests {
         }
 
     @Test
+    fun `a failed chapter request during a Lyrics chapter step stays open and Play retries it`() =
+        lyricsTest {
+            var attempts = 0
+            coEvery { api.chapter("a", "GEN", "2") } coAnswers {
+                attempts++
+                if (attempts == 1) error("timeout") else audioChapter("a", genesis2)
+            }
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+
+            viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
+            viewModel.followChapterRequests()
+
+            assertEquals(genesis2, viewModel.active.reference)
+            assertIs<Media.Failed>(viewModel.active.media)
+            assertFalse(viewModel.state.value.showsPause)
+            assertTrue(viewModel.state.value.showsErrorText)
+
+            viewModel.onAction(Action.TogglePlayback)
+            settle()
+
+            assertIs<Media.Ready>(viewModel.active.media)
+            assertTrue(viewModel.state.value.showsPause)
+            assertTrue(transport.isAudible)
+            assertEquals(genesis2, lastPlay.reference)
+        }
+
+    @Test
+    fun `switching narrators matches a later verse in a grouped cue when the first verse is untimed`() =
+        lyricsTest {
+            catalog(audioBible("a"), audioBible("b"))
+            chapter(
+                "a",
+                genesis1,
+                timings = listOf(AudioBibleTiming("GEN.1.1+GEN.1.2", 200, 3_000)),
+            )
+            chapter(
+                "b",
+                genesis1,
+                timings = listOf(AudioBibleTiming("GEN.1.2", 1_500, 4_000)),
+            )
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+
+            viewModel.onAction(Action.SelectNarrator("b"))
+
+            assertEquals("b", viewModel.active.recording?.id)
+            assertEquals(1_500, lastPlay.positionMilliseconds)
+        }
+
+    @Test
     fun `UpdateAudioBibleSelection replaces the selection for subsequent lookups`() =
         lyricsTest {
             catalog(audioBible("a"), audioBible("b"))

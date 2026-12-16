@@ -113,6 +113,9 @@ internal sealed interface Media {
         val generation: Long,
         val recording: BibleAudioChapterRecording,
     ) : Media
+
+    /** Looking up the chapter's recordings failed; Play retries the lookup. */
+    data object Failed : Media
 }
 
 /** The recordings a listener can switch between. */
