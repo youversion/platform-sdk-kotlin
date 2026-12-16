@@ -10,10 +10,12 @@ import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -45,6 +47,8 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -54,6 +58,8 @@ import com.youversion.platform.ui.theme.readerColorScheme
 import com.youversion.platform.ui.theme.ui.BibleReaderTheme
 import kotlin.math.abs
 import com.youversion.platform.ui.R as UiR
+
+private val PassageButtonWidth = 48.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -96,48 +102,55 @@ internal fun BibleReaderPassageSelection(
                     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
                 },
     ) {
-        IconButton(
-            onClick = onPreviousChapter,
-            enabled = alpha > 0.1f,
-            modifier =
-                Modifier
-                    .alpha(alpha)
-                    .align(Alignment.CenterStart),
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                contentDescription = stringResource(UiR.string.previous_chapter_aria_label),
-                tint = readerColors.readerTextPrimaryColor,
-            )
-        }
-
-        Text(
-            text = bookAndChapter,
-            style = BibleReaderTheme.typography.buttonLabelL,
-            color = readerColors.readerTextPrimaryColor,
-            modifier = Modifier.align(Alignment.Center),
-        )
+        val endButtonCount = if (onPlayAudio != null) 2 else 1
+        val sideSlotWidth = PassageButtonWidth * endButtonCount
         Row(
-            modifier =
-                Modifier
-                    .alpha(alpha)
-                    .align(Alignment.CenterEnd),
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (onPlayAudio != null) {
-                IconButton(onClick = onPlayAudio, enabled = alpha > 0.1f) {
+            Box(modifier = Modifier.width(sideSlotWidth), contentAlignment = Alignment.CenterStart) {
+                IconButton(
+                    onClick = onPreviousChapter,
+                    enabled = alpha > 0.1f,
+                    modifier = Modifier.alpha(alpha),
+                ) {
                     Icon(
-                        imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = stringResource(UiR.string.audio_play),
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                        contentDescription = stringResource(UiR.string.previous_chapter_aria_label),
                         tint = readerColors.readerTextPrimaryColor,
                     )
                 }
             }
-            IconButton(onClick = onNextChapter, enabled = alpha > 0.1f) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = stringResource(UiR.string.next_chapter_aria_label),
-                    tint = readerColors.readerTextPrimaryColor,
-                )
+            Text(
+                text = bookAndChapter,
+                style = BibleReaderTheme.typography.buttonLabelL,
+                color = readerColors.readerTextPrimaryColor,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Row(
+                modifier = Modifier.width(sideSlotWidth).alpha(alpha),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (onPlayAudio != null) {
+                    IconButton(onClick = onPlayAudio, enabled = alpha > 0.1f) {
+                        Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = stringResource(UiR.string.audio_play),
+                            tint = readerColors.readerTextPrimaryColor,
+                        )
+                    }
+                }
+                IconButton(onClick = onNextChapter, enabled = alpha > 0.1f) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = stringResource(UiR.string.next_chapter_aria_label),
+                        tint = readerColors.readerTextPrimaryColor,
+                    )
+                }
             }
         }
     }
