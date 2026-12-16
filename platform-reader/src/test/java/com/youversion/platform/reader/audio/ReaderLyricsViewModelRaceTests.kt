@@ -5,7 +5,8 @@ import io.mockk.coVerify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -14,7 +15,9 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -402,10 +405,12 @@ class ReaderLyricsViewModelRaceTests {
 
     @Test
     fun `chapter text is indexed off the main thread, once per chapter, and player calls run on it`() =
-        lyricsTest {
+        lyricsTest { scope ->
+            val mainThread = Thread.currentThread()
             val indexThreads = mutableListOf<Thread>()
             val executor = Executors.newSingleThreadExecutor()
             val textDispatcher = executor.asCoroutineDispatcher()
+            val textLoaded = CountDownLatch(1)
             val viewModel =
                 viewModel(
                     verseTexts = {
@@ -415,14 +420,16 @@ class ReaderLyricsViewModelRaceTests {
                         }
                     },
                 )
+            viewModel.state
+                .onEach { if (it.lyricsText != null) textLoaded.countDown() }
+                .launchIn(scope.backgroundScope)
 
             viewModel.openOn(genesis1)
-            viewModel.state.first { it.lyricsText != null }
+            assertTrue(textLoaded.await(5, TimeUnit.SECONDS))
             viewModel.onAction(Action.Back)
             viewModel.onAction(Action.Open)
             executor.shutdown()
 
-            val mainThread = Thread.currentThread()
             assertEquals(1, indexThreads.size)
             assertNotEquals(mainThread, indexThreads.single())
             assertTrue(transport.plays.all { it.thread == mainThread })
