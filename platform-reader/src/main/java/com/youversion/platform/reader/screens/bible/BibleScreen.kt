@@ -795,7 +795,8 @@ internal fun BibleScreen(
  * Keeps [lyrics] told which reference [reader] shows, and shows each chapter [lyrics] asks for without a book intro.
  *
  * Each step has an id. The reader can still report an earlier step after a later one was asked for, and only the
- * latest id is applied.
+ * latest id is applied. A step is acknowledged once the reader shows its reference, so a version fetch that has not
+ * finished yet cannot answer it with the chapter that was showing before.
  */
 @Composable
 private fun SyncReaderLyrics(
@@ -815,7 +816,7 @@ private fun SyncReaderLyrics(
             when (event) {
                 is ReaderLyricsViewModel.Event.OpenChapter -> {
                     reader.onAction(BibleReaderViewModel.Action.SelectReference(event.reference))
-                    val shown = reader.state.value
+                    val shown = reader.state.first { it.audioReference == event.reference }
                     lyrics.onAction(
                         ReaderLyricsViewModel.Action.SyncReader(
                             shown.audioReference,

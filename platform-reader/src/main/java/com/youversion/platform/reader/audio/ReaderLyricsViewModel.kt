@@ -615,7 +615,13 @@ internal class ReaderLyricsViewModel(
 
     /** What the Lyrics screen and the reader ask of the session. */
     sealed interface Action {
-        /** The reader shows [reference] in [version], or a book intro when [reference] is `null`. */
+        /**
+         * The reader shows [reference] in [version], or a book intro when [reference] is `null`.
+         *
+         * [chapterRequestId] is the chapter step this report answers. A report with an older id is ignored, so the
+         * reader's report of an earlier step cannot clear a later step that returned to the same chapter. `null` is a
+         * report the reader made on its own.
+         */
         data class SyncReader(
             val reference: BibleReference?,
             val version: BibleVersion?,

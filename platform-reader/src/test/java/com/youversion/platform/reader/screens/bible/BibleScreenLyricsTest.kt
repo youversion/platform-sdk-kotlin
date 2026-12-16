@@ -54,12 +54,14 @@ class BibleScreenLyricsTest {
     private val readerState =
         MutableStateFlow(BibleReaderViewModel.State(bibleReference = genesis1, bibleVersion = testVersion))
 
+    private var holdsChapterSelection = false
+
     private val reader =
         mockk<BibleReaderViewModel>(relaxed = true) {
             every { state } returns readerState
             every { onAction(any()) } answers {
                 val action = firstArg<BibleReaderViewModel.Action>()
-                if (action is BibleReaderViewModel.Action.SelectReference) {
+                if (action is BibleReaderViewModel.Action.SelectReference && !holdsChapterSelection) {
                     readerState.update { it.copy(bibleReference = action.reference) }
                 }
             }
@@ -143,6 +145,31 @@ class BibleScreenLyricsTest {
             verify(exactly = 0) { reader.onAction(BibleReaderViewModel.Action.GoToNextChapter) }
             assertEquals(genesis2, assertIs<ReaderLyricsPhase.Active>(lyrics.state.value.phase).reference)
             assertEquals(listOf(genesis1, genesis2), transport.plays.map { it.reference })
+        }
+
+    @Test
+    fun `a chapter step waits out a held version fetch before it is acknowledged`() =
+        lyricsTest { lyrics ->
+            readerState.value = BibleReaderViewModel.State(bibleReference = genesis2, bibleVersion = testVersion)
+            sync()
+            composeTestRule.onNodeWithContentDescription("Play").performClick()
+            sync()
+
+            holdsChapterSelection = true
+            composeTestRule.onNodeWithContentDescription("Previous chapter").performClick()
+            sync()
+
+            val waiting = assertIs<ReaderLyricsPhase.Active>(lyrics.state.value.phase)
+            assertEquals(genesis1, waiting.reference)
+
+            holdsChapterSelection = false
+            readerState.value = BibleReaderViewModel.State(bibleReference = genesis1, bibleVersion = testVersion)
+            sync()
+
+            val active = assertIs<ReaderLyricsPhase.Active>(lyrics.state.value.phase)
+            assertEquals(genesis1, active.reference)
+            assertIs<Media.Ready>(active.media)
+            assertEquals(listOf(genesis2, genesis1), transport.plays.map { it.reference })
         }
 
     @Test
