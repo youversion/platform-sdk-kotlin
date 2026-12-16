@@ -120,8 +120,6 @@ class BibleReaderViewModelStateTests {
         assertTrue(viewModel.state.value.isViewingIntro)
     }
 
-    // ----- audioReference
-
     @Test
     fun `audioReference is the chapter shown, and null while a book intro shows`() {
         assertEquals(defaultReference, viewModel.state.value.audioReference)

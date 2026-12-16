@@ -258,7 +258,7 @@ internal class BibleAudioPlaybackController(
 
         override fun onCompleted() {
             if (!isActive) return
-            if (mutableState.value.isPlaybackRequested) onCompleted(this) else endPlayback()
+            onCompleted(this)
         }
 
         override fun onError() {

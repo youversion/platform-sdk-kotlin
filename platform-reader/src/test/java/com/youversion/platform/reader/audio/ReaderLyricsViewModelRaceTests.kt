@@ -69,7 +69,7 @@ class ReaderLyricsViewModelRaceTests {
             settle()
 
             coVerify(exactly = 0) { api.chapter("a", "GEN", "2") }
-            assertEquals(listOf<Event>(Event.OpenChapter(genesis2)), events)
+            assertEquals(listOf(genesis2), events.filterIsInstance<Event.OpenChapter>().map { it.reference })
             viewModel.followChapterRequests()
             coVerify(exactly = 1) { api.chapter("a", "GEN", "2") }
         }
@@ -106,10 +106,36 @@ class ReaderLyricsViewModelRaceTests {
 
             viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
             viewModel.onAction(Action.GoToAdjacentChapter(isNext = false))
+            val last = events.filterIsInstance<Event.OpenChapter>().last()
             events.clear()
-            viewModel.showInReader(genesis1)
+            viewModel.onAction(Action.SyncReader(last.reference, testVersion, last.requestId))
+            settle()
 
             assertEquals(listOf(genesis1, genesis1), transport.plays.map { it.reference })
+            assertIs<Media.Ready>(viewModel.active.media)
+        }
+
+    @Test
+    fun `next next previous before the reader reports stays on the last chapter`() =
+        lyricsTest {
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            events.clear()
+
+            viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
+            viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
+            viewModel.onAction(Action.GoToAdjacentChapter(isNext = false))
+            val steps = events.filterIsInstance<Event.OpenChapter>()
+            assertEquals(listOf(genesis2, exodus1, genesis2), steps.map { it.reference })
+
+            viewModel.showInReader(genesis2)
+            viewModel.showInReader(exodus1)
+            assertEquals(genesis2, viewModel.active.reference)
+
+            viewModel.onAction(Action.SyncReader(steps[2].reference, testVersion, steps[2].requestId))
+            settle()
+
+            assertEquals(genesis2, viewModel.active.reference)
             assertIs<Media.Ready>(viewModel.active.media)
         }
 
@@ -285,7 +311,8 @@ class ReaderLyricsViewModelRaceTests {
             val viewModel = viewModel()
             viewModel.openOn(genesis1)
             viewModel.onAction(Action.TogglePlayback)
-            viewModel.onAction(Action.Seek(6_000))
+            transport.tick(4_000)
+            viewModel.onAction(Action.Seek(4_000))
 
             transport.complete()
             viewModel.onAction(Action.TogglePlayback)

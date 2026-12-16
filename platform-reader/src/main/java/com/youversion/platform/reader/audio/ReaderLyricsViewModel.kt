@@ -59,7 +59,8 @@ internal class ReaderLyricsViewModel(
     private val _state = MutableStateFlow(State())
     private val positionMilliseconds = MutableStateFlow(0L)
     private val eventChannel = Channel<Event>(Channel.BUFFERED)
-    private val requestedChapters = mutableListOf<BibleReference>()
+    private var pendingChapterRequestId: Long? = null
+    private var chapterRequestId = 0L
     private var readerVersion: BibleVersion? = null
     private var load: Load? = null
     private var loadJob: Job? = null
@@ -113,7 +114,7 @@ internal class ReaderLyricsViewModel(
     /** Handles [action]. */
     fun onAction(action: Action) {
         when (action) {
-            is Action.SyncReader -> syncReader(action.reference, action.version)
+            is Action.SyncReader -> syncReader(action.reference, action.version, action.chapterRequestId)
             is Action.Open -> open()
             is Action.Back, is Action.Release -> close()
             is Action.ToggleControls -> toggleControls()
@@ -133,12 +134,15 @@ internal class ReaderLyricsViewModel(
     private fun syncReader(
         reference: BibleReference?,
         version: BibleVersion?,
+        chapterRequestId: Long?,
     ) {
         readerVersion = version
         val active = active
+        val pending = pendingChapterRequestId
+        if (active != null && pending != null && chapterRequestId != pending) return
+        if (chapterRequestId != null && chapterRequestId == pending) pendingChapterRequestId = null
         when {
             active != null && reference == active.reference -> {
-                requestedChapters.clear()
                 render(active.withAdjacentChapters())
                 val media = active.media
                 if (media is Media.Loading && load?.generation != media.generation) {
@@ -146,12 +150,12 @@ internal class ReaderLyricsViewModel(
                 }
             }
 
-            active != null && reference !in requestedChapters -> {
+            active != null -> {
                 endSession()
                 checkAvailability(reference)
             }
 
-            active == null && (load == null || load?.reference != reference) -> {
+            load == null || load?.reference != reference -> {
                 checkAvailability(reference)
             }
         }
@@ -288,7 +292,7 @@ internal class ReaderLyricsViewModel(
     private fun endSession() {
         transport.stop(ownerId)
         sleepJob?.cancel()
-        requestedChapters.clear()
+        pendingChapterRequestId = null
     }
 
     private fun toggleControls() {
@@ -344,7 +348,8 @@ internal class ReaderLyricsViewModel(
         loadJob?.cancel()
         load = null
         transport.stop(ownerId)
-        requestedChapters += destination
+        val requestId = ++chapterRequestId
+        pendingChapterRequestId = requestId
         render(
             active
                 .copy(
@@ -354,7 +359,7 @@ internal class ReaderLyricsViewModel(
                 ).withAdjacentChapters(),
         )
         loadText(destination)
-        eventChannel.trySend(Event.OpenChapter(destination))
+        eventChannel.trySend(Event.OpenChapter(destination, requestId))
     }
 
     private fun currentIntent(active: ReaderLyricsPhase.Active): TransportIntent =
@@ -610,6 +615,7 @@ internal class ReaderLyricsViewModel(
         data class SyncReader(
             val reference: BibleReference?,
             val version: BibleVersion?,
+            val chapterRequestId: Long? = null,
         ) : Action
 
         /** Open Lyrics on the reader's chapter and play it from its start. */
@@ -655,9 +661,15 @@ internal class ReaderLyricsViewModel(
 
     /** One-off effects for the screen. */
     sealed interface Event {
-        /** Show [reference] in the reader, without a book intro. */
+        /**
+         * Show [reference] in the reader, without a book intro.
+         *
+         * [requestId] identifies this step. A report of an older step is ignored, so a later step back to the same
+         * chapter is not cleared by the reader's report of the earlier one.
+         */
         data class OpenChapter(
             val reference: BibleReference,
+            val requestId: Long,
         ) : Event
     }
 }

@@ -82,7 +82,7 @@ internal class FakeBibleAudioTransport : BibleAudioTransport {
         mutableState.value = mutableState.value.with(positionMilliseconds = positionMilliseconds)
     }
 
-    /** Plays the current recording to its end. */
+    /** Plays the current recording to its end, including when it is paused, and tells the owner. */
     fun complete() {
         val completed = onCompleted
         onCompleted = null

@@ -201,7 +201,7 @@ class ReaderLyricsViewModelTests {
 
             viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
 
-            assertEquals(listOf<Event>(Event.OpenChapter(exodus1)), events)
+            assertEquals(listOf(exodus1), events.filterIsInstance<Event.OpenChapter>().map { it.reference })
             viewModel.followChapterRequests()
             assertEquals(exodus1, viewModel.active.reference)
             assertNull(viewModel.active.nextChapter)
@@ -211,7 +211,7 @@ class ReaderLyricsViewModelTests {
 
             assertTrue(events.isEmpty())
             viewModel.onAction(Action.GoToAdjacentChapter(isNext = false))
-            assertEquals(listOf<Event>(Event.OpenChapter(genesis2)), events)
+            assertEquals(listOf(genesis2), events.filterIsInstance<Event.OpenChapter>().map { it.reference })
         }
 
     @Test
@@ -291,12 +291,12 @@ class ReaderLyricsViewModelTests {
             transport.complete()
             genesis1Completion()
 
-            assertEquals(listOf<Event>(Event.OpenChapter(genesis2)), events)
+            assertEquals(listOf(genesis2), events.filterIsInstance<Event.OpenChapter>().map { it.reference })
             viewModel.followChapterRequests()
             genesis1Completion()
             assertTrue(events.isEmpty())
             transport.complete()
-            assertEquals(listOf<Event>(Event.OpenChapter(exodus1)), events)
+            assertEquals(listOf(exodus1), events.filterIsInstance<Event.OpenChapter>().map { it.reference })
             viewModel.followChapterRequests()
             assertEquals(listOf(genesis1, genesis2, exodus1), transport.plays.map { it.reference })
             assertTrue(transport.isAudible)

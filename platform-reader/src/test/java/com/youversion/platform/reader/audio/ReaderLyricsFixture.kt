@@ -182,7 +182,10 @@ internal class ReaderLyricsFixture(
         val requests = this@ReaderLyricsFixture.events
         while (requests.isNotEmpty()) {
             val event = requests.removeAt(0)
-            if (event is ReaderLyricsViewModel.Event.OpenChapter) showInReader(event.reference)
+            if (event is ReaderLyricsViewModel.Event.OpenChapter) {
+                onAction(ReaderLyricsViewModel.Action.SyncReader(event.reference, testVersion, event.requestId))
+                settle()
+            }
         }
     }
 

@@ -794,8 +794,8 @@ internal fun BibleScreen(
 /**
  * Keeps [lyrics] told which reference [reader] shows, and shows each chapter [lyrics] asks for without a book intro.
  *
- * A requested chapter is reported straight back, so a reader whose state ends where it began, as after quick steps to
- * the next chapter and back, still starts that chapter's load.
+ * Each step has an id. The reader can still report an earlier step after a later one was asked for, and only the
+ * latest id is applied.
  */
 @Composable
 private fun SyncReaderLyrics(
@@ -816,7 +816,13 @@ private fun SyncReaderLyrics(
                 is ReaderLyricsViewModel.Event.OpenChapter -> {
                     reader.onAction(BibleReaderViewModel.Action.SelectReference(event.reference))
                     val shown = reader.state.value
-                    lyrics.onAction(ReaderLyricsViewModel.Action.SyncReader(shown.audioReference, shown.bibleVersion))
+                    lyrics.onAction(
+                        ReaderLyricsViewModel.Action.SyncReader(
+                            shown.audioReference,
+                            shown.bibleVersion,
+                            event.requestId,
+                        ),
+                    )
                 }
             }
         }
