@@ -538,6 +538,45 @@ class BibleCardViewModelTests {
         }
 
     @Test
+    fun `a metadata refresh during a version switch looks up audio again`() =
+        runTest {
+            stubKjvAudio()
+            val versionLoad = CompletableDeferred<BibleVersion>()
+            coEvery { bibleVersionRepository.version(id = 42) } coAnswers { versionLoad.await() }
+            val partial = BibleVersion(id = 1, abbreviation = "KJV")
+            val full =
+                BibleVersion(
+                    id = 1,
+                    abbreviation = "KJV",
+                    title = "King James Version",
+                    copyright = "public domain",
+                )
+            val viewModel = createViewModel(bibleVersion = partial, reference = genesis1v1)
+            viewModel.enableAudio()
+            assertEquals(genesis1v1Clip, viewModel.state.value.availableAudioClip)
+
+            viewModel.onAction(BibleCardViewModel.Action.SwitchToVersion(42))
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertNull(viewModel.state.value.availableAudioClip)
+            assertEquals(1, viewModel.state.value.reference.versionId)
+
+            viewModel.onAction(BibleCardViewModel.Action.SyncInputs(genesis1v1, full))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertEquals(1, viewModel.state.value.reference.versionId)
+            assertEquals(genesis1v1Clip, viewModel.state.value.availableAudioClip)
+            assertEquals(
+                "public domain",
+                viewModel.state.value.bibleVersion
+                    ?.copyright,
+            )
+
+            versionLoad.complete(BibleVersion(id = 42, abbreviation = "NIV"))
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertEquals(genesis1v1Clip, viewModel.state.value.availableAudioClip)
+        }
+
+    @Test
     fun `a passage that becomes available looks up audio`() =
         runTest {
             stubKjvAudio()
