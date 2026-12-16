@@ -32,6 +32,8 @@ import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -51,6 +54,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -67,6 +71,8 @@ import com.youversion.platform.reader.BibleReaderSearchViewModel
 import com.youversion.platform.reader.BibleReaderVerseAction
 import com.youversion.platform.reader.BibleReaderViewModel
 import com.youversion.platform.reader.R
+import com.youversion.platform.reader.audio.ReaderLyrics
+import com.youversion.platform.reader.audio.ReaderLyricsViewModel
 import com.youversion.platform.reader.components.BibleReaderBanner
 import com.youversion.platform.reader.components.BibleReaderBannerType
 import com.youversion.platform.reader.components.BibleReaderHeader
@@ -117,8 +123,16 @@ internal fun BibleScreen(
     onReferencesClick: () -> Unit,
     onVersionsClick: () -> Unit,
     onFontsClick: () -> Unit,
+    lyricsViewModel: ReaderLyricsViewModel? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val lyricsStateHolder = lyricsViewModel?.state?.collectAsStateWithLifecycle()
+    val isLyricsOpen by remember(lyricsStateHolder) {
+        derivedStateOf { lyricsStateHolder?.value?.isLyricsOpen == true }
+    }
+    val showsLyricsOpenButton by remember(lyricsStateHolder) {
+        derivedStateOf { lyricsStateHolder?.value?.showsOpenButton == true }
+    }
 
     val signInViewModel = viewModel<SignInViewModel>()
     val signInState by signInViewModel.state.collectAsStateWithLifecycle()
@@ -371,6 +385,7 @@ internal fun BibleScreen(
 
     Box {
         BottomSheetScaffold(
+            modifier = Modifier.unreachableBehindLyrics(isLyricsOpen),
             scaffoldState = scaffoldState,
             sheetContent = {
                 Column(
@@ -593,6 +608,10 @@ internal fun BibleScreen(
                                     )
                                 },
                                 onNextChapter = { viewModel.onAction(BibleReaderViewModel.Action.GoToNextChapter) },
+                                onPlayAudio =
+                                    lyricsViewModel
+                                        ?.takeIf { showsLyricsOpenButton }
+                                        ?.let { lyrics -> { lyrics.onAction(ReaderLyricsViewModel.Action.Open) } },
                                 bottomBarScrollBehavior = bottomBar?.let { bottomScrollBehavior },
                                 scrollBehavior = passageSelectionScrollBehavior,
                             )
@@ -768,11 +787,37 @@ internal fun BibleScreen(
                     Modifier
                         .statusBarsPadding()
                         .align(Alignment.TopCenter)
-                        .padding(top = 8.dp),
+                        .padding(top = 8.dp)
+                        .unreachableBehindLyrics(isLyricsOpen),
+            )
+        }
+
+        if (lyricsStateHolder != null && lyricsViewModel != null) {
+            ReaderLyricsHost(
+                state = lyricsStateHolder,
+                onAction = lyricsViewModel::onAction,
             )
         }
     }
 }
+
+@Composable
+private fun ReaderLyricsHost(
+    state: State<ReaderLyricsViewModel.State>,
+    onAction: (ReaderLyricsViewModel.Action) -> Unit,
+) {
+    ReaderLyrics(
+        state = state.value,
+        onAction = onAction,
+    )
+}
+
+private fun Modifier.unreachableBehindLyrics(isLyricsOpen: Boolean): Modifier =
+    if (isLyricsOpen) {
+        clearAndSetSemantics {}.focusProperties { canFocus = false }
+    } else {
+        this
+    }
 
 @Composable
 private fun Copyright(version: BibleVersion?) {

@@ -214,6 +214,24 @@ class BibleReaderViewModelReferenceTests {
         assertEquals(0, viewModel.state.value.selectedVerses.size)
     }
 
+    @Test
+    fun `SelectReference cancels a pending version fetch when a newer selection arrives`() {
+        showVersion(testBibleVersion)
+        val firstVersionDeferred = kotlinx.coroutines.CompletableDeferred<BibleVersion>()
+        val firstVersion = BibleVersion(id = 42, abbreviation = "NIV")
+        val secondRef = BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 3)
+        coEvery { bibleVersionRepository.version(id = 42) } coAnswers { firstVersionDeferred.await() }
+
+        viewModel.onAction(
+            BibleReaderViewModel.Action.SelectReference(BibleReference(versionId = 42, bookUSFM = "EXO", chapter = 1)),
+        )
+        viewModel.onAction(BibleReaderViewModel.Action.SelectReference(secondRef))
+        firstVersionDeferred.complete(firstVersion)
+
+        assertEquals(secondRef, viewModel.state.value.bibleReference)
+        assertEquals(testBibleVersion, viewModel.state.value.bibleVersion)
+    }
+
     private fun showVersion(version: BibleVersion) {
         coEvery { bibleVersionRepository.version(id = version.id) } returns version
         viewModel.onAction(BibleReaderViewModel.Action.SwitchToVersion(version.id))

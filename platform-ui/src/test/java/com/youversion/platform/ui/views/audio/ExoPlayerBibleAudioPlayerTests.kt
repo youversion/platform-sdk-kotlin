@@ -59,7 +59,9 @@ class ExoPlayerBibleAudioPlayerTests {
     }
 
     private fun audioPlayer(playedClip: BibleAudioClip = clip): ExoPlayerBibleAudioPlayer =
-        ExoPlayerBibleAudioPlayer(player, playedClip, listener).also { it.start() }
+        ExoPlayerBibleAudioPlayer(player, playedClip, listener).also {
+            it.start(playedClip.startMilliseconds, isSoundRequested = true)
+        }
 
     private fun advanceMilliseconds(milliseconds: Long) {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(milliseconds))
@@ -238,6 +240,32 @@ class ExoPlayerBibleAudioPlayerTests {
     }
 
     @Test
+    fun `start at a position inside the clip loads there`() {
+        ExoPlayerBibleAudioPlayer(player, clip, listener).start(3_000L, isSoundRequested = true)
+
+        verify { player.setMediaItem(any(), 3_000L) }
+        verify { player.playWhenReady = true }
+    }
+
+    @Test
+    fun `start without sound prepares the clip and stays silent`() {
+        ExoPlayerBibleAudioPlayer(player, clip, listener).start(1_000L, isSoundRequested = false)
+
+        verify { player.prepare() }
+        verify { player.playWhenReady = false }
+        verify(exactly = 0) { player.playWhenReady = true }
+    }
+
+    @Test
+    fun `seeking moves the player to the position`() {
+        val audio = audioPlayer()
+
+        audio.seekTo(2_500L)
+
+        verify { player.seekTo(2_500L) }
+    }
+
+    @Test
     fun `resume plays from the kept position`() {
         val audio = audioPlayer()
 
@@ -291,6 +319,20 @@ class ExoPlayerBibleAudioPlayerTests {
 
         PlatformKoinGraph.start(emptyList())
         assertSame(BibleAudioPlaybackController.current(context), BibleAudioPlaybackController.current(context))
+    }
+
+    @Test
+    fun `the reader's transport is the controller cards play through`() {
+        val context = RuntimeEnvironment.getApplication()
+
+        assertSame<BibleAudioTransport>(
+            BibleAudioPlaybackController.current(context),
+            BibleAudioTransport.current(context),
+        )
+
+        val provided = BibleAudioPlaybackController(FakeBibleAudioPlayerFactory())
+        PlatformKoinGraph.start(listOf(module { single { provided } }))
+        assertSame<BibleAudioTransport>(provided, BibleAudioTransport.current(context))
     }
 
     @Test

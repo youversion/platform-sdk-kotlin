@@ -47,6 +47,7 @@ import com.youversion.platform.core.highlights.domain.BibleHighlightsRepository
 import com.youversion.platform.core.languages.domain.LanguageRepository
 import com.youversion.platform.ui.views.audio.BibleAudioPlaybackController
 import com.youversion.platform.ui.views.audio.BibleAudioPlaybackPhase
+import com.youversion.platform.ui.views.audio.BibleAudioTransport
 import com.youversion.platform.ui.views.audio.FakeBibleAudioPlayerFactory
 import com.youversion.platform.ui.views.audio.audioBible
 import com.youversion.platform.ui.views.audio.audioBiblePage
@@ -166,7 +167,7 @@ class BibleCardAudioTests {
         composeTestRule.waitForIdle()
     }
 
-    private val state: BibleAudioPlaybackController.State
+    private val state: BibleAudioTransport.State
         get() = playbackController.state.value
 
     @Test
@@ -261,7 +262,7 @@ class BibleCardAudioTests {
         assertEquals(3_000L, playerFactory.latest.clip.endMilliseconds)
         audioButton
             .assertContentDescriptionEquals("Pause")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "50%"))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Playback progress 50%"))
         assertEquals(listOf("card started"), callbacks)
 
         audioButton.performClick()

@@ -113,7 +113,8 @@ internal fun BibleCardAudioButton(
             label = "BibleCardAudioProgress",
         )
         val actionLabel = stringResource(if (showsPause) R.string.audio_pause else R.string.audio_play)
-        val progressLabel = progress?.let { percentText(it) }
+        val progressLabel =
+            progress?.let { listOf(stringResource(R.string.audio_progress), percentText(it)).joinToString(" ") }
         val interactionSource = remember { MutableInteractionSource() }
 
         Box(

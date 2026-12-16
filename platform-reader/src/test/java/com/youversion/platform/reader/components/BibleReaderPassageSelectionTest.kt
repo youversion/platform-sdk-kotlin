@@ -5,9 +5,16 @@ import android.graphics.Canvas
 import android.view.View
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.DecayAnimationSpec
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -18,12 +25,14 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -55,6 +64,62 @@ class BibleReaderPassageSelectionTest {
 
         composeTestRule.onNodeWithText("Genesis 1").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Previous chapter").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Next chapter").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a long chapter name stays beside Play`() {
+        composeTestRule.setContent {
+            Box(modifier = Modifier.width(320.dp)) {
+                BibleReaderPassageSelection(
+                    bookAndChapter = "1 Thessalonians 1",
+                    onReferenceClick = {},
+                    onPreviousChapter = {},
+                    onNextChapter = {},
+                    onPlayAudio = {},
+                )
+            }
+        }
+
+        val title =
+            composeTestRule
+                .onNodeWithText("1 Thessalonians", substring = true, useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .boundsInRoot
+        val play =
+            composeTestRule
+                .onNodeWithContentDescription("Play", useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .boundsInRoot
+        val previous =
+            composeTestRule
+                .onNodeWithContentDescription("Previous chapter", useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .boundsInRoot
+        assertTrue(title.left >= previous.right)
+        assertTrue(title.right <= play.left)
+    }
+
+    @Test
+    fun `Play shows only when audio is offered, and opens it`() {
+        var onPlayAudio by mutableStateOf<(() -> Unit)?>(null)
+        var playCount = 0
+        composeTestRule.setContent {
+            BibleReaderPassageSelection(
+                bookAndChapter = "Genesis 1",
+                onReferenceClick = {},
+                onPreviousChapter = {},
+                onNextChapter = {},
+                onPlayAudio = onPlayAudio,
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Play").assertDoesNotExist()
+
+        onPlayAudio = { playCount++ }
+        composeTestRule.onNodeWithContentDescription("Play").performClick()
+
+        assertEquals(1, playCount)
         composeTestRule.onNodeWithContentDescription("Next chapter").assertIsDisplayed()
     }
 

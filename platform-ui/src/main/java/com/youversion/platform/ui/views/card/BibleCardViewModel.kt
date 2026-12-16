@@ -191,8 +191,8 @@ internal class BibleCardViewModel(
         }
         loadMissingBibleVersion()
         val isPassageAvailable = !_state.value.isReferenceUnavailable
-        val isAudioLookupIdle = audioLookupJob == null
-        if (hasReferenceChanged || isAudioLookupIdle || (isShownPassageUnavailable && isPassageAvailable)) {
+        val isClipMissing = isAudioEnabled && isPassageAvailable && _state.value.availableAudioClip == null
+        if (hasReferenceChanged || (isShownPassageUnavailable && isPassageAvailable) || isClipMissing) {
             startAudioLookup()
         }
     }

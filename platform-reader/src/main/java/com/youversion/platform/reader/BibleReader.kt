@@ -4,24 +4,32 @@ import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.youversion.platform.core.YouVersionPlatformConfiguration
+import com.youversion.platform.core.audiobibles.models.AudioBibleSelection
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.core.di.PlatformKoinGraph
+import com.youversion.platform.reader.audio.ReaderLyricsViewModel
+import com.youversion.platform.reader.audio.ReaderPassage
+import com.youversion.platform.reader.audio.ReaderPassageHost
 import com.youversion.platform.reader.di.PlatformReaderKoinModule
 import com.youversion.platform.reader.screens.bible.BibleScreen
 import com.youversion.platform.reader.screens.fonts.FontsScreen
 import com.youversion.platform.reader.screens.references.ReferencesScreen
 import com.youversion.platform.ui.theme.BibleReaderMaterialTheme
+import com.youversion.platform.ui.views.audio.BibleAudioTransport
 import com.youversion.platform.ui.views.versions.BibleVersionsViewModel
 import com.youversion.platform.ui.views.versions.LanguagesScreen
 import com.youversion.platform.ui.views.versions.VersionsScreen
+import kotlinx.coroutines.flow.map
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.KoinIsolatedContext
 import org.koin.compose.module.rememberKoinModules
@@ -44,13 +52,92 @@ import org.koin.core.parameter.parametersOf
  * add [BibleReaderVerseAction]s of the host app's own, or pass an empty list to show no action sheet. IDs must be
  * unique: a list that repeats one throws [IllegalArgumentException].
  */
-@OptIn(KoinExperimentalAPI::class)
 @Composable
 public fun BibleReader(
     bibleReference: BibleReference? = null,
     fontDefinitionProvider: FontDefinitionProvider? = null,
     verseActions: List<BibleReaderVerseAction>,
     bottomBar: @Composable () -> Unit = {},
+) {
+    BibleReaderContent(
+        bibleReference = bibleReference,
+        fontDefinitionProvider = fontDefinitionProvider,
+        verseActions = verseActions,
+        audioBibleSelection = null,
+        bottomBar = bottomBar,
+    )
+}
+
+/**
+ * A complete Bible reader offering [verseActions] for a verse selection, whose Lyrics mode plays the recordings
+ * [audioBibleSelection] chooses.
+ *
+ * The sign-in prompt a signed-out reader sees names the host app and shows its reason for asking, both of which come
+ * from [YouVersionPlatformConfiguration.appName] and [YouVersionPlatformConfiguration.signInPromptMessage].
+ *
+ * @param bibleReference The reference to open. When null, the reader restores the last-read reference.
+ * @param fontDefinitionProvider The fonts the host app offers in the reader's font settings.
+ * @param verseActions The actions offered for a verse selection, in order. Leave out a built-in action to hide it,
+ * add [BibleReaderVerseAction]s of the host app's own, or pass an empty list to show no action sheet. IDs must be
+ * unique: a list that repeats one throws [IllegalArgumentException].
+ * @param audioBibleSelection Chooses and orders the Audio Bibles that may play a chapter, given the chapter and the
+ * version's whole catalog. The first that plays the chapter starts, and the rest are offered as other narrators.
+ * @param bottomBar The host app's own bottom bar, drawn below the reader.
+ */
+@Composable
+public fun BibleReader(
+    bibleReference: BibleReference? = null,
+    fontDefinitionProvider: FontDefinitionProvider? = null,
+    verseActions: List<BibleReaderVerseAction>,
+    audioBibleSelection: AudioBibleSelection,
+    bottomBar: @Composable () -> Unit = {},
+) {
+    BibleReaderContent(
+        bibleReference = bibleReference,
+        fontDefinitionProvider = fontDefinitionProvider,
+        verseActions = verseActions,
+        audioBibleSelection = audioBibleSelection,
+        bottomBar = bottomBar,
+    )
+}
+
+/**
+ * A complete Bible reader offering the default verse actions, [BibleReaderVerseAction.defaults], whose Lyrics mode
+ * plays the recordings [audioBibleSelection] chooses.
+ *
+ * The sign-in prompt a signed-out reader sees names the host app and shows its reason for asking, both of which come
+ * from [YouVersionPlatformConfiguration.appName] and [YouVersionPlatformConfiguration.signInPromptMessage].
+ *
+ * @param bibleReference The reference to open. When null, the reader restores the last-read reference.
+ * @param fontDefinitionProvider The fonts the host app offers in the reader's font settings.
+ * @param audioBibleSelection Chooses and orders the Audio Bibles that may play a chapter, given the chapter and the
+ * version's whole catalog. The first that plays the chapter starts, and the rest are offered as other narrators.
+ * @param bottomBar The host app's own bottom bar, drawn below the reader.
+ */
+@Composable
+public fun BibleReader(
+    bibleReference: BibleReference? = null,
+    fontDefinitionProvider: FontDefinitionProvider? = null,
+    audioBibleSelection: AudioBibleSelection,
+    bottomBar: @Composable () -> Unit = {},
+) {
+    BibleReaderContent(
+        bibleReference = bibleReference,
+        fontDefinitionProvider = fontDefinitionProvider,
+        verseActions = BibleReaderVerseAction.defaults,
+        audioBibleSelection = audioBibleSelection,
+        bottomBar = bottomBar,
+    )
+}
+
+@OptIn(KoinExperimentalAPI::class)
+@Composable
+private fun BibleReaderContent(
+    bibleReference: BibleReference?,
+    fontDefinitionProvider: FontDefinitionProvider?,
+    verseActions: List<BibleReaderVerseAction>,
+    audioBibleSelection: AudioBibleSelection?,
+    bottomBar: @Composable () -> Unit,
 ) {
     require(verseActions.distinctBy { it.id }.size == verseActions.size) { "Verse action IDs must be unique" }
 
@@ -70,6 +157,23 @@ public fun BibleReader(
                     },
                 )
             }
+        val context = LocalContext.current
+        val lyricsViewModel: ReaderLyricsViewModel =
+            koinViewModel {
+                parametersOf(
+                    BibleAudioTransport.current(context),
+                    audioBibleSelection,
+                    ReaderPassageHost(
+                        passages = bibleReaderViewModel.state.map { ReaderPassage(it.audioReference, it.bibleVersion) },
+                        openChapter = { reference ->
+                            bibleReaderViewModel.onAction(BibleReaderViewModel.Action.SelectReference(reference))
+                        },
+                    ),
+                )
+            }
+        SideEffect {
+            lyricsViewModel.onAction(ReaderLyricsViewModel.Action.UpdateAudioBibleSelection(audioBibleSelection))
+        }
 
         val navController = rememberNavController()
         val onDestinationClick: (BibleReaderDestination) -> Unit = { destination ->
@@ -89,6 +193,7 @@ public fun BibleReader(
                         viewModel = bibleReaderViewModel,
                         verseActions = verseActions,
                         bottomBar = bottomBar,
+                        lyricsViewModel = lyricsViewModel,
                         onReferencesClick = {
                             onDestinationClick(BibleReaderDestination.References)
                         },
