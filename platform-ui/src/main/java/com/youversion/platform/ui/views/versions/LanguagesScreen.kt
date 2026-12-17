@@ -150,7 +150,14 @@ public fun LanguagesScreen(
                                 }
                             },
                             text = {
-                                Text(text = stringResource(destination.labelRes))
+                                Text(
+                                    text =
+                                        if (destination == LanguageTab.ALL && state.allLanguagesCount > 0) {
+                                            stringResource(R.string.all_languages_tab, state.allLanguagesCount)
+                                        } else {
+                                            stringResource(destination.labelRes)
+                                        },
+                                )
                             },
                         )
                     }

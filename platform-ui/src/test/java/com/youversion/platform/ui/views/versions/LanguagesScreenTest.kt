@@ -68,6 +68,34 @@ class LanguagesScreenTest {
         composeTestRule.onNodeWithText("All").assertIsDisplayed()
     }
 
+    @Test
+    fun `All tab shows no count while languages are initializing`() {
+        stateFlow.value = BibleVersionsViewModel.State(languagesInitializing = true)
+
+        renderScreen()
+
+        composeTestRule.onNodeWithText("All").assertIsDisplayed()
+        composeTestRule.onNodeWithText("All (", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `All tab shows the language count once languages load`() {
+        stateFlow.value =
+            BibleVersionsViewModel.State(
+                allLanguages =
+                    listOf(
+                        LanguageRowItem("en", "English", null),
+                        LanguageRowItem("es", "Spanish", null),
+                        LanguageRowItem("fr", "French", null),
+                    ),
+            )
+
+        renderScreen()
+
+        composeTestRule.onNodeWithText("All (3)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("All").assertDoesNotExist()
+    }
+
     // ----- Loading State
 
     @Test
@@ -240,7 +268,7 @@ class LanguagesScreenTest {
 
         renderScreen()
 
-        composeTestRule.onNodeWithText("All").performClick()
+        composeTestRule.onNodeWithText("All (2)").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Français").assertIsDisplayed()
@@ -266,7 +294,7 @@ class LanguagesScreenTest {
 
         renderScreen(onLanguageTagSelected = { selectedTag = it })
 
-        composeTestRule.onNodeWithText("All").performClick()
+        composeTestRule.onNodeWithText("All (1)").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Français").performClick()
