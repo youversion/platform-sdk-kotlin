@@ -4,6 +4,7 @@ import com.lemonappdev.konsist.api.Konsist
 import com.lemonappdev.konsist.api.container.KoScope
 import com.lemonappdev.konsist.api.verify.assertFalse
 import com.lemonappdev.konsist.core.exception.KoAssertionFailedException
+import com.lemonappdev.konsist.core.exception.KoPreconditionFailedException
 import org.junit.Test
 import kotlin.test.assertFailsWith
 
@@ -12,7 +13,11 @@ import kotlin.test.assertFailsWith
  * anything that needs a baseline; Konsist has no baseline, so every rule here holds for all production code today.
  *
  * Each rule also runs on the files in `src/test/fixtures`, which break it or keep it, so a rule that stops reporting
- * fails its own test.
+ * fails its own test. A rule also fails when its scope holds nothing it checks, so a scope that matched no files cannot
+ * pass. The reader rule selects platform-reader's files by their path from the project root, because Konsist's
+ * module lookups depend on the checkout folder's name: `scopeFromProduction("platform-reader")` finds nothing in a
+ * folder such as `platform-sdk-kotlin (1)`, and `resideInModule("platform-reader")` finds nothing in a folder named
+ * `platform-reader`.
  */
 class ArchitectureTest {
     @Test
@@ -34,13 +39,24 @@ class ArchitectureTest {
     }
 
     @Test
+    fun viewModelsImportNoAndroidFrameworkTypes_failsOnAScopeWithoutViewModels() {
+        assertFailsWith<KoPreconditionFailedException> {
+            assertViewModelsImportNoAndroidFrameworkTypes(
+                fixture("PlainHolder"),
+            )
+        }
+    }
+
+    @Test
     fun viewModelsImportNoAndroidFrameworkTypes_passesAViewModelLoggingThroughKermit() {
         assertViewModelsImportNoAndroidFrameworkTypes(fixture("KermitLoggingViewModel"))
     }
 
     @Test
     fun readerComposablesImportNoApiClientsOrRepositories() {
-        assertComposablesImportNoApiClientsOrRepositories(Konsist.scopeFromProduction("platform-reader"))
+        assertComposablesImportNoApiClientsOrRepositories(
+            Konsist.scopeFromProduction().slice { it.projectPath.startsWith("/platform-reader/src/") },
+        )
     }
 
     @Test
@@ -59,9 +75,17 @@ class ArchitectureTest {
     }
 
     @Test
+    fun readerComposablesImportNoApiClientsOrRepositories_failsOnAScopeWithoutComposables() {
+        assertFailsWith<KoPreconditionFailedException> {
+            assertComposablesImportNoApiClientsOrRepositories(fixture("RepositoryViewModel"))
+        }
+    }
+
+    @Test
     fun readerComposablesImportNoApiClientsOrRepositories_passesModelsAnnotationsAndNonComposables() {
-        assertComposablesImportNoApiClientsOrRepositories(fixture("ComposableImportingModelsAndAnnotations"))
-        assertComposablesImportNoApiClientsOrRepositories(fixture("RepositoryViewModel"))
+        assertComposablesImportNoApiClientsOrRepositories(
+            fixture("ComposableImportingModelsAndAnnotations", "RepositoryViewModel"),
+        )
         assertComposablesImportNoApiClientsOrRepositories(fixture("ComposableImportingLowercaseMembers"))
     }
 
@@ -71,6 +95,7 @@ class ArchitectureTest {
             .filter { viewModel ->
                 viewModel.parents(indirectParents = true).any { it.name.substringBefore('<').endsWith("ViewModel") }
             }.assertFalse(
+                strict = true,
                 additionalMessage =
                     "A ViewModel imports no Context, Resources or android.util.Log. Log with " +
                         "co.touchlab.kermit.Logger, and resolve strings and resources in the composable from " +
@@ -87,6 +112,7 @@ class ArchitectureTest {
             .files
             .filter { file -> file.functions().any { it.hasAnnotationWithName("Composable") } }
             .assertFalse(
+                strict = true,
                 additionalMessage =
                     "A screen's composables get data from the screen ViewModel's State. Move this API client or " +
                         "repository into the ViewModel's constructor, and expose what the composable needs on State.",
