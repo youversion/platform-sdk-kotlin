@@ -102,7 +102,6 @@
     <string name="yv_version_unavailable_auto_selected_message">Daha önce seçtiğiniz Kutsal Kitap çeviri versiyonu kullanılamıyor. Lütfen başka bir versiyona geçin.</string>
     <string name="yv_versions_load_error">Sürümler yüklenemedi. Bağlantınızı kontrol edin ve tekrar deneyin.</string>
     <string name="yv_versions_statistics">%2$s Dilde %1$s Versiyon</string>
-    <string name="yv_widget_bible_app">Kutsal Kitap uygulaması</string>
     <string name="yv_widget_copyright">Telif Hakkı</string>
     <string name="yv_youversion_logo">YouVersion Logosu</string>
 </resources>

@@ -89,7 +89,6 @@
     <string name="yv_version_unavailable_auto_selected_message">你之前选择的圣经译本不可用。请切换到其他译本。</string>
     <string name="yv_versions_load_error">无法加载译本，请检查你的网络连接后重试。</string>
     <string name="yv_versions_statistics">%1$s 个译本，涵盖 %2$s 种语言</string>
-    <string name="yv_widget_bible_app">圣经软件</string>
     <string name="yv_widget_copyright">版权</string>
     <string name="yv_youversion_logo">YouVersion 标志</string>
 </resources>

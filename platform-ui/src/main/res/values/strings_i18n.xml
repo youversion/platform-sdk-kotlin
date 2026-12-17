@@ -12,8 +12,11 @@
     <string name="yv_audio_collapse_controls">Collapse audio controls</string>
     <string name="yv_audio_dramatized_narrator">%1$s (Dramatized)</string>
     <string name="yv_audio_expand_controls">Expand audio controls</string>
+    <string name="yv_audio_next_verse">Next verse</string>
     <string name="yv_audio_pause">Pause</string>
     <string name="yv_audio_play">Play</string>
+    <string name="yv_audio_playback_speed">Playback speed</string>
+    <string name="yv_audio_previous_verse">Previous verse</string>
     <string name="yv_audio_progress">Playback progress</string>
     <string name="yv_audio_sleep_timer">Sleep Timer</string>
     <string name="yv_audio_sleep_timer_off">Off</string>
@@ -133,7 +136,6 @@
     <string name="yv_version_unavailable_auto_selected_message">Your previously selected Bible version is unavailable. Please switch to another one.</string>
     <string name="yv_versions_load_error">Couldn\'t load versions. Check your connection and try again.</string>
     <string name="yv_versions_statistics">%1$s Versions in %2$s Languages</string>
-    <string name="yv_widget_bible_app">Bible App</string>
     <string name="yv_widget_copyright">Copyright</string>
     <string name="yv_youversion_logo">YouVersion Logo</string>
 </resources>

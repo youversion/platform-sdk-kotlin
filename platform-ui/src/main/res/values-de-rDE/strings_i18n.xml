@@ -99,7 +99,6 @@
     <string name="yv_version_unavailable_auto_selected_message">Deine zuvor ausgewählte Bibelversion ist nicht verfügbar. Bitte wechsle zu einer anderen.</string>
     <string name="yv_versions_load_error">Bibleübersetzungen konnten nicht geladen werden. Überprüfe deine Verbindung und versuche es erneut.</string>
     <string name="yv_versions_statistics">%1$s Übersetzungen in %2$s Sprachen</string>
-    <string name="yv_widget_bible_app">Bibel App</string>
     <string name="yv_widget_copyright">Urheberrecht</string>
     <string name="yv_youversion_logo">YouVersion-Logo</string>
 </resources>
