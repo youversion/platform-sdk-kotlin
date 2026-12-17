@@ -86,8 +86,8 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
  * read that is, is in, or is under a call that does not compile, even inside an exempt call or a lambda passed to the
  * call that does not compile. The rule asks the compiler for every type and call, so detekt runs it only with type
  * resolution. A chain is also not reported in the arguments other than lambdas of `stringResource`,
- * `pluralStringResource`, `format`, `LaunchedEffect`, `DisposableEffect`, `items`, `itemsIndexed` or an `animate…`
- * call, unless that call is a local alias of the state. A lambda or anonymous function inside one of these, such as a
+ * `pluralStringResource`, `format`, `LaunchedEffect`, `DisposableEffect` or an `animate…` call, or in the `count`
+ * argument of `items` or `itemsIndexed`, unless that call is a local alias of the state. A lambda or anonymous function inside one of these, such as a
  * `clickable` callback, is checked.
  */
 class ComposableDerivesState(
@@ -367,13 +367,28 @@ class ComposableDerivesState(
                 ?.asString() == "invoke" &&
             (symbol.dispatchReceiver?.type as? KaFunctionType)?.hasReceiver == true
 
-    private fun KtValueArgument.isLayoutAnimationOrFormattingArgument(): Boolean =
-        getArgumentExpression() !is KtLambdaExpression &&
-            getStrictParentOfType<KtCallExpression>()
-                ?.calleeExpression
-                ?.takeIf { it.aliasedStateSteps() == null }
-                ?.text
-                ?.let { it in layoutAnimationAndFormattingCalls || it.startsWith("animate") } == true
+    private fun KtValueArgument.isLayoutAnimationOrFormattingArgument(): Boolean {
+        val argument = getArgumentExpression()?.takeIf { it !is KtLambdaExpression } ?: return false
+        val call = getStrictParentOfType<KtCallExpression>() ?: return false
+        val callName = call.calleeExpression?.takeIf { it.aliasedStateSteps() == null }?.text ?: return false
+        return when (callName) {
+            in lazyListCalls -> argument.isCountArgumentOf(call)
+            in layoutAnimationAndFormattingCalls -> true
+            else -> callName.startsWith("animate")
+        }
+    }
+
+    private fun KtExpression.isCountArgumentOf(call: KtCallExpression): Boolean =
+        analyze(call) {
+            call
+                .resolveToCall()
+                ?.successfulCallOrNull<KaFunctionCall<*>>()
+                ?.valueArgumentMapping
+                ?.get(this@isCountArgumentOf)
+                ?.symbol
+                ?.name
+                ?.asString() == "count"
+        }
 
     private fun KtQualifiedExpression.receiverModifierCallSide(read: KtExpression): Boolean? =
         selectorExpression?.takeIf { receiverExpression.isAncestor(read) }?.modifierCallSide(read)
@@ -549,8 +564,7 @@ class ComposableDerivesState(
                 "format",
                 "LaunchedEffect",
                 "DisposableEffect",
-                "items",
-                "itemsIndexed",
             )
+        val lazyListCalls = setOf("items", "itemsIndexed")
     }
 }

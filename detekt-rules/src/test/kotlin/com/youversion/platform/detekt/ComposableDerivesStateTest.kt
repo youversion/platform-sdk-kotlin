@@ -216,6 +216,8 @@ class ComposableDerivesStateTest {
                     Sheet(shows = 6 in nested.groups[0])
                     Sheet(shows = 8 in nested.slots[0])
                     Sheet(shows = 9 in sets[0])
+                    LazyColumn { items(nested.items.filter { it > 3 }) { Row() } }
+                    LazyColumn { items(items = nested.items) { Row() } }
                     when (7) {
                         in nested.items.filter { it > 2 }.let { it } -> Row()
                         else -> Row()
@@ -233,6 +235,7 @@ class ComposableDerivesStateTest {
 
         assertEquals(
             listOf(
+                "`nested.items.filter { it > 3 }` computes a value from `nested`",
                 "`nested.items.filter { it > 2 }` computes a value from `nested`",
                 "`other.selectedVerseCount in selectedVerses` computes a value from `this`",
                 "`1 in other.items` computes a value from `other`",
@@ -1185,6 +1188,8 @@ class ComposableDerivesStateTest {
 
             class LazyListScope {
                 fun items(count: Int, itemContent: (Int) -> Unit) {}
+
+                fun <T> items(items: List<T>, itemContent: (T) -> Unit) {}
             }
 
             @Composable fun LazyColumn(content: LazyListScope.() -> Unit) {}
