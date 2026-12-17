@@ -1298,6 +1298,7 @@ internal class BibleReaderViewModel(
         val highlightSwatches: List<HighlightSwatch> = emptyList(),
         /** The signed-in user's notes in the displayed chapter, or `null` until they have loaded. */
         val chapterNotes: BibleChapterNotes? = null,
+        /** Whether a user is signed in to YouVersion. */
         val isSignedIn: Boolean = false,
         /** Whether the host app lets the reader sign in, so a signed-out reader can be sent to do so. */
         val isSignInEnabled: Boolean = true,
