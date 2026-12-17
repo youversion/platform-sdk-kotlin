@@ -34,6 +34,9 @@ import org.jetbrains.kotlin.psi.KtArrayAccessExpression
 import org.jetbrains.kotlin.psi.KtBinaryExpression
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtCallableReferenceExpression
+import org.jetbrains.kotlin.psi.KtDestructuringDeclaration
+import org.jetbrains.kotlin.psi.KtDestructuringDeclarationEntry
+import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtFile
@@ -65,7 +68,8 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
  * `item.isTagged()`, an invoked function-typed property, or a bare `size` is checked too, and the receiver passed to an
  * explicit `invoke` of an extension function value. A local `val` whose initializer only reads properties from the
  * state, such as `val verses = state.selectedVerses` or `val title = (state.confirmation)!!`, is checked like that
- * read, and so is a call that invokes it. Compose's own `State<T>`, a `var`, a delegated local, and a lambda parameter
+ * read, and so is a call that invokes it. A `val` destructured from the state, such as `val (notes) = state`, or from
+ * such a read is checked the same way. Compose's own `State<T>`, a `var`, a delegated local, and a lambda parameter
  * or local of another type are not the state. A composable's parameter defaults are checked like its body, and a
  * composable declared inside another is checked only on its own. A chain from the state is reported at its first call,
  * or at its first `size`, `lastIndex`, `indices` or `length` unless `State` declares that property itself, and only
@@ -75,8 +79,9 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
  * their own chain ends at a rendering call. Rendering calls end the chain unreported: `forEach`, `forEachIndexed`,
  * `let`, `toString` or `format` that is not a local alias of the state, Kotlin's `to`, a `@Composable` function or
  * function value, called by name, dotted, infix or as an index, that returns non-null `Unit` where it is called, and a
- * call that takes a `stringResource` or `pluralStringResource` argument, unless it is a check such as `contains` or
- * `filter`. A rendering call that does not compile is reported.
+ * call that takes a `stringResource` or `pluralStringResource` argument, directly or through local `val`s holding
+ * the result of a top-level function of that name, plain, backticked or package-qualified, unless it is a check such
+ * as `contains` or `filter`. A rendering call that does not compile is reported.
  *
  * Layout, animation and formatting stay in the composable, so a chain is not reported in the arguments of a call that
  * is made on a value whose type is Compose's `Modifier` and returns a non-null `Modifier`, whether the call is dotted,
@@ -231,26 +236,36 @@ class ComposableDerivesState(
             }
 
     private fun KtExpression.aliasedStateSteps(): List<KtExpression>? {
-        if (this !is KtNameReferenceExpression) return null
-        val alias =
-            analyze(this) {
-                resolveToCall()
-                    ?.successfulCallOrNull<KaCallableMemberCall<*, *>>()
-                    ?.partiallyAppliedSymbol
-                    ?.signature
-                    ?.symbol
-                    ?.psi as? KtProperty
-            }
-        val initializer = alias?.takeIf { it.isLocal && !it.isVar }?.initializer?.unwrapped() ?: return null
+        val (initializer, isDestructured) = localValueInitializer() ?: return null
+        if (isDestructured && initializer.isScreenState()) return emptyList()
         return initializer.stateSteps()?.takeIf { steps ->
             steps.all { ((it as? KtQualifiedExpression)?.selectorExpression ?: it) is KtNameReferenceExpression } &&
                 steps.firstDerivation() == null
         }
     }
 
+    private fun KtExpression.localValueInitializer(): Pair<KtExpression, Boolean>? {
+        if (this !is KtNameReferenceExpression) return null
+        val declaration =
+            analyze(this) {
+                resolveToCall()
+                    ?.successfulCallOrNull<KaCallableMemberCall<*, *>>()
+                    ?.partiallyAppliedSymbol
+                    ?.signature
+                    ?.symbol
+                    ?.psi
+            }
+        val property = (declaration as? KtProperty)?.takeIf { it.isLocal && !it.isVar }
+        val destructuring =
+            ((declaration as? KtDestructuringDeclarationEntry)?.parent as? KtDestructuringDeclaration)
+                ?.takeIf { !it.isVar }
+        return property?.initializer?.unwrapped()?.let { it to false }
+            ?: destructuring?.initializer?.unwrapped()?.let { it to true }
+    }
+
     private fun KtExpression.endsChainUnreported(): Boolean {
         val call = ((this as? KtQualifiedExpression)?.selectorExpression ?: this) as? KtCallExpression ?: return false
-        val callName = call.calleeExpression?.text
+        val callName = call.calleeName()
         val isRenderingCall = callName in renderingCalls && call.calleeExpression?.aliasedStateSteps() == null
         return (isRenderingCall && !call.isUnresolved()) ||
             (call.rendersComposable() && !call.isUnresolved()) ||
@@ -497,9 +512,27 @@ class ComposableDerivesState(
         annotationEntries.isNotEmpty() && analyze(this) { composableClassId in symbol.annotations }
 
     private fun KtCallExpression.formatsWithResources(): Boolean =
-        valueArguments.any { argument ->
-            (argument.getArgumentExpression() as? KtCallExpression)?.calleeExpression?.text in resourceCalls
+        valueArguments.any { argument -> argument.getArgumentExpression()?.unwrapped()?.holdsResourceText() == true }
+
+    private fun KtCallExpression.calleeName(): String? =
+        (calleeExpression as? KtNameReferenceExpression)?.getReferencedName() ?: calleeExpression?.text
+
+    private fun KtExpression.holdsResourceText(): Boolean {
+        val call = (this as? KtDotQualifiedExpression)?.selectorExpression ?: this
+        if (call !is KtCallExpression) {
+            val (initializer, isDestructured) = localValueInitializer() ?: return false
+            return !isDestructured && initializer.holdsResourceText()
         }
+        if (call.calleeName() !in resourceCalls) return false
+        return analyze(call) {
+            val signature = call.resolveToCall()?.successfulCallOrNull<KaFunctionCall<*>>()?.signature
+            val callableId = signature?.symbol?.callableId
+            callableId != null &&
+                callableId.classId == null &&
+                signature.receiverType == null &&
+                callableId.callableName.asString() in resourceCalls
+        }
+    }
 
     private fun KtQualifiedExpression.links(): List<KtQualifiedExpression> =
         generateSequence(this) { it.receiverExpression.unwrapped() as? KtQualifiedExpression }
@@ -543,6 +576,7 @@ class ComposableDerivesState(
             setOf(
                 "all",
                 "any",
+                "binarySearch",
                 "contains",
                 "containsAll",
                 "containsKey",
@@ -553,7 +587,12 @@ class ComposableDerivesState(
                 "filter",
                 "find",
                 "first",
+                "get",
+                "getOrDefault",
+                "getOrElse",
+                "getValue",
                 "indexOf",
+                "lastIndexOf",
                 "none",
                 "startsWith",
             )
