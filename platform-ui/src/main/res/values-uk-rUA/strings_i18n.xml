@@ -97,7 +97,6 @@
     <string name="yv_version_unavailable_auto_selected_message">Раніше вибраний переклад Біблії недоступний. Будь ласка, перейдіть на інший.</string>
     <string name="yv_versions_load_error">Не вдалося завантажити переклади. Перевірте з\'єднання та спробуйте ще раз.</string>
     <string name="yv_versions_statistics">%1$s перекладів %2$s мовами</string>
-    <string name="yv_widget_bible_app">Застосунок Біблія</string>
     <string name="yv_widget_copyright">Авторське право</string>
     <string name="yv_youversion_logo">Логотип YouVersion</string>
 </resources>

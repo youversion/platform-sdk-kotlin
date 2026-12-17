@@ -102,7 +102,6 @@
     <string name="yv_version_unavailable_auto_selected_message">Phiên bản Kinh Thánh bạn đã chọn trước đó không khả dụng. Vui lòng chuyển sang phiên bản khác.</string>
     <string name="yv_versions_load_error">Không thể tải phiên bản. Hãy kiểm tra kết nối và thử lại.</string>
     <string name="yv_versions_statistics">%1$s Phiên bản trong %2$s Ngôn ngữ</string>
-    <string name="yv_widget_bible_app">Ứng Dụng Kinh Thánh</string>
     <string name="yv_widget_copyright">Bản quyền</string>
     <string name="yv_youversion_logo">Biểu trưng YouVersion</string>
 </resources>

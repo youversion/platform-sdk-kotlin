@@ -102,7 +102,6 @@
     <string name="yv_version_unavailable_auto_selected_message">Prethodno odabran prevod Biblije nije dostupan. Molimo, izaberite drugi prevod.</string>
     <string name="yv_versions_load_error">Učitavanje prevoda nije uspelo. Proverite vezu i pokušajte ponovo.</string>
     <string name="yv_versions_statistics">%1$s prevoda na %2$s jezika</string>
-    <string name="yv_widget_bible_app">Apl. Biblija</string>
     <string name="yv_widget_copyright">Autorska prava</string>
     <string name="yv_youversion_logo">YouVersion logotip</string>
 </resources>

@@ -102,7 +102,6 @@
     <string name="yv_version_unavailable_auto_selected_message">Nid yw\'r fersiwn Beibl a ddewiswyd gen ti yn flaenorol ar gael. Newidia i un arall.</string>
     <string name="yv_versions_load_error">Methu llwytho fersiynau. Gwiria dy gysylltiad a rho gynnig arall arni.</string>
     <string name="yv_versions_statistics">%1$s Fersiwn mewn %2$s Iaith</string>
-    <string name="yv_widget_bible_app">Ap Beibl</string>
     <string name="yv_widget_copyright">Hawlfraint</string>
     <string name="yv_youversion_logo">Logo YouVersion</string>
 </resources>

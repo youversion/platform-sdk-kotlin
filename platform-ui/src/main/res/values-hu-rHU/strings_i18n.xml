@@ -89,7 +89,6 @@
     <string name="yv_version_unavailable_auto_selected_message">A korábban kiválasztott Bibliafordítás nem érhető el. Kérjük, válts egy másikra.</string>
     <string name="yv_versions_load_error">A verziók betöltése nem sikerült. Ellenőrizze a kapcsolatot, és próbálja újra.</string>
     <string name="yv_versions_statistics">%1$s Verziók %2$s Nyelveken</string>
-    <string name="yv_widget_bible_app">Biblia alkalmazás</string>
     <string name="yv_widget_copyright">Szerzői jog</string>
     <string name="yv_youversion_logo">YouVersion embléma</string>
 </resources>

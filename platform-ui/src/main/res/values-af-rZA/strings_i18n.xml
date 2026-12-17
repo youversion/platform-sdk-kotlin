@@ -102,7 +102,6 @@
     <string name="yv_version_unavailable_auto_selected_message">Die Bybelweergawe wat jy voorheen gekies het, is nie beskikbaar nie. Kies asseblief \'n ander weergawe.</string>
     <string name="yv_versions_load_error">Kon nie weergawes laai nie. Gaan jou verbinding na en probeer weer.</string>
     <string name="yv_versions_statistics">%1$s weergawes in %2$s tale</string>
-    <string name="yv_widget_bible_app">Bybeltoep</string>
     <string name="yv_widget_copyright">Kopiereg</string>
     <string name="yv_youversion_logo">YouVersion-embleem</string>
 </resources>

@@ -100,7 +100,6 @@
     <string name="yv_version_unavailable_auto_selected_message">La version de la Bible précédemment sélectionnée n\'est pas disponible. Veuillez en choisir une autre.</string>
     <string name="yv_versions_load_error">Impossible de charger les versions. Vérifiez votre connexion et réessayez.</string>
     <string name="yv_versions_statistics">%1$s Versions en %2$s Langues</string>
-    <string name="yv_widget_bible_app">Application Bible</string>
     <string name="yv_widget_copyright">Droits d\'auteur</string>
     <string name="yv_youversion_logo">Logo YouVersion</string>
 </resources>

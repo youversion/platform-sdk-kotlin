@@ -102,7 +102,6 @@
     <string name="yv_version_unavailable_auto_selected_message">이전에 선택한 성경 번역본을 사용할 수 없습니다. 다른 번역본을 선택해 주세요.</string>
     <string name="yv_versions_load_error">번역본을 불러올 수 없습니다. 연결 상태를 확인하고 다시 시도해 주세요.</string>
     <string name="yv_versions_statistics">%1$s개 번역본, %2$s개 언어</string>
-    <string name="yv_widget_bible_app">성경 앱</string>
     <string name="yv_widget_copyright">저작권</string>
     <string name="yv_youversion_logo">YouVersion 로고</string>
 </resources>

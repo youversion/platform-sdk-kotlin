@@ -102,7 +102,6 @@
     <string name="yv_version_unavailable_auto_selected_message">Dříve vybraná verze Bible není dostupná. Přepněte prosím na jinou.</string>
     <string name="yv_versions_load_error">Verzi se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.</string>
     <string name="yv_versions_statistics">%1$s verzí v %2$s jazycích</string>
-    <string name="yv_widget_bible_app">Bible App</string>
     <string name="yv_widget_copyright">Autorská práva</string>
     <string name="yv_youversion_logo">Logo YouVersion</string>
 </resources>
