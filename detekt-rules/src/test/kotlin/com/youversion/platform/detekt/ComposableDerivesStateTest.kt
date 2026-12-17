@@ -53,6 +53,203 @@ class ComposableDerivesStateTest {
     }
 
     @Test
+    fun reportsMembershipChecksAndReadsThroughALocalAlias() {
+        val findings =
+            lint(
+                """
+                class Counted : ViewModel() {
+                    class State(val notes: List<Note> = emptyList(), val matches: () -> Boolean = { true }) {
+                        val size: Int get() = notes.size
+                    }
+                }
+
+                class Ids : ViewModel() {
+                    class State(val ids: Set<Int> = emptySet(), val pick: () -> Boolean = { true }) : Set<Int> by ids
+                }
+
+                @Composable
+                fun Screen(
+                    state: State,
+                    counted: Counted.State,
+                    compiled: com.youversion.platform.detekt.fixtures.CompiledSizeViewModel.State,
+                    ids: Ids.State,
+                ) {
+                    Sheet(shows = 1 in state.selectedVerses)
+                    Sheet(shows = 1 !in state.selected)
+                    Sheet(shows = state.selectedVerseCount in state.labels.indices)
+                    Sheet(shows = state.selectedVerseCount in listOf(1, 2))
+                    val verses = state.selectedVerses
+                    Sheet(count = verses.size)
+                    Sheet(shows = 2 in verses)
+                    val count = state.notes.size
+                    Sheet(count = count)
+                    var mutable = state.drafts
+                    Sheet(count = mutable.size)
+                    val delegated by lazy { state.items }
+                    Sheet(count = delegated.size)
+                    Sheet(count = counted.size)
+                    Sheet(count = counted.notes.size)
+                    val wrapped = (state.selectedVerses)
+                    Sheet(count = wrapped.size)
+                    val confirmation = state.confirmation!!
+                    Sheet(count = confirmation.length)
+                    val rendered = state.title.let { listOf(1, 2) }
+                    Sheet(count = rendered.size)
+                    val matches = counted.matches
+                    Sheet(shows = matches())
+                    when (state.selectedVerseCount) {
+                        in state.selected -> Text("selected")
+                        !in verses -> Text("other")
+                        in listOf(1, 2) -> Text("listed")
+                        else -> Text("none")
+                    }
+                    Sheet(count = compiled.size)
+                    Sheet(shows = 2 in ids)
+                    when (2) {
+                        in ids -> Text("in")
+                        else -> Text("out")
+                    }
+                    val format = ids.pick
+                    Sheet(shows = format())
+                    val key = state.selectedVerseCount
+                    Sheet(shows = key in verses)
+                }
+                """.trimIndent(),
+            )
+
+        assertEquals(
+            listOf(
+                "verses.size",
+                "state.notes.size",
+                "counted.notes.size",
+                "wrapped.size",
+                "confirmation.length",
+                "in state.selected",
+                "matches()",
+                "format()",
+                "1 in state.selectedVerses",
+                "1 !in state.selected",
+                "state.selectedVerseCount in state.labels.indices",
+                "2 in verses",
+                "2 in ids",
+                "key in verses",
+                "!in verses",
+                "in ids",
+            ),
+            findings.map { it.derivationText() },
+        )
+        assertEquals(
+            "`!in verses` computes a value from `verses`",
+            findings.single { it.derivationText() == "!in verses" }.message.substringBefore(" in a composable"),
+        )
+        assertEquals(
+            "`key in verses` computes a value from `verses`",
+            findings.single { it.derivationText() == "key in verses" }.message.substringBefore(" in a composable"),
+        )
+    }
+
+    @Test
+    fun reportsMembershipChecksByWhatTheyReadInsideOtherCalls() {
+        val findings =
+            lint(
+                """
+                class Renderer : ViewModel() {
+                    class State(val slot: @Composable (Boolean) -> Unit = {})
+                }
+
+                class Paired : ViewModel() {
+                    class State(val items: List<Int> = emptyList()) {
+                        operator fun Pair<Int, Int>.contains(value: Int): Boolean = value in items
+                    }
+                }
+
+                class SetHolder : ViewModel() {
+                    class State(val ids: Set<Int> = emptySet()) : Set<Int> by ids
+                }
+
+                class Slots
+
+                @Composable
+                operator fun Slots.get(index: Int) {}
+
+                operator fun Unit.contains(value: Int): Boolean = true
+
+                class Nested : ViewModel() {
+                    class State(
+                        val slots: Slots = Slots(),
+                        val groups: List<List<Int>> = emptyList(),
+                        val provider: () -> List<Int> = { emptyList() },
+                        val child: State? = null,
+                        val items: List<Int> = emptyList(),
+                    )
+                }
+
+                @Composable
+                fun State.Screen(
+                    other: State,
+                    renderer: Renderer.State,
+                    paired: Paired.State,
+                    nested: Nested.State,
+                    sets: List<SetHolder.State>,
+                ) {
+                    when (1) {
+                        in other.let { 0..2 } -> Row()
+                        else -> Row()
+                    }
+                    Sheet(shows = 1 in other.let { 0..2 })
+                    Sheet(shows = other.selectedVerseCount in selectedVerses)
+                    val format = renderer.slot
+                    format(1 in other.items)
+                    when (2) {
+                        in other.selectedVerseCount..10 -> Row()
+                        else -> Row()
+                    }
+                    val key = other.selectedVerseCount
+                    Sheet(shows = 1 in selectedVerses.drop(key))
+                    when (2) {
+                        in nested.groups[1] -> Row()
+                        else -> Row()
+                    }
+                    val groups = nested.provider
+                    Sheet(shows = 3 in groups())
+                    Sheet(shows = 5 in nested.child!!.items)
+                    Sheet(shows = 6 in nested.groups[0])
+                    Sheet(shows = 8 in nested.slots[0])
+                    Sheet(shows = 9 in sets[0])
+                    when (7) {
+                        in nested.items.filter { it > 2 }.let { it } -> Row()
+                        else -> Row()
+                    }
+                    with(paired) {
+                        Sheet(shows = 9 in (1 to 2))
+                        when (10) {
+                            in 1 to 2 -> Row()
+                            else -> Row()
+                        }
+                    }
+                }
+                """.trimIndent(),
+            )
+
+        assertEquals(
+            listOf(
+                "`nested.items.filter { it > 2 }` computes a value from `nested`",
+                "`other.selectedVerseCount in selectedVerses` computes a value from `this`",
+                "`1 in other.items` computes a value from `other`",
+                "`1 in selectedVerses.drop(key)` computes a value from `this`",
+                "`3 in groups()` computes a value from `groups`",
+                "`5 in nested.child!!.items` computes a value from `nested`",
+                "`6 in nested.groups[0]` computes a value from `nested`",
+                "`9 in sets[0]` computes a value from `sets[0]`",
+                "`9 in (1 to 2)` computes a value from `this`",
+                "`in 1 to 2` computes a value from `this`",
+                "`in nested.groups[1]` computes a value from `nested`",
+            ),
+            findings.map { it.message.substringBefore(" in a composable") },
+        )
+    }
+
+    @Test
     fun reportsCallsAndDerivedPropertiesOnEveryKindOfStateReference() {
         val findings =
             lint(
@@ -197,7 +394,7 @@ class ComposableDerivesStateTest {
             listOf(
                 "state.notes.size",
                 "state.drafts.size",
-                "state.labels.size",
+                "modifier.take(state.labels.size)",
                 "state.items.size",
                 "state.notes.lastIndex",
                 "state.drafts.lastIndex",
@@ -352,8 +549,6 @@ class ComposableDerivesStateTest {
                 "state.selectedVerses.size",
                 "state.selectedVerses.count()",
                 "state.selectedVerses.lastIndex",
-                "state.size",
-                "state.size",
             ),
             findings.map { it.derivationText() },
         )
