@@ -1394,7 +1394,7 @@ class BibleScreenTest {
             }
 
             composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithContentDescription("Font & Settings").performClick()
+            composeTestRule.onNodeWithContentDescription("Fonts & Settings").performClick()
             composeTestRule.waitForIdle()
             composeTestRule.onAllNodesWithText("Sign out")[0].performClick()
             composeTestRule.waitForIdle()
@@ -1436,7 +1436,7 @@ class BibleScreenTest {
             }
 
             composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithContentDescription("Font & Settings").performClick()
+            composeTestRule.onNodeWithContentDescription("Fonts & Settings").performClick()
             composeTestRule.waitForIdle()
             composeTestRule.onAllNodesWithText("Sign out")[0].performClick()
             composeTestRule.waitForIdle()
