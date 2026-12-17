@@ -50,6 +50,7 @@ class ArchitectureTest {
             "ComposableImportingNotesApi",
             "ComposableImportingRepository",
             "ComposableImportingClientMember",
+            "ComposableImportingEndpoints",
         ).forEach { name ->
             assertFailsWith<KoAssertionFailedException>(
                 name,
@@ -61,6 +62,7 @@ class ArchitectureTest {
     fun readerComposablesImportNoApiClientsOrRepositories_passesModelsAnnotationsAndNonComposables() {
         assertComposablesImportNoApiClientsOrRepositories(fixture("ComposableImportingModelsAndAnnotations"))
         assertComposablesImportNoApiClientsOrRepositories(fixture("RepositoryViewModel"))
+        assertComposablesImportNoApiClientsOrRepositories(fixture("ComposableImportingLowercaseMembers"))
     }
 
     private fun assertViewModelsImportNoAndroidFrameworkTypes(scope: KoScope) {
@@ -96,7 +98,11 @@ class ArchitectureTest {
     private fun String.isApiClientOrRepository(): Boolean {
         val segments = split('.')
         return segments.withIndex().any { (index, segment) ->
-            segment.endsWith("Repository") || (segment.endsWith("Api") && "api" in segments.take(index))
+            segment.first().isUpperCase() &&
+                (
+                    segment.endsWith("Repository") ||
+                        (apiClientSuffixes.any { segment.endsWith(it) } && "api" in segments.take(index))
+                )
         }
     }
 
@@ -104,6 +110,7 @@ class ArchitectureTest {
         Konsist.scopeFromFiles(names.map { "architecture-tests/src/test/fixtures/$it.kt" })
 
     private companion object {
+        val apiClientSuffixes = listOf("Api", "Endpoints")
         val androidFrameworkImports =
             setOf("android.content.Context", "android.content.res.Resources", "android.util.Log")
     }
