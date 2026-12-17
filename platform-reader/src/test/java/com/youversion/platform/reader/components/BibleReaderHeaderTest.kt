@@ -48,7 +48,7 @@ class BibleReaderHeaderTest {
     fun `renders header with version abbreviation`() {
         renderHeader()
 
-        composeTestRule.onNodeWithContentDescription("Font & Settings").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Fonts & Settings").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Language").assertIsDisplayed()
         composeTestRule.onNodeWithText("NIV").assertIsDisplayed()
     }
