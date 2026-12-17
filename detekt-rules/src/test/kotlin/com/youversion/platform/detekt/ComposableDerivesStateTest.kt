@@ -809,6 +809,111 @@ class ComposableDerivesStateTest {
     }
 
     @Test
+    fun followsResourceLabelsAndDestructuredStateThroughLocalValues() {
+        val findings =
+            lint(
+                """
+                class Paired : ViewModel() {
+                    data class State(
+                        val notes: List<Note> = emptyList(),
+                        val titles: List<String> = emptyList(),
+                        val data: Pair<List<Int>, Int> = emptyList<Int>() to 0,
+                    )
+                }
+
+                @Composable
+                fun Screen(state: State, paired: Paired.State) {
+                    val introLabel = stringResource(R.string.intro_chapter_label)
+                    Text(state.bookAndChapter(introLabel))
+                    val countLabel = pluralStringResource(R.plurals.verses, 2)
+                    Text(state.title(countLabel))
+                    val titleLabel = stringResource(R.string.title)
+                    Text(state.titles.contains(titleLabel).toString())
+                    var mutableLabel = stringResource(R.string.title)
+                    Text(state.bookAndChapter(mutableLabel))
+                    val plainLabel = "intro"
+                    Text(state.bookAndChapter(plainLabel))
+                    Text(state.bookAndChapter((introLabel)))
+                    val forwardedLabel = introLabel
+                    Text(state.bookAndChapter(forwardedLabel))
+                    Text(state.titles.lastIndexOf(titleLabel).toString())
+                    Text(state.pairs.get(titleLabel).toString())
+                    Text(state.pairs.getValue(titleLabel))
+                    Text(state.titles.binarySearch(titleLabel).toString())
+                    Text(state.pairs.`get`(titleLabel).toString())
+                    Text(state.titles.`lastIndexOf`(titleLabel).toString())
+                    val qualifiedLabel = androidx.compose.ui.res.stringResource(R.string.title)
+                    Text(state.bookAndChapter(qualifiedLabel))
+                    Text(state.pairs.getOrDefault(qualifiedLabel, "missing"))
+                    Text(state.pairs.getOrElse(titleLabel) { "missing" })
+                    val backtickedLabel = `stringResource`(R.string.title)
+                    Text(state.bookAndChapter(backtickedLabel))
+                    val memberLabel = Strings.stringResource(R.string.title)
+                    Text(state.bookAndChapter(memberLabel))
+                    val extensionLabel = R.string.title.stringResource()
+                    Text(state.bookAndChapter(extensionLabel))
+                    val (pieceLabel) = introLabel
+                    Text(state.bookAndChapter(pieceLabel))
+                    val (pairedNotes) = paired
+                    audit(pairedNotes.size)
+                    val (_, pairedTitles) = (paired)
+                    audit(pairedTitles.count())
+                    var (mutableNotes) = paired
+                    audit(mutableNotes.size)
+                    val (left) = Pair(listOf(1), 2)
+                    audit(left.size)
+                    val (rows) = paired.data
+                    audit(rows.size)
+                }
+
+                object Strings {
+                    fun stringResource(id: Int): String = ""
+                }
+
+                fun Int.stringResource(): String = ""
+
+                operator fun String.component1(): String = this
+
+                @Composable
+                fun Injected(state: State, stringResource: (Int) -> String) {
+                    val parameterLabel = stringResource(R.string.title)
+                    Text(state.bookAndChapter(parameterLabel))
+                    Text(state.bookAndChapter(`stringResource`(R.string.title)))
+                }
+                """.trimIndent(),
+            )
+
+        assertEquals(
+            listOf(
+                "state.titles.contains(titleLabel)",
+                "state.bookAndChapter(mutableLabel)",
+                "state.bookAndChapter(plainLabel)",
+                "state.titles.lastIndexOf(titleLabel)",
+                "state.pairs.get(titleLabel)",
+                "state.pairs.getValue(titleLabel)",
+                "state.titles.binarySearch(titleLabel)",
+                "state.pairs.`get`(titleLabel)",
+                "state.titles.`lastIndexOf`(titleLabel)",
+                "state.pairs.getOrDefault(qualifiedLabel, \"missing\")",
+                "state.pairs.getOrElse(titleLabel) { \"missing\" }",
+                "state.bookAndChapter(memberLabel)",
+                "state.bookAndChapter(extensionLabel)",
+                "state.bookAndChapter(pieceLabel)",
+                "pairedNotes.size",
+                "pairedTitles.count()",
+                "rows.size",
+                "state.bookAndChapter(parameterLabel)",
+                "state.bookAndChapter(`stringResource`(R.string.title))",
+            ),
+            findings.map { it.derivationText() },
+        )
+        assertEquals(
+            "`pairedNotes.size` computes a value from `pairedNotes`",
+            findings.single { it.derivationText() == "pairedNotes.size" }.message.substringBefore(" in a composable"),
+        )
+    }
+
+    @Test
     fun findsTheStateByItsType() {
         val findings =
             lint(
@@ -1219,6 +1324,13 @@ class ComposableDerivesStateTest {
             ) {}
             """.trimIndent()
 
-        val stubs = listOf(uiStub, runtimeStub, lifecycleStub, appStub)
+        val resourcesStub =
+            """
+            package androidx.compose.ui.res
+
+            fun stringResource(id: Int, vararg formatArgs: Any): String = ""
+            """.trimIndent()
+
+        val stubs = listOf(uiStub, runtimeStub, lifecycleStub, resourcesStub, appStub)
     }
 }
