@@ -43,6 +43,7 @@ import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtOperationExpression
 import org.jetbrains.kotlin.psi.KtParenthesizedExpression
 import org.jetbrains.kotlin.psi.KtPostfixExpression
+import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiUtil
 import org.jetbrains.kotlin.psi.KtQualifiedExpression
 import org.jetbrains.kotlin.psi.KtUnaryExpression
@@ -62,13 +63,17 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
  * `viewModel.state.collectAsStateWithLifecycle()`, `viewModel.state.value`, or the implicit receiver inside
  * `with(state)` or a composable extension on `State`, where a call such as `countNotes()`, a member extension such as
  * `item.isTagged()`, an invoked function-typed property, or a bare `size` is checked too, and the receiver passed to an
- * explicit `invoke` of an extension function value. Compose's own `State<T>` and a lambda parameter or local of another
- * type are not the state. A composable's parameter defaults are checked like its body, and a composable declared inside
- * another is checked only on its own. A chain from the state is reported at its first call, or at its first `size`,
- * `lastIndex`, `indices` or `length`, and only once when it reads the state again inside. A chain continues through
- * parentheses and `!!`. An infix call such as `state hasNote id` and an index such as `state[0]` on the state, or on
- * such a chain, are reported whole unless their own chain ends at a rendering call. Rendering calls end the chain
- * unreported: `forEach`, `forEachIndexed`, `let`, `toString`, `format`, Kotlin's `to`, a `@Composable` function or
+ * explicit `invoke` of an extension function value. A local `val` whose initializer only reads properties from the
+ * state, such as `val verses = state.selectedVerses` or `val title = (state.confirmation)!!`, is checked like that
+ * read, and so is a call that invokes it. Compose's own `State<T>`, a `var`, a delegated local, and a lambda parameter
+ * or local of another type are not the state. A composable's parameter defaults are checked like its body, and a
+ * composable declared inside another is checked only on its own. A chain from the state is reported at its first call,
+ * or at its first `size`, `lastIndex`, `indices` or `length` unless `State` declares that property itself, and only
+ * once when it reads the state again inside. A chain continues through parentheses and `!!`. An infix call such as
+ * `state hasNote id`, a membership check such as `1 in state.selected`, `1 !in state.selected` or a `when` branch
+ * `in state.selected`, and an index such as `state[0]` on the state, or on such a chain, are reported whole unless
+ * their own chain ends at a rendering call. Rendering calls end the chain unreported: `forEach`, `forEachIndexed`,
+ * `let`, `toString` or `format` that is not a local alias of the state, Kotlin's `to`, a `@Composable` function or
  * function value, called by name, dotted, infix or as an index, that returns non-null `Unit` where it is called, and a
  * call that takes a `stringResource` or `pluralStringResource` argument, unless it is a check such as `contains` or
  * `filter`. A rendering call that does not compile is reported.
@@ -82,7 +87,8 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
  * call that does not compile. The rule asks the compiler for every type and call, so detekt runs it only with type
  * resolution. A chain is also not reported in the arguments other than lambdas of `stringResource`,
  * `pluralStringResource`, `format`, `LaunchedEffect`, `DisposableEffect`, `items`, `itemsIndexed` or an `animate…`
- * call. A lambda or anonymous function inside one of these, such as a `clickable` callback, is checked.
+ * call, unless that call is a local alias of the state. A lambda or anonymous function inside one of these, such as a
+ * `clickable` callback, is checked.
  */
 class ComposableDerivesState(
     config: Config,
@@ -115,11 +121,9 @@ class ComposableDerivesState(
                 scope.collectDescendantsOfType<KtQualifiedExpression>().filter { it.isChainEnd() } +
                     scope.collectDescendantsOfType<KtCallExpression>().filter { it.parent !is KtQualifiedExpression } +
                     scope.collectDescendantsOfType<KtNameReferenceExpression>().filter { it.isBareDerivedProperty() } +
-                    scope.collectDescendantsOfType<KtBinaryExpression>().filter {
-                        it.operationToken ==
-                            KtTokens.IDENTIFIER
-                    } +
-                    scope.collectDescendantsOfType<KtArrayAccessExpression>()
+                    scope.collectDescendantsOfType<KtBinaryExpression>().filter { it.operationToken in infixTokens } +
+                    scope.collectDescendantsOfType<KtArrayAccessExpression>() +
+                    scope.collectDescendantsOfType<KtWhenConditionInRange>().mapNotNull { it.rangeExpression }
             }
         val candidates =
             chainEnds
@@ -130,18 +134,27 @@ class ComposableDerivesState(
         derivations
             .filterNot { derivation -> derivations.any { it !== derivation && it.isAncestor(derivation, true) } }
             .forEach { derivation ->
+                val whenCondition = derivation.parent as? KtWhenConditionInRange
+                val membershipRange =
+                    (derivation as? KtBinaryExpression)?.takeIf { it.operationToken in membershipTokens }?.right
+                        ?: derivation.takeIf { whenCondition != null }
+                val stateReads =
+                    membershipRange?.receiverChainFromRoot()
+                        ?: derivation
+                            .collectDescendantsOfType<KtExpression>()
+                            .asSequence()
+                            .filter { it !== derivation && it !is KtParenthesizedExpression }
                 val stateName =
-                    derivation
-                        .collectDescendantsOfType<KtExpression>()
-                        .asSequence()
-                        .filter { it !== derivation && it !is KtParenthesizedExpression }
-                        .filter { (it.parent as? KtCallExpression)?.calleeExpression != it }
-                        .firstOrNull { it.isScreenState() }
-                        ?.text ?: "this"
+                    stateReads
+                        .firstOrNull {
+                            it.aliasedStateSteps() != null ||
+                                ((it.parent as? KtCallExpression)?.calleeExpression != it && it.isScreenState())
+                        }?.text ?: "this"
+                val derivationText = whenCondition?.text ?: derivation.text
                 report(
                     Finding(
                         Entity.from(derivation),
-                        "`${derivation.text}` computes a value from `$stateName` in a composable. Add it to `State` " +
+                        "`$derivationText` computes a value from `$stateName` in a composable. Add it to `State` " +
                             "as a computed property, such as `val selectedVerseCount: Int get() = " +
                             "selectedVerses.size`, and read that property here.",
                     ),
@@ -150,15 +163,22 @@ class ComposableDerivesState(
     }
 
     private fun KtExpression.derivation(): KtExpression? {
+        val whenCondition = (parent as? KtWhenConditionInRange)?.takeIf { it.rangeExpression == this }
         val operand =
-            when (this) {
-                is KtBinaryExpression -> left
-                is KtArrayAccessExpression -> arrayExpression
+            when {
+                whenCondition != null -> indexedCollection()
+                this is KtBinaryExpression -> membershipRange() ?: left
+                this is KtArrayAccessExpression -> arrayExpression
                 else -> return stateSteps()?.firstDerivation()
             }?.unwrapped() ?: return null
-        if ((rendersComposable() && !isUnresolved()) || buildsPair()) return null
-        return takeIf {
-            hasScreenStateReceiver() || operand.stateSteps()?.none { it.endsChainUnreported() } == true
+        val operation = whenCondition?.operationReference ?: this
+        if ((operation.rendersComposable() && !operation.isUnresolved()) || operation.buildsPair()) return null
+        val isReported =
+            operation.hasScreenStateReceiver() || operand.stateSteps()?.none { it.endsChainUnreported() } == true
+        return when {
+            isReported -> this
+            whenCondition != null -> stateSteps()?.firstDerivation()
+            else -> null
         }
     }
 
@@ -167,6 +187,10 @@ class ComposableDerivesState(
         val root = (links.firstOrNull()?.receiverExpression ?: this).unwrapped()
         val steps =
             if (root.readsImplicitScreenState()) {
+                listOf(root) + links
+            } else if (root.aliasedStateSteps() != null) {
+                links
+            } else if ((root as? KtCallExpression)?.calleeExpression?.aliasedStateSteps() != null) {
                 listOf(root) + links
             } else {
                 val stateLinkIndex =
@@ -185,19 +209,50 @@ class ComposableDerivesState(
         forEach { step ->
             if (step.endsChainUnreported()) return null
             val selector = (step as? KtQualifiedExpression)?.selectorExpression ?: step
-            if (selector is KtCallExpression ||
-                (selector as? KtNameReferenceExpression)?.getReferencedName() in derivedProperties
-            ) {
+            if (selector is KtCallExpression || (selector as? KtNameReferenceExpression)?.isDerivedProperty() == true) {
                 return step
             }
         }
         return null
     }
 
+    private fun KtNameReferenceExpression.isDerivedProperty(): Boolean =
+        getReferencedName() in derivedProperties &&
+            analyze(this) {
+                val owner =
+                    resolveToCall()
+                        ?.successfulCallOrNull<KaCallableMemberCall<*, *>>()
+                        ?.partiallyAppliedSymbol
+                        ?.signature
+                        ?.symbol
+                        ?.fakeOverrideOriginal
+                        ?.containingDeclaration as? KaClassSymbol
+                owner == null || !isScreenState(owner.defaultType)
+            }
+
+    private fun KtExpression.aliasedStateSteps(): List<KtExpression>? {
+        if (this !is KtNameReferenceExpression) return null
+        val alias =
+            analyze(this) {
+                resolveToCall()
+                    ?.successfulCallOrNull<KaCallableMemberCall<*, *>>()
+                    ?.partiallyAppliedSymbol
+                    ?.signature
+                    ?.symbol
+                    ?.psi as? KtProperty
+            }
+        val initializer = alias?.takeIf { it.isLocal && !it.isVar }?.initializer?.unwrapped() ?: return null
+        return initializer.stateSteps()?.takeIf { steps ->
+            steps.all { ((it as? KtQualifiedExpression)?.selectorExpression ?: it) is KtNameReferenceExpression } &&
+                steps.firstDerivation() == null
+        }
+    }
+
     private fun KtExpression.endsChainUnreported(): Boolean {
         val call = ((this as? KtQualifiedExpression)?.selectorExpression ?: this) as? KtCallExpression ?: return false
         val callName = call.calleeExpression?.text
-        return (callName in renderingCalls && !call.isUnresolved()) ||
+        val isRenderingCall = callName in renderingCalls && call.calleeExpression?.aliasedStateSteps() == null
+        return (isRenderingCall && !call.isUnresolved()) ||
             (call.rendersComposable() && !call.isUnresolved()) ||
             call.buildsPair() ||
             (call.formatsWithResources() && callName !in decidingCalls && !call.isUnresolved())
@@ -316,6 +371,7 @@ class ComposableDerivesState(
         getArgumentExpression() !is KtLambdaExpression &&
             getStrictParentOfType<KtCallExpression>()
                 ?.calleeExpression
+                ?.takeIf { it.aliasedStateSteps() == null }
                 ?.text
                 ?.let { it in layoutAnimationAndFormattingCalls || it.startsWith("animate") } == true
 
@@ -435,6 +491,26 @@ class ComposableDerivesState(
             .toList()
             .reversed()
 
+    private fun KtBinaryExpression.membershipRange(): KtExpression? =
+        right?.takeIf { operationToken in membershipTokens }?.indexedCollection()
+
+    private fun KtExpression.indexedCollection(): KtExpression =
+        unwrapped().let { range ->
+            (range as? KtArrayAccessExpression)
+                ?.takeUnless { it.rendersComposable() && !it.isUnresolved() }
+                ?.arrayExpression ?: range
+        }
+
+    private fun KtExpression.receiverChainFromRoot(): Sequence<KtExpression> =
+        generateSequence(unwrapped()) {
+            when (it) {
+                is KtQualifiedExpression -> it.receiverExpression.unwrapped()
+                is KtArrayAccessExpression -> it.arrayExpression?.unwrapped()
+                is KtCallExpression -> it.calleeExpression
+                else -> null
+            }
+        }.toList().asReversed().asSequence()
+
     private fun KtQualifiedExpression.isChainEnd(): Boolean =
         (parent as? KtQualifiedExpression)?.receiverExpression != this
 
@@ -444,6 +520,8 @@ class ComposableDerivesState(
         val viewModelClassId = ClassId.fromString("androidx/lifecycle/ViewModel")
         val pairCallableId = CallableId(FqName("kotlin"), Name.identifier("to"))
         val derivedProperties = setOf("size", "lastIndex", "indices", "length")
+        val membershipTokens = setOf(KtTokens.IN_KEYWORD, KtTokens.NOT_IN)
+        val infixTokens = membershipTokens + KtTokens.IDENTIFIER
         val renderingCalls = setOf("forEach", "forEachIndexed", "let", "toString", "format")
         val resourceCalls = setOf("stringResource", "pluralStringResource")
         val decidingCalls =
