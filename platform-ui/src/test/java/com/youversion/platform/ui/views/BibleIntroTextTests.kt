@@ -278,7 +278,7 @@ class BibleIntroTextTests {
         assertEquals(BibleTextLoadingPhase.FAILED, lastPhase)
         composeTestRule
             .onNodeWithText(
-                "We’re having difficulties with your connection. Please download a Bible version when you’re online.",
+                "We’re having difficulties with your connection.",
             ).assertIsDisplayed()
     }
 

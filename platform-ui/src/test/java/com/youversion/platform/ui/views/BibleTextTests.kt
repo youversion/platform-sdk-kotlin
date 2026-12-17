@@ -467,7 +467,7 @@ class BibleTextTests {
         assertEquals(BibleTextLoadingPhase.FAILED, lastPhase)
         composeTestRule
             .onNodeWithText(
-                "We’re having difficulties with your connection. Please download a Bible version when you’re online.",
+                "We’re having difficulties with your connection.",
             ).assertIsDisplayed()
     }
 
@@ -881,7 +881,7 @@ class BibleTextTests {
             .assertDoesNotExist()
         composeTestRule
             .onNodeWithText(
-                "We’re having difficulties with your connection. Please download a Bible version when you’re online.",
+                "We’re having difficulties with your connection.",
             ).assertDoesNotExist()
         composeTestRule
             .onNodeWithText(
@@ -898,7 +898,7 @@ class BibleTextTests {
 
         composeTestRule
             .onNodeWithText(
-                "We’re having difficulties with your connection. Please download a Bible version when you’re online.",
+                "We’re having difficulties with your connection.",
             ).assertDoesNotExist()
         composeTestRule
             .onNodeWithText(
@@ -937,7 +937,7 @@ class BibleTextTests {
             .assertIsDisplayed()
         composeTestRule
             .onNodeWithText(
-                "We’re having difficulties with your connection. Please download a Bible version when you’re online.",
+                "We’re having difficulties with your connection.",
             ).assertIsDisplayed()
     }
 
@@ -953,7 +953,7 @@ class BibleTextTests {
             .assertDoesNotExist()
         composeTestRule
             .onNodeWithText(
-                "We’re having difficulties with your connection. Please download a Bible version when you’re online.",
+                "We’re having difficulties with your connection.",
             ).assertDoesNotExist()
         composeTestRule
             .onNodeWithText(

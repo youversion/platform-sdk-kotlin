@@ -1043,7 +1043,7 @@ internal fun StandardPlaceholder(phase: BibleTextLoadingPhase) {
                 PlaceholderMessage(
                     icon = WifiExclamationIcon,
                     iconContentDescription = stringResource(R.string.placeholder_offline_icon_content_desc),
-                    message = stringResource(R.string.placeholder_offline),
+                    message = stringResource(R.string.offline_connection_lost_message),
                 )
             }
 
