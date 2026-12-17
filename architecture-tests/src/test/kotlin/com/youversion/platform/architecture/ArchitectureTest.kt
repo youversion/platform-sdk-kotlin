@@ -21,12 +21,15 @@ class ArchitectureTest {
     }
 
     @Test
-    fun viewModelsImportNoAndroidFrameworkTypes_failsOnDirectAndIndirectViewModelSubclassesImportingContext() {
+    fun viewModelsImportNoAndroidFrameworkTypes_failsOnViewModelsImportingContextOrALogMember() {
         assertFailsWith<KoAssertionFailedException> {
             assertViewModelsImportNoAndroidFrameworkTypes(fixture("ContextHolder"))
         }
         assertFailsWith<KoAssertionFailedException> {
             assertViewModelsImportNoAndroidFrameworkTypes(fixture("ScreenHolder", "ReaderHolder"))
+        }
+        assertFailsWith<KoAssertionFailedException> {
+            assertViewModelsImportNoAndroidFrameworkTypes(fixture("LogMemberHolder"))
         }
     }
 
@@ -71,7 +74,9 @@ class ArchitectureTest {
                         "co.touchlab.kermit.Logger, and resolve strings and resources in the composable from " +
                         "values on State.",
             ) { viewModel ->
-                viewModel.containingFile.imports.any { it.name in androidFrameworkImports }
+                viewModel.containingFile.imports.any { import ->
+                    androidFrameworkImports.any { import.name == it || import.name.startsWith("$it.") }
+                }
             }
     }
 
