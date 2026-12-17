@@ -1,3 +1,15 @@
+## [3.3.0](https://github.com/youversion/platform-sdk-kotlin/compare/3.2.0...3.3.0) (2026-12-17)
+
+### Features
+
+* **core:** add Platform Audio Bible reads ([#278](https://github.com/youversion/platform-sdk-kotlin/issues/278)) ([f1c7c4b](https://github.com/youversion/platform-sdk-kotlin/commit/f1c7c4b79b6ddce5f8924e837e7b799676d6ccfc))
+* **reader:** add Reader Lyrics playback (YPE-6985) ([#288](https://github.com/youversion/platform-sdk-kotlin/issues/288)) ([1d590d6](https://github.com/youversion/platform-sdk-kotlin/commit/1d590d64983cd16ae4129d7075abc713188c303a))
+* **ui:** add opt-in play and pause on Bible cards (YPE-6943) ([#285](https://github.com/youversion/platform-sdk-kotlin/issues/285)) ([e8aa84a](https://github.com/youversion/platform-sdk-kotlin/commit/e8aa84a99a51a62457e80ad4307d82b3181c0a44))
+
+### Bug Fixes
+
+* **i18n:** sync kotlin localization from platform-localization ([#284](https://github.com/youversion/platform-sdk-kotlin/issues/284)) ([f9e7ce5](https://github.com/youversion/platform-sdk-kotlin/commit/f9e7ce594dbf0b7052567e52ca29adcd5722329e))
+
 ## [3.2.0](https://github.com/youversion/platform-sdk-kotlin/compare/3.1.0...3.2.0) (2026-12-11)
 
 ### Features
