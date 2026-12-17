@@ -366,7 +366,7 @@ Every `youversion` rule's finding says what to change, such as "Move `x` above t
 
 [Konsist](https://docs.konsist.lemonappdev.com) checks class-level structure in `architecture-tests`, which `check` and CI run with `./gradlew :architecture-tests:test`:
 
-- A ViewModel, any class with a direct or indirect supertype whose name ends in `ViewModel`, imports no `Context`, `Resources` or `android.util.Log`. Log with kermit's `Logger`.
+- A ViewModel, any class with a direct or indirect supertype whose name ends in `ViewModel`, imports no `Context`, `Resources` or `android.util.Log`, nor a member of one such as `android.util.Log.e`. Log with kermit's `Logger`.
 - A composable in platform-reader imports no API client (a class named `…Api` in an `api` package, or a member of one) and no repository; its screen's ViewModel loads the data. Reusable platform-ui components may load through a `platform-core` repository, as AGENTS.md describes.
 
 No guardrail is checked by two tools. detekt checks function bodies and anything that needs a baseline; Konsist checks class structure and has no baseline, so a new Konsist rule holds for all production code the day it lands. Working rules are not moved between tools. Each Konsist rule also runs on files in `architecture-tests/src/test/fixtures` that break it and that keep it.
