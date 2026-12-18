@@ -313,8 +313,8 @@ class BibleReaderTests {
         try {
             setReaderContent()
 
-            composeTestRule.onNodeWithContentDescription("Font & Settings").performClick()
-            composeTestRule.onNodeWithText("Font & Settings").performClick()
+            composeTestRule.onNodeWithContentDescription("Fonts & Settings").performClick()
+            composeTestRule.onNodeWithText("Fonts & Settings").performClick()
             composeTestRule.onNodeWithTag("font_display_button").performClick()
 
             composeTestRule.onNodeWithText("Genesis 1").assertDoesNotExist()
