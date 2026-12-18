@@ -943,6 +943,161 @@ class ComposableDerivesStateTest {
     }
 
     @Test
+    fun matchesRenderingAndDecidingCallsByTheFunctionTheyResolveTo() {
+        val findings =
+            lint(
+                """
+                import kotlin.collections.forEach
+                import kotlin.collections.forEach as forEachNote
+                import kotlin.collections.joinToString as first
+                import kotlin.text.contains
+                import kotlin.text.contains as containsText
+
+                class Lookup : ViewModel() {
+                    class State(val titles: List<String> = emptyList()) {
+                        val contains: (String) -> Boolean = titles::contains
+                    }
+                }
+
+                @Composable
+                fun Screen(state: State, lookup: Lookup.State) {
+                    val label = stringResource(R.string.title)
+                    Text(lookup.contains(label).toString())
+                    state.notes.forEach { NoteRow(it) }
+                    state.notes.forEachNote { NoteRow(it) }
+                    Text(state.titles.first(label))
+                    Text(state.title.contains(label).toString())
+                    Text(state.title.containsText(label).toString())
+                }
+                """.trimIndent(),
+            )
+
+        assertEquals(
+            listOf(
+                "lookup.contains(label)",
+                "state.title.contains(label)",
+                "state.title.containsText(label)",
+            ),
+            findings.map { it.derivationText() },
+        )
+    }
+
+    @Test
+    fun namesAnInvokedValueOrAConstructorAsWritten() {
+        val findings =
+            lint(
+                """
+                object TitleCheck : (State, String) -> Boolean {
+                    override fun invoke(state: State, label: String) = label in state.titles
+                }
+
+                enum class TitleMatch : (State, String) -> Boolean {
+                    EXACT;
+
+                    override fun invoke(state: State, label: String) = label in state.titles
+                }
+
+                object contains
+
+                class Lookup : ViewModel() {
+                    data class State(val contains: (String) -> Boolean, val formatLabel: (String) -> String)
+                }
+
+                class Check : ViewModel() {
+                    class State(val titles: List<String>) {
+                        operator fun contains.invoke(label: String) = label in titles
+                    }
+                }
+
+                class Formats : ViewModel() {
+                    class State(val allowedFormats: Set<String>) {
+                        operator fun String.invoke() = this in allowedFormats
+                    }
+                }
+
+                class Counts : ViewModel() {
+                    class State(val count: Int) {
+                        operator fun String.invoke() = format(count)
+                    }
+                }
+
+                class Titles : ViewModel() {
+                    class State(val titles: List<String>) {
+                        inner class contains(label: String) {
+                            val matched = label in titles
+                        }
+                    }
+                }
+
+                fun hasTitle(state: State, label: String) = label in state.titles
+
+                fun format(state: State): String = "%,d".format(state.selectedVerseCount)
+
+                @Composable
+                fun Check.State.Content() {
+                    Sheet(shows = contains(stringResource(R.string.title)))
+                }
+
+                @Composable
+                fun Formats.State.Content(format: String) {
+                    val candidate = format
+                    Sheet(shows = candidate())
+                }
+
+                @Composable
+                fun Counts.State.Content(pattern: String) {
+                    val format = pattern
+                    Text(format())
+                }
+
+                @Composable
+                fun Screen(state: State, lookup: Lookup.State, titles: Titles.State) {
+                    val label = stringResource(R.string.title)
+                    val format: State.() -> String = ::format
+                    Text(state.format())
+                    Sheet(shows = titles.contains(label).matched)
+                    val predicate = lookup.contains
+                    val contains = predicate
+                    Sheet(shows = contains(label))
+                    val formats = lookup.formatLabel
+                    val renderFirst = formats
+                    Text(renderFirst(label))
+                    if (state.isReady) {
+                        val (contains) = lookup
+                        Sheet(shows = contains(label))
+                    }
+                    if (state.isReady) {
+                        val contains: State.(String) -> Boolean = { hasTitle(this, it) }
+                        Sheet(shows = state.contains(label))
+                    }
+                    if (state.isReady) {
+                        val contains: State.(String) -> Boolean = TitleCheck
+                        Sheet(shows = state.contains(label))
+                    }
+                    if (state.isReady) {
+                        val contains: State.(String) -> Boolean = TitleMatch.EXACT
+                        Sheet(shows = state.contains(label))
+                    }
+                }
+                """.trimIndent(),
+            )
+
+        assertEquals(
+            listOf(
+                "candidate()",
+                "contains(label)",
+                "contains(label)",
+                "contains(stringResource(R.string.title))",
+                "state.contains(label)",
+                "state.contains(label)",
+                "state.contains(label)",
+                "titles.contains(label)",
+            ),
+            findings.map { it.derivationText() }.sorted(),
+        )
+    }
+
+    @Test
     fun findsTheStateByItsType() {
         val findings =
             lint(

@@ -77,12 +77,15 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
  * once when it reads the state again inside. A chain continues through parentheses and `!!`. An infix call such as
  * `state hasNote id`, a membership check such as `1 in state.selected`, `1 !in state.selected` or a `when` branch
  * `in state.selected`, and an index such as `state[0]` on the state, or on such a chain, are reported whole unless
- * their own chain ends at a rendering call. Rendering calls end the chain unreported: `forEach`, `forEachIndexed`,
- * `let`, `toString` or `format` that is not a local alias of the state, Kotlin's `to`, a `@Composable` function or
- * function value, called by name, dotted, infix or as an index, that returns non-null `Unit` where it is called, and a
- * call that takes a `stringResource` or `pluralStringResource` argument, directly or through local `val`s holding
- * the result of a top-level function of that name, plain, backticked or package-qualified, unless it is a check such
- * as `contains` or `filter`. A rendering call that does not compile is reported.
+ * their own chain ends at a rendering call. Rendering calls end the chain unreported: a call that resolves to a
+ * function named `forEach`, `forEachIndexed`, `let`, `toString` or `format`, even under an import alias, or that is
+ * written with one of those names and invokes a value or constructs a class, that is not a local alias of the state,
+ * Kotlin's `to`, a `@Composable` function or function value, called by name, dotted, infix or as an index, that
+ * returns non-null `Unit` where it is called, and a call that takes a `stringResource` or `pluralStringResource`
+ * argument, directly or through local `val`s holding the result of a top-level function of that name, plain,
+ * backticked or package-qualified, unless it resolves to a check such as `contains` or `filter`, even under an import
+ * alias, or is written as one and invokes a value or constructs a class. A rendering call that does not compile is
+ * reported.
  *
  * Layout, animation and formatting stay in the composable, so a chain is not reported in the arguments of a call that
  * is made on a value whose type is Compose's `Modifier` and returns a non-null `Modifier`, whether the call is dotted,
@@ -268,12 +271,18 @@ class ComposableDerivesState(
 
     private fun KtExpression.endsChainUnreported(): Boolean {
         val call = ((this as? KtQualifiedExpression)?.selectorExpression ?: this) as? KtCallExpression ?: return false
-        val callName = call.calleeName()
+        val callName = call.calledName()
         val isRenderingCall = callName in renderingCalls && call.calleeExpression?.aliasedStateSteps() == null
         return (isRenderingCall && !call.isUnresolved()) ||
             (call.rendersComposable() && !call.isUnresolved()) ||
             call.buildsPair() ||
             (call.formatsWithResources() && callName !in decidingCalls && !call.isUnresolved())
+    }
+
+    private fun KtCallExpression.calledName(): String? {
+        val isImplicitInvoke =
+            analyze(this) { resolveToCall()?.successfulCallOrNull<KaCall>() is KaImplicitInvokeCall }
+        return resolvedFunctionName().takeUnless { isImplicitInvoke } ?: calleeName()
     }
 
     private fun KtExpression.unwrapped(): KtExpression {
