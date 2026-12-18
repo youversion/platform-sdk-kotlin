@@ -49,3 +49,19 @@ These rules are **advisory** in Greptile PR review. No merge gate enforces them.
 ## Permission grants are not revoked
 
 A grant cannot be revoked while the same user stays signed in. Flag a new clear of `grantedPermissionValues` outside the three existing sites: `configure` when `!keepsStoredSession`, `saveAuthData` when the tokens name a different session, and `clearAuthData` on sign-out.
+
+## KDoc and PR-body claims match the code
+
+Every KDoc and every claim in the PR body states what the code does now. Flag a KDoc added or changed in the diff, or a KDoc on a declaration whose behavior the diff changes, that describes behavior the code does not have. Flag a PR-body claim the diff does not support, such as a claim that the diff adds a test it does not add, changes a behavior it does not change, or changes a file it does not touch.
+
+## Each side of a fallback is tested
+
+Apply this rule only to files under `**/src/main/**` and `scripts/**`. Every new or behaviorally changed branch or fallback has a test for each side. A rename or refactor that keeps each side's behavior does not count. Flag a new or behaviorally changed `?:`, `else`, `catch`, or empty case, or a null or blank check, whose sides are not each covered by a test that would fail if that side changed. When one check accepts both null and blank, such as `isNullOrBlank()`, null and blank each need their own test. CI's diff coverage counts lines, so a one-line fallback reads as covered when only one side runs.
+
+## Test what a narrowing lets through
+
+Apply this rule only to files under `build-logic/**`, `config/**`, `detekt-rules/**`, `scripts/**`, and `**/src/main/**`. A change that narrows a pattern, adds an exclusion, or skips a case, such as a tighter regex, a skipped directory, an ignored string type, or an allowed name, comes with a test that puts the excluded thing somewhere that must still be checked. Flag a narrowing whose tests cover only the case it targeted. For example, narrowing a `compose` match to skip the prose "Jetpack Compose" needs a test that `androidx.activity:activity-compose` in a `platform-core` dependency still fails.
+
+## Swift parity line
+
+The PR body's **Swift parity** line is filled in. Flag a PR body whose Swift parity line is empty or still the template comment, or that states a divergence from platform-sdk-swift without naming the level that wins from the parity order in `AGENTS.md`: correctness or security, accessibility, or Android convention. Greptile cannot read the Swift repo, so check only this line, not whether the Swift code matches.
