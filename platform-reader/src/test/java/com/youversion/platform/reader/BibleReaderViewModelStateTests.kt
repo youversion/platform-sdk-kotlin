@@ -288,10 +288,20 @@ class BibleReaderViewModelStateTests {
             Triple(true, false, true),
             Triple(initial.isSignedIn, initial.isSignInEnabled, initial.isWriteNotesGranted),
         )
+        assertTrue(initial.showsSaveAction)
+
+        isWriteNotesAllowed = false
+        configChanges.tryEmit(Unit)
+
+        val withoutNotes = accountViewModel.state.value
+        assertEquals(
+            Triple(true, false, false),
+            Triple(withoutNotes.isSignedIn, withoutNotes.isSignInEnabled, withoutNotes.isWriteNotesGranted),
+        )
+        assertFalse(withoutNotes.showsSaveAction)
 
         isUserSignedIn = false
         isSignInAllowed = true
-        isWriteNotesAllowed = false
         configChanges.tryEmit(Unit)
 
         val changed = accountViewModel.state.value
