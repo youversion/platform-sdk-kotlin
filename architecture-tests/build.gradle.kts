@@ -13,8 +13,17 @@ tasks.test {
     inputs
         .files(
             rootProject.fileTree(rootDir) {
-                include("**/src/**/*.kt")
-                exclude("build/**", "*/build/**", "examples/*/build/**", "build-logic/**")
+                include("**/*.kt")
+                exclude { element ->
+                    if (!element.isDirectory) return@exclude false
+                    val segments = element.relativePath.segments
+                    val sourceIndex = segments.indexOf("src").takeIf { it >= 0 } ?: segments.size
+                    segments.withIndex().any { (index, segment) ->
+                        segment.startsWith(".") ||
+                            segment == "node_modules" ||
+                            (index < sourceIndex && (segment == "build" || segment == "target"))
+                    }
+                }
             },
         ).withPropertyName("kotlinSources")
         .withPathSensitivity(PathSensitivity.RELATIVE)
