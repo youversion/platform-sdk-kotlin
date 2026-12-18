@@ -21,6 +21,7 @@ import org.jetbrains.kotlin.analysis.api.resolution.KaPartiallyAppliedSymbol
 import org.jetbrains.kotlin.analysis.api.resolution.KaSmartCastedReceiverValue
 import org.jetbrains.kotlin.analysis.api.resolution.successfulCallOrNull
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaNamedFunctionSymbol
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
 import org.jetbrains.kotlin.analysis.api.types.KaFunctionType
 import org.jetbrains.kotlin.analysis.api.types.KaIntersectionType
@@ -90,9 +91,11 @@ import org.jetbrains.kotlin.psi.psiUtil.parents
  * cast one, one that is invoked, and one passed as the receiver of an extension function value, is checked, and so is a
  * read that is, is in, or is under a call that does not compile, even inside an exempt call or a lambda passed to the
  * call that does not compile. The rule asks the compiler for every type and call, so detekt runs it only with type
- * resolution. A chain is also not reported in the arguments other than lambdas of `stringResource`,
- * `pluralStringResource`, `format`, `LaunchedEffect`, `DisposableEffect` or an `animate…` call, or in the `count`
- * argument of `items` or `itemsIndexed`, unless that call is a local alias of the state. A lambda or anonymous function inside one of these, such as a
+ * resolution. A chain is also not reported in the arguments other than lambdas of a call to a function named `format`,
+ * `LaunchedEffect`, `DisposableEffect` or `animate…`, or of the top-level `stringResource` or `pluralStringResource`,
+ * or in the `count` argument of `items` or `itemsIndexed`. The call is matched by the function it resolves to, whether
+ * written plainly or backticked, so a parameter or local function value of that name does not count, and neither
+ * does a call that is a local alias of the state. A lambda or anonymous function inside one of these, such as a
  * `clickable` callback, is checked.
  */
 class ComposableDerivesState(
@@ -385,13 +388,21 @@ class ComposableDerivesState(
     private fun KtValueArgument.isLayoutAnimationOrFormattingArgument(): Boolean {
         val argument = getArgumentExpression()?.takeIf { it !is KtLambdaExpression } ?: return false
         val call = getStrictParentOfType<KtCallExpression>() ?: return false
-        val callName = call.calleeExpression?.takeIf { it.aliasedStateSteps() == null }?.text ?: return false
+        if (call.calleeExpression?.aliasedStateSteps() != null) return false
+        val callName = call.resolvedFunctionName() ?: return false
         return when (callName) {
             in lazyListCalls -> argument.isCountArgumentOf(call)
+            in resourceCalls -> call.holdsResourceText()
             in layoutAnimationAndFormattingCalls -> true
             else -> callName.startsWith("animate")
         }
     }
+
+    private fun KtCallExpression.resolvedFunctionName(): String? =
+        analyze(this) {
+            val symbol = resolveToCall()?.successfulCallOrNull<KaFunctionCall<*>>()?.signature?.symbol
+            (symbol as? KaNamedFunctionSymbol)?.name?.asString()
+        }
 
     private fun KtExpression.isCountArgumentOf(call: KtCallExpression): Boolean =
         analyze(call) {
@@ -598,8 +609,6 @@ class ComposableDerivesState(
             )
         val layoutAnimationAndFormattingCalls =
             setOf(
-                "stringResource",
-                "pluralStringResource",
                 "format",
                 "LaunchedEffect",
                 "DisposableEffect",
