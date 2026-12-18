@@ -1445,7 +1445,7 @@ class BibleScreenTest {
                 .onNodeWithText("Are you sure you want to sign out", substring = true)
                 .assertIsDisplayed()
 
-            composeTestRule.onAllNodesWithText("Sign out")[1].performClick()
+            composeTestRule.onNodeWithText("Sign out").performClick()
             composeTestRule.waitForIdle()
 
             verify { mockUsersApi.signOut() }
