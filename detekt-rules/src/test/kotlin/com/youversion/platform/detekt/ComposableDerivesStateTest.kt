@@ -875,10 +875,34 @@ class ComposableDerivesStateTest {
                 operator fun String.component1(): String = this
 
                 @Composable
-                fun Injected(state: State, stringResource: (Int) -> String) {
+                fun Injected(
+                    state: State,
+                    stringResource: (Int) -> String,
+                    LaunchedEffect: (Int) -> Boolean,
+                    animateValue: (Int) -> Boolean,
+                ) {
                     val parameterLabel = stringResource(R.string.title)
                     Text(state.bookAndChapter(parameterLabel))
+                    Text(stringResource(state.notes.size))
+                    audit(if (LaunchedEffect(state.drafts.size)) 1 else 0)
+                    audit(if (animateValue(state.rows.size)) 1 else 0)
                     Text(state.bookAndChapter(`stringResource`(R.string.title)))
+                }
+
+                @Composable
+                fun Backticked(state: State) {
+                    Text(`stringResource`(R.string.count, state.labels.size))
+                    Text(androidx.compose.ui.res.stringResource(R.string.count, state.items.size))
+                    `LaunchedEffect`(state.titles.size) { scroll() }
+                    Text(Strings.stringResource(state.lines.size))
+                    fun format(value: Int) = "%d".format(value)
+                    Text(format(state.selectedVerses.size))
+                    val animator =
+                        object {
+                            fun animateAlpha(value: Int) = value
+                        }
+                    audit(animator.animateAlpha(state.selected.size))
+                    Text(state.lines.lastIndex.stringResource())
                 }
                 """.trimIndent(),
             )
@@ -903,7 +927,12 @@ class ComposableDerivesStateTest {
                 "pairedTitles.count()",
                 "rows.size",
                 "state.bookAndChapter(parameterLabel)",
+                "state.notes.size",
+                "state.drafts.size",
+                "state.rows.size",
                 "state.bookAndChapter(`stringResource`(R.string.title))",
+                "state.lines.size",
+                "state.lines.lastIndex",
             ),
             findings.map { it.derivationText() },
         )
