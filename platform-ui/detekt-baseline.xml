@@ -78,6 +78,30 @@
     <ID>CommentInFunctionBody:VersionInfoBottomSheet.kt:// TODO: Uncomment this when ready for Offline Downloads</ID>
     <ID>CommentInFunctionBody:VersionInfoBottomSheet.kt:// onDismissClick = {},</ID>
     <ID>CommentInFunctionBody:VersionInfoBottomSheet.kt:// onDownloadClick = {},</ID>
+    <ID>ComposableParamOrder:BibleCard.kt:@Composable public fun BibleCard</ID>
+    <ID>ComposableParamOrder:BibleCard.kt:@OptIn(ExperimentalMaterial3Api::class, KoinExperimentalAPI::class) @Composable public fun BibleCard</ID>
+    <ID>ComposableParamOrder:BibleText.kt:@Composable public fun BibleText</ID>
+    <ID>ComposableParamOrder:BibleTextBlocks.kt:@Composable internal fun BibleBlockContent</ID>
+    <ID>CompositionLocalAllowlist:BibleCardAudioButton.kt:/** Whether animations are off. `null`, the default, follows the system's animator duration scale. */ internal val LocalReduceMotion = compositionLocalOf&lt;Boolean?&gt; { null }</ID>
+    <ID>CompositionLocalAllowlist:BibleCardAudioPlaybackScope.kt:/** The id of the enclosing [BibleCardAudioPlaybackScope], or `null` outside one. */ internal val LocalBibleCardAudioScopeId = staticCompositionLocalOf&lt;String?&gt; { null }</ID>
+    <ID>CompositionLocalAllowlist:BibleReaderColorScheme.kt:internal val LocalBibleReaderColorScheme = staticCompositionLocalOf { lightBibleReaderColorScheme() }</ID>
+    <ID>CompositionLocalAllowlist:BibleReaderTypography.kt:internal val LocalBibleReaderTypography = staticCompositionLocalOf { BibleReaderTypography() }</ID>
+    <ID>CompositionLocalAllowlist:BibleTextVerseIndicators.kt:/** The tap targets of the chapter being drawn, shared by its blocks so overlapping targets resolve across them. */ internal val LocalVerseIndicatorTargets = staticCompositionLocalOf&lt;VerseIndicatorTargets?&gt; { null }</ID>
+    <ID>CompositionLocalAllowlist:ReaderMaterialTheme.kt:private val LocalReaderColorScheme = staticCompositionLocalOf { PureWhite }</ID>
+    <ID>InjectDispatcher:BibleVersionRendering.kt:BibleVersionRendering$IO</ID>
+    <ID>InjectDispatcher:YouVersionAuthentication.kt:YouVersionAuthentication$IO</ID>
+    <ID>LambdaParameterInRestartableEffect:BibleIntroText.kt:onHasOwnTitleChange: (hasOwnTitle: Boolean) -&gt; Unit = {}</ID>
+    <ID>LambdaParameterInRestartableEffect:BibleIntroText.kt:onStateChange: (BibleTextLoadingPhase) -&gt; Unit = {}</ID>
+    <ID>LambdaParameterInRestartableEffect:BibleText.kt:onBlocksChange: (List&lt;BibleTextBlock&gt;) -&gt; Unit</ID>
+    <ID>LambdaParameterInRestartableEffect:BibleText.kt:onStateChange: (BibleTextLoadingPhase) -&gt; Unit</ID>
+    <ID>MissingNonRestartableComposable:BibleCard.kt:@Composable public fun BibleCard</ID>
+    <ID>ModifierMissing:BibleIntroText.kt:@Composable @PlatformInternalApi public fun BibleIntroText</ID>
+    <ID>ModifierMissing:BibleReaderTopAppBar.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable @PlatformInternalApi public fun BibleReaderTopAppBar</ID>
+    <ID>ModifierMissing:BibleReaderTopAppBar.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable @PlatformInternalApi public fun BibleReaderTopAppBar: Unit</ID>
+    <ID>ModifierMissing:LanguagesScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable @PlatformInternalApi public fun LanguagesScreen</ID>
+    <ID>ModifierMissing:VersionsScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable @PlatformInternalApi public fun VersionsScreen</ID>
+    <ID>ParameterNaming:DataExchangeEffects.kt:onBrowserOpened: () -&gt; Unit = {}</ID>
+    <ID>ParameterNaming:LanguagesScreen.kt:onLanguageTagSelected: (String) -&gt; Unit</ID>
     <ID>PropertiesBeforeFunctions:BibleReaderColorScheme.kt:internal val LocalBibleReaderColorScheme = staticCompositionLocalOf { lightBibleReaderColorScheme() }</ID>
     <ID>PropertiesBeforeFunctions:BibleText.kt:BibleTextOptions$/** Extra leading in the same units as [fontSize], used to pad a block's bottom margin. */ internal val extraLeading: Float get() = fontSize.value * (lineSpacingFraction ?: DEFAULT_LINE_SPACING_FRACTION)</ID>
     <ID>PropertiesBeforeFunctions:BibleText.kt:BibleTextOptions$/** Line height including [lineSpacingFraction], or the default when it is unset. */ internal val resolvedLineHeight: TextUnit get() = fontSize * (BASE_LINE_HEIGHT + (lineSpacingFraction ?: DEFAULT_LINE_SPACING_FRACTION))</ID>
@@ -88,7 +112,6 @@
     <ID>SwallowedCancellation:BibleVersionRendering.kt:BibleVersionRendering$catch (_: Exception) { return@withContext null }</ID>
     <ID>SwallowedCancellation:SignInViewModel.kt:SignInViewModel$catch (_: Exception) { _events.send(Event.AuthenticationError) }</ID>
     <ID>SwallowedCancellation:SignInWithYouVersionButton.kt:catch (_: Exception) { showSignInError = true }</ID>
-    <ID>SwallowedCancellation:VerseOfTheDayViewModel.kt:VerseOfTheDayViewModel$catch (e: Exception) { _events.send(Event.OnErrorLoadingVerseOfTheDay) Log.e("VerseOfTheDay", "Error loading VOTD", e) }</ID>
     <ID>UndocumentedPublicClass:BibleAnnotatedString.kt:BibleReferenceAttribute</ID>
     <ID>UndocumentedPublicClass:BibleAnnotatedString.kt:BibleTextCategoryAttribute</ID>
     <ID>UndocumentedPublicClass:BibleReaderColorScheme.kt:BibleReaderColorScheme</ID>
@@ -110,7 +133,6 @@
     <ID>UndocumentedPublicClass:ReaderColorScheme.kt:ReaderColorScheme</ID>
     <ID>UndocumentedPublicClass:ReaderThemes.kt:ReaderTheme</ID>
     <ID>UndocumentedPublicClass:ReaderThemes.kt:ReaderTheme$Companion</ID>
-    <ID>UndocumentedPublicClass:SignInViewModel.kt:SignInViewModel : AndroidViewModel</ID>
     <ID>UndocumentedPublicClass:SignInViewModel.kt:SignInViewModel$Action</ID>
     <ID>UndocumentedPublicClass:SignInViewModel.kt:SignInViewModel$Companion</ID>
     <ID>UndocumentedPublicClass:SignInViewModel.kt:SignInViewModel$Event</ID>
@@ -126,7 +148,6 @@
     <ID>UndocumentedPublicFunction:BibleReaderTopAppBar.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable @PlatformInternalApi public fun BibleReaderTopAppBar</ID>
     <ID>UndocumentedPublicFunction:BibleReaderTopAppBar.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable @PlatformInternalApi public fun BibleReaderTopAppBar: Unit</ID>
     <ID>UndocumentedPublicFunction:BibleText.kt:@PlatformInternalApi public fun Int.convertToEnumeration: String</ID>
-    <ID>UndocumentedPublicFunction:BibleVersionsViewModel.kt:BibleVersionsViewModel$public fun loadVersionsForLanguage</ID>
     <ID>UndocumentedPublicFunction:BibleVersionsViewModel.kt:BibleVersionsViewModel$public fun onAction</ID>
     <ID>UndocumentedPublicFunction:LanguagesScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable @PlatformInternalApi public fun LanguagesScreen</ID>
     <ID>UndocumentedPublicFunction:ReaderMaterialTheme.kt:@Composable @PlatformInternalApi public fun BibleReaderMaterialTheme</ID>
@@ -313,5 +334,9 @@
     <ID>UndocumentedPublicProperty:SignInWithYouVersionButton.kt:SignInWithYouVersionButtonMode$COMPACT</ID>
     <ID>UndocumentedPublicProperty:SignInWithYouVersionButton.kt:SignInWithYouVersionButtonMode$FULL</ID>
     <ID>UndocumentedPublicProperty:SignInWithYouVersionButton.kt:SignInWithYouVersionButtonMode$ICON_ONLY</ID>
+    <ID>UnnecessaryComposable:SignInWithYouVersionButton.kt:SignInWithYouVersionButtonDefaults$@Composable get() = RoundedCornerShape(4.dp)</ID>
+    <ID>UnnecessaryComposable:SignInWithYouVersionButton.kt:SignInWithYouVersionButtonDefaults$@Composable get() = RoundedCornerShape(percent = 100)</ID>
+    <ID>ViewModelForwarding:BibleVersionsStack.kt:LanguagesScreen( viewModel = viewModel, onBackClick = navController::popBackStack, onLanguageTagSelected = { languageTag -&gt; viewModel.onAction(BibleVersionsViewModel.Action.LanguageSelected(languageTag)) navController.popBackStack() }, )</ID>
+    <ID>ViewModelForwarding:BibleVersionsStack.kt:VersionsScreen( viewModel = viewModel, onBackClick = onDismiss, onLanguagesClick = { navController.navigate(Destination.Languages.route) }, onVersionSelect = onVersionSelect, )</ID>
   </CurrentIssues>
 </SmellBaseline>

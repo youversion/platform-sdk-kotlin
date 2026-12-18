@@ -30,6 +30,8 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - uses: ./.github/actions/cache-robolectric
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 

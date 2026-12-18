@@ -1171,6 +1171,7 @@ class BibleScreenTest {
         coEvery { YouVersionApi.hasValidToken() } returns true
         mockUsersApi = mockk(relaxed = true)
         every { YouVersionApi.users } returns mockUsersApi
+        stateFlow.value = stateFlow.value.copy(isSignedIn = isSignedIn, isSignInEnabled = isSignInEnabled)
     }
 
     private fun showVerseActionSheet() {

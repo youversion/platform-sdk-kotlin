@@ -50,6 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-release
+      - uses: ./.github/actions/cache-robolectric
       - name: Run tests
         run: ./gradlew test
 

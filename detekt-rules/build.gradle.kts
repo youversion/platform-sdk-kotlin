@@ -12,6 +12,7 @@ dependencies {
     testImplementation(libs.junit)
     testRuntimeOnly(libs.detekt.core)
     testRuntimeOnly(libs.detekt.rules)
+    testRuntimeOnly(libs.compose.rules.detekt)
 }
 
 tasks.test {
