@@ -1184,6 +1184,25 @@ class BibleVersionsViewModelTest {
     }
 
     @Test
+    fun `State allLanguagesCount counts every language regardless of languageSearchQuery`() {
+        val state =
+            BibleVersionsViewModel.State(
+                allLanguages =
+                    listOf(
+                        LanguageRowItem("en", "English", null),
+                        LanguageRowItem("es", "Spanish", null),
+                    ),
+                languageSearchQuery = "eng",
+            )
+        assertEquals(2, state.allLanguagesCount)
+    }
+
+    @Test
+    fun `State allLanguagesCount is zero before languages load`() {
+        assertEquals(0, BibleVersionsViewModel.State().allLanguagesCount)
+    }
+
+    @Test
     fun `LanguageSearchQueryChanged updates languageSearchQuery in state`() =
         runTest(testDispatcher) {
             coEvery { bibleVersionRepository.permittedVersionsListing() } returns emptyList()

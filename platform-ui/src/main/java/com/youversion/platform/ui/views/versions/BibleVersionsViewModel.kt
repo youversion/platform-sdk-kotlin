@@ -410,6 +410,10 @@ public class BibleVersionsViewModel(
                 }
         val filteredAllLanguages: List<LanguageRowItem>
             get() = filterLanguages(allLanguages, languageSearchQuery)
+
+        /** The number of languages the All tab lists. */
+        val allLanguagesCount: Int
+            get() = allLanguages.size
     }
 
     // ----- Events
