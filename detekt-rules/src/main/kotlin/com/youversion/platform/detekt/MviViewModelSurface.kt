@@ -48,8 +48,8 @@ class MviViewModelSurface(
             .filter { it.isReachableByCallers() && it.name !in allowedNames }
             .forEach {
                 it.report(
-                    "`${it.name}` is part of ${klass.name}'s surface. Take this input as an `Action` through " +
-                        "`onAction`, or expose it as a `State` property.",
+                    "`${it.name}` is part of ${klass.name}'s surface. Make it private, then take its input as " +
+                        "an `Action` through `onAction`, or expose its value as a property on `State`.",
                 )
             }
         checkState(
@@ -77,12 +77,12 @@ class MviViewModelSurface(
         }
         states
             .filterNot { it.isValOfType("StateFlow") }
-            .forEach { it.report("`state` is declared as `val state: StateFlow<State>`, with its type written out.") }
+            .forEach { it.report("Declare `state` as `val state: StateFlow<State>`, with its type written out.") }
     }
 
     private fun KtNamedDeclaration.checkEvents() {
         if (!isValOfType("Flow")) {
-            report("`events` is declared as `val events: Flow<Event>`, with its type written out.")
+            report("Declare `events` as `val events: Flow<Event>`, with its type written out.")
         }
     }
 
@@ -90,9 +90,9 @@ class MviViewModelSurface(
         val parameters = (this as? KtNamedFunction)?.valueParameters
         val parameter = parameters?.singleOrNull()?.takeUnless { it.isVarArg }
         if (parameter?.typeReference?.text?.isActionOf(klass) != true) {
-            report("`onAction` is a function taking exactly one parameter, `action: Action`.")
+            report("Make `onAction` a function taking exactly one parameter, `action: Action`.")
         } else if (klass.declarations.none { it is KtClass && it.name == "Action" && it.isSealed() }) {
-            report("`onAction` takes ${klass.name}'s own `Action`, so nest a `sealed interface Action` in it.")
+            report("Nest a `sealed interface Action` in ${klass.name}, because `onAction` takes its own `Action`.")
         }
     }
 

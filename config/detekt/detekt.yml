@@ -2,12 +2,104 @@
 # Existing findings are in each module's detekt-baseline.xml. A PR that touches a baselined finding fixes it and
 # removes its entry; the baseline only shrinks.
 
+# Google's Compose API guidelines, from io.nlopez.compose.rules (https://mrmans0n.github.io/compose-rules/rules/).
+# Every rule the plugin turns on by default is on here.
+Compose:
+  ComposableAnnotationNaming:
+    active: true
+  ComposableNaming:
+    active: true
+  ComposableParamOrder:
+    active: true
+  CompositionLocalAllowlist:
+    active: true
+  CompositionLocalNaming:
+    active: true
+  ComputedStateNeverEqualPolicy:
+    active: true
+  ComputedStateWrite:
+    active: true
+  ConditionHoist:
+    active: true
+  ContentEmitterReturningValues:
+    active: true
+  ContentSlotReused:
+    active: true
+  ContentTrailingLambda:
+    active: true
+  DefaultsVisibility:
+    active: true
+  InvalidReadOnlyComposable:
+    active: true
+  LambdaParameterEventTrailing:
+    active: true
+  LambdaParameterInRestartableEffect:
+    active: true
+  MissingNonRestartableComposable:
+    active: true
+  MissingReadOnlyComposable:
+    active: true
+  ModifierClickableOrder:
+    active: true
+  ModifierComposed:
+    active: true
+  ModifierMissing:
+    active: true
+  ModifierNaming:
+    active: true
+  ModifierNotUsedAtRoot:
+    active: true
+  ModifierReused:
+    active: true
+  ModifierShouldBeForwardedToEveryBranch:
+    active: true
+  ModifierWithoutDefault:
+    active: true
+  MultipleEmitters:
+    active: true
+  MutableParams:
+    active: true
+  MutableStateAutoboxing:
+    active: true
+  MutableStateParam:
+    active: true
+  ParameterNaming:
+    active: true
+  PreviewAnnotationNaming:
+    active: true
+  PreviewPublic:
+    active: true
+  RememberContentMissing:
+    active: true
+  RememberMissing:
+    active: true
+  StaleRememberUpdatedStateInRemember:
+    active: true
+  StateParam:
+    active: true
+  UnnecessaryComposable:
+    active: true
+  UnnecessaryLaunchedEffect:
+    active: true
+  VarsWithoutStateBacking:
+    active: true
+  ViewModelForwarding:
+    active: true
+  ViewModelInjection:
+    active: true
+
 comments:
   UndocumentedPublicClass:
     active: true
   UndocumentedPublicFunction:
     active: true
   UndocumentedPublicProperty:
+    active: true
+
+coroutines:
+  GlobalCoroutineUsage:
+    active: true
+  InjectDispatcher:
     active: true
 
 empty-blocks:
@@ -39,6 +131,9 @@ style:
 youversion:
   CommentInFunctionBody:
     active: true
+  ComposableDerivesState:
+    active: true
+    includes: ['**/platform-ui/src/**', '**/platform-reader/src/**']
   DrawableResource:
     active: true
   MviViewModelSurface:

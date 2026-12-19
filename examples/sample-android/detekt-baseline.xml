@@ -3,6 +3,16 @@
   <ManuallySuppressedIssues/>
   <CurrentIssues>
     <ID>BooleanPropertyNaming:ContentCollectionDetail.kt:val canShare = hasEveryVideo &amp;&amp; videos.all { !it.shareUrl.isNullOrBlank() }</ID>
+    <ID>LambdaParameterInRestartableEffect:ContentCollectionDetail.kt:onLoadVideos: (List&lt;String&gt;) -&gt; Unit</ID>
+    <ID>LambdaParameterInRestartableEffect:ContentCollections.kt:onLoadVideos: (List&lt;String&gt;) -&gt; Unit</ID>
+    <ID>ModifierMissing:BibleCardExample.kt:@Composable fun BibleCardExample</ID>
+    <ID>ModifierMissing:BibleReaderViewTab.kt:@Composable fun BibleReaderViewTab</ID>
+    <ID>ModifierMissing:ExamplesViewTab.kt:@Composable fun ExamplesViewTab</ID>
+    <ID>ModifierMissing:NavigateExample.kt:@Composable fun NavigateExample</ID>
+    <ID>ModifierMissing:ProfileViewTab.kt:@Composable fun ProfileViewTab</ID>
+    <ID>ModifierMissing:SampleBottomBar.kt:@Composable fun SampleBottomBar</ID>
+    <ID>ModifierMissing:VerseMarkersExample.kt:@Composable fun VerseMarkersExample</ID>
+    <ID>ModifierMissing:VotdExample.kt:@Composable fun VotdExample</ID>
     <ID>PropertiesBeforeFunctions:ContentImagesViewModel.kt:private const val MAXIMUM_QUERY_LENGTH = 100</ID>
     <ID>PropertiesBeforeFunctions:ContentImagesViewModel.kt:private const val PAGE_SIZE = 30</ID>
     <ID>PropertiesBeforeFunctions:ContentImagesViewModel.kt:private const val QUERY_KEY = "query"</ID>
@@ -38,5 +48,8 @@
     <ID>UndocumentedPublicProperty:Type.kt:// Set of Material typography styles to start with val Typography = Typography( bodyLarge = TextStyle( fontFamily = FontFamily.Default, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.5.sp, ), /* Other default text styles to override titleLarge = TextStyle( fontFamily = FontFamily.Default, fontWeight = FontWeight.Normal, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = 0.sp ), labelSmall = TextStyle( fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.5.sp ) */ )</ID>
     <ID>UndocumentedPublicProperty:Type.kt:// Static font example val Tinos = FontFamily( Font(R.font.tinos_regular, FontWeight.Normal), Font(R.font.tinos_italic, FontWeight.Normal, FontStyle.Italic), Font(R.font.tinos_bold, FontWeight.Bold), Font(R.font.tinos_bold_italic, FontWeight.Bold, FontStyle.Italic), )</ID>
     <ID>UndocumentedPublicProperty:Type.kt:// Variable font example val CormorantGaramond = if (Build.VERSION.SDK_INT &gt;= Build.VERSION_CODES.O) { FontFamily( Font( resId = R.font.cormorant_garamond_variable, weight = FontWeight.Normal, style = FontStyle.Normal, ), Font( resId = R.font.cormorant_garamond_variable_italic, weight = FontWeight.Normal, style = FontStyle.Italic, ), ) } else { // Fallback FontFamily.Default }</ID>
+    <ID>ViewModelForwarding:ContentViewTab.kt:ContentImages( viewModel = viewModel, query = imageQuery, onQueryChange = { imageQuery = it }, gridState = imagesGridState, onImageClick = onImageClick, )</ID>
+    <ID>ViewModelInjection:ContentVideoDetail.kt:val playback = viewModel { ContentVideoPlayerViewModel(application, createSavedStateHandle(), video.playbackSources) }</ID>
+    <ID>ViewModelInjection:ProfileViewTab.kt:val signInViewModel = viewModel&lt;SignInViewModel&gt;()</ID>
   </CurrentIssues>
 </SmellBaseline>

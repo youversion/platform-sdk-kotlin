@@ -202,6 +202,8 @@ The project is structured into several modules:
    - Standalone app build on the oldest supported toolchain that CI uses to verify the published SDK still compiles for it.
 - **detekt-rules**
    - The project's own detekt rules. Not published. See Static Analysis.
+- **architecture-tests**
+   - Konsist tests that check class-level structure across the SDK. Not published. See Static Analysis.
 
 ### Branches
 
@@ -348,12 +350,40 @@ detekt is on 2.0.0-alpha.7 because the last stable release, 1.23.8, targets Kotl
 ./gradlew :detekt-rules:test
 ```
 
+Besides detekt's own rules, `config/detekt/detekt.yml` turns on:
+
+- The `Compose` rules from [compose-rules](https://mrmans0n.github.io/compose-rules/rules/), which check Google's Compose API guidelines, such as a `modifier` parameter on every component and no ViewModels passed to child composables. compose-rules is pinned in `gradle/libs.versions.toml` to the release built against our detekt version; move both together.
+- The `coroutines` rules `InjectDispatcher` and `GlobalCoroutineUsage`: a class takes its `CoroutineDispatcher` as a constructor parameter instead of naming `Dispatchers.IO` or `Dispatchers.Default`, and nothing launches in `GlobalScope`. `InjectDispatcher` needs type resolution, which `./gradlew detekt` and `DetektConfigTest` use.
+
 The `youversion` rules live in `detekt-rules`:
 
 - `MviViewModelSurface` (platform-ui and platform-reader only): a ViewModel exposes nothing public or internal besides `state`, `events` and `onAction`. `state` is a non-null `val state: StateFlow<…>`, which every ViewModel has; `events`, when present, is a non-null `val events: Flow<…>`; and `onAction` takes exactly one parameter of the ViewModel's own `Action`, a nested sealed type. Nested types are allowed, and the companion object holds only functions returning `ViewModelProvider.Factory`. Anything else needs `@Suppress("MviViewModelSurface")` with a reason.
+- `ComposableDerivesState` (platform-ui and platform-reader only): a composable reads values from a ViewModel's `State` but computes nothing from them, so a count like `state.selectedVerses.size` or a check like `state.results.isEmpty()` becomes a computed property on `State`. It reports a fixed list of counts and checks, such as `size`, `isEmpty`, `contains`, `in`, `filter`, `map` and `any`, made on a dotted chain read from the state; the rule's KDoc has the full list. A listed name is reported wherever it appears, including inside a `Modifier`, `stringResource` or `LaunchedEffect` key. Nothing else is checked, including a local `val` or lambda parameter that holds a value read from the state but is not itself a `State`, such as `val verses = state.selectedVerses`, so review covers the rest. Keep the list short: a name is added only when a real false report or a missed derivation in this repo calls for it, not for code nobody writes.
 - `DrawableResource`: icons are `ImageVector`s, so Kotlin never references `R.drawable`. `ForbiddenMethodCall` also blocks `getDrawable`.
 - `PropertiesBeforeFunctions`, `CommentInFunctionBody`, `TimeNameUnitSuffix`, `SuspendApiKDocTags`, `SwallowedCancellation` and `RememberUpdatedStateReference` enforce the Kotlin rules in AGENTS.md and past review findings. Each class's KDoc says what it reports.
+
+Every `youversion` rule's finding says what to change, such as "Move `x` above the first function", not only what is wrong, because agents act on the message text. A new rule's tests assert its full message.
+
+[Konsist](https://docs.konsist.lemonappdev.com) checks class-level structure in `architecture-tests`, which `check` and CI run with `./gradlew :architecture-tests:test`:
+
+- A ViewModel, any class with a direct or indirect supertype whose name ends in `ViewModel`, imports no `Context`, `Resources` or `android.util.Log`, nor a member of one such as `android.util.Log.e`. Log with kermit's `Logger`.
+- A composable in platform-reader imports no API client (a class named `…Api` or `…Endpoints` in an `api` package, or a member of one; a function with a lowercase name such as `formatEndpoints` is allowed) and no repository; its screen's ViewModel loads the data. Reusable platform-ui components may load through a `platform-core` repository, as AGENTS.md describes.
+
+No guardrail is checked by two tools. detekt checks function bodies and anything that needs a baseline; Konsist checks class structure and has no baseline, so a new Konsist rule holds for all production code the day it lands. Working rules are not moved between tools. Each Konsist rule also runs on files in `architecture-tests/src/test/fixtures` that break it and that keep it.
 
 The detekt Gradle plugin keeps loaded rules in the Gradle daemon, so after changing `detekt-rules`, run `./gradlew --stop` before `./gradlew detekt`. `:detekt-rules:test` and CI always use the current rules.
 
 Each module's `detekt-baseline.xml` records the findings that existed when detekt was added, so only new code fails. A PR that touches a baselined finding fixes it and removes its entry instead of re-recording it: the baseline only shrinks, and a PR that grows it says why. Renaming a baselined declaration or changing its signature makes it a new finding. To remove fixed entries, run `./gradlew detektBaseline` and check that the diff only deletes lines.
+
+### Agent Guidance
+
+AGENTS.md is an overview for coding agents and people. Detailed rules live in files it @-mentions, such as `.claude/rules/compose-and-viewmodels.md`, whose `paths` front matter loads them only once an agent reads or edits a matching file. Amp and Claude Code both read these files. Prefer a check over a rule: agents act on build failures and their messages more reliably than on guidance text.
+
+#### Checking that agents follow a guidance change
+
+Wording that reads clearly can still leave agents copying the code next to them, so check a significant change to AGENTS.md, a rules file, or the pre-PR skill before merging it:
+
+1. Pick a task that tempts the mistake the change targets, such as adding a verse action that shows how many verses are selected. Do not tell the agents it is a test.
+2. Start 6 agents on the same commit. In 3 of them, apply the guidance change locally as an uncommitted edit and reload the agent's configuration before giving the task. The other 3 run without it. Nothing needs to be pushed.
+3. Compare where each agent put the logic: in the ViewModel's `State` or in a composable, and whether it reused a check it found nearby.
+4. Keep the change when the agents with it do better than those without. Put the counts, such as "3 of 3 with the rule, 1 of 3 without", in the PR body. When both groups make the same mistake, the wording is not enough: add a check, or change the code agents copy.

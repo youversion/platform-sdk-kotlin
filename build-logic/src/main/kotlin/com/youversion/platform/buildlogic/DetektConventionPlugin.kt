@@ -10,7 +10,8 @@ import org.gradle.kotlin.dsl.withType
 
 /**
  * Runs detekt with type resolution on the debug variant's production sources, with only the rules turned on in the
- * root `config/detekt/detekt.yml` plus the project's own rules from `:detekt-rules`.
+ * root `config/detekt/detekt.yml`, drawn from detekt's own rules, the project's rules from `:detekt-rules`, and the
+ * Compose rules from `io.nlopez.compose.rules`.
  *
  * `detekt` and `detektBaseline` run `detektMain` and `detektBaselineMain` instead, so `check` and a re-recorded
  * baseline both use type resolution, which rules such as `BooleanPropertyNaming` need.
@@ -30,6 +31,7 @@ class DetektConventionPlugin : Plugin<Project> {
 
             dependencies {
                 "detektPlugins"(project(":detekt-rules"))
+                "detektPlugins"(libs.findLibrary("compose-rules-detekt").get())
             }
 
             tasks.withType<DetektCreateBaselineTask>().matching { it.name == "detektBaselineDebug" }.configureEach {

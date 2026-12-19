@@ -30,7 +30,13 @@ class CommentInFunctionBody(
                 .firstOrNull { it !is KtFunctionLiteral }
                 ?.bodyExpression ?: return
         if (body.isAncestor(comment)) {
-            report(Finding(Entity.from(comment), "Remove this comment from the function body."))
+            report(
+                Finding(
+                    Entity.from(comment),
+                    "Remove this comment. Rename the code it explains so the names say it, and move any why into the " +
+                        "function's KDoc.",
+                ),
+            )
         }
     }
 }
