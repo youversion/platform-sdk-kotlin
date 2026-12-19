@@ -102,7 +102,6 @@
     <string name="yv_version_unavailable_auto_selected_message">Versiunea Bibliei selectată anterior nu este disponibilă. Te rugăm să alegi o altă versiune.</string>
     <string name="yv_versions_load_error">Nu s-au putut încărca versiunile. Verificați conexiunea și încercați din nou.</string>
     <string name="yv_versions_statistics">%1$s Versiuni în %2$s Limbi</string>
-    <string name="yv_widget_bible_app">Aplicația Biblia</string>
     <string name="yv_widget_copyright">Drepturi de autor</string>
     <string name="yv_youversion_logo">Sigla YouVersion</string>
 </resources>

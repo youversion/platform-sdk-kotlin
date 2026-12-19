@@ -12,8 +12,11 @@
     <string name="audio_collapse_controls">@string/yv_audio_collapse_controls</string>
     <string name="audio_dramatized_narrator">@string/yv_audio_dramatized_narrator</string>
     <string name="audio_expand_controls">@string/yv_audio_expand_controls</string>
+    <string name="audio_next_verse">@string/yv_audio_next_verse</string>
     <string name="audio_pause">@string/yv_audio_pause</string>
     <string name="audio_play">@string/yv_audio_play</string>
+    <string name="audio_playback_speed">@string/yv_audio_playback_speed</string>
+    <string name="audio_previous_verse">@string/yv_audio_previous_verse</string>
     <string name="audio_progress">@string/yv_audio_progress</string>
     <string name="audio_sleep_timer">@string/yv_audio_sleep_timer</string>
     <string name="audio_sleep_timer_off">@string/yv_audio_sleep_timer_off</string>
@@ -131,9 +134,9 @@
     <string name="untitled_serif_font_name">@string/yv_untitled_serif_font_name</string>
     <string name="verse_of_the_day">@string/yv_verse_of_the_day</string>
     <string name="version_unavailable_auto_selected_message">@string/yv_version_unavailable_auto_selected_message</string>
+    <string name="versions_in_languages">@string/yv_versions_in_languages</string>
     <string name="versions_load_error">@string/yv_versions_load_error</string>
     <string name="versions_statistics">@string/yv_versions_statistics</string>
-    <string name="widget_bible_app">@string/yv_widget_bible_app</string>
     <string name="widget_copyright">@string/yv_widget_copyright</string>
     <string name="youversion_logo">@string/yv_youversion_logo</string>
 </resources>

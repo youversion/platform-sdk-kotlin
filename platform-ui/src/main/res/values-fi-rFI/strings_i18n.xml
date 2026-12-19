@@ -89,7 +89,6 @@
     <string name="yv_version_unavailable_auto_selected_message">Aiemmin valitsemasi Raamatun versio ei ole saatavilla. Vaihda toiseen.</string>
     <string name="yv_versions_load_error">Versioita ei voitu latata. Tarkista yhteytesi ja yritä uudelleen.</string>
     <string name="yv_versions_statistics">%1$s versiota %2$s kielellä</string>
-    <string name="yv_widget_bible_app">Raamattusovellus</string>
     <string name="yv_widget_copyright">Tekijänoikeus</string>
     <string name="yv_youversion_logo">YouVersion-logo</string>
 </resources>

@@ -97,7 +97,6 @@
     <string name="yv_version_unavailable_auto_selected_message">De Bijbelvertaling die je eerder had gekozen, is niet beschikbaar. Kies alsjeblieft een andere.</string>
     <string name="yv_versions_load_error">Vertalingen konden niet worden geladen. Controleer je verbinding en probeer het opnieuw.</string>
     <string name="yv_versions_statistics">%1$s vertalingen in %2$s talen</string>
-    <string name="yv_widget_bible_app">Bijbel App</string>
     <string name="yv_widget_copyright">Copyright</string>
     <string name="yv_youversion_logo">YouVersion-logo</string>
 </resources>

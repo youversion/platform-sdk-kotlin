@@ -119,7 +119,6 @@
     <string name="yv_version_unavailable_auto_selected_message">Ụdị nsụgharị Akwụkwọ Nsọ ị họpụtarà na mbụ adịghị adị. Biko gbanwee gaa na ọzọ.</string>
     <string name="yv_versions_load_error">Àpụghị ibugolite ụdị-nsụgharị-gasị. Lelee njikọ ịntanetị gị wee nwaa ọzọ.</string>
     <string name="yv_versions_statistics">%1$s Ụdị-Nsụgharị-Gasị na %2$s Asụsụ-Gasị</string>
-    <string name="yv_widget_bible_app">Ngwá Baịbụl</string>
     <string name="yv_widget_copyright">Ikike</string>
     <string name="yv_youversion_logo">Logò YouVersion</string>
 </resources>
