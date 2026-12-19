@@ -101,7 +101,6 @@
     <string name="yv_version_unavailable_auto_selected_message">Den tidligere valgte bibelutgaven er ikke tilgjengelig. Bytt til en annen.</string>
     <string name="yv_versions_load_error">Kunne ikke laste utgaver. Sjekk tilkoblingen og prøv igjen.</string>
     <string name="yv_versions_statistics">%1$s utgaver på %2$s språk</string>
-    <string name="yv_widget_bible_app">Bibelappen</string>
     <string name="yv_widget_copyright">Opphavsrett</string>
     <string name="yv_youversion_logo">YouVersion-logo</string>
 </resources>

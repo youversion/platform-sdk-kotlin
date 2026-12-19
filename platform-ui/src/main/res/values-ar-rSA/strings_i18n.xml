@@ -102,7 +102,6 @@
     <string name="yv_version_unavailable_auto_selected_message">إصدار الكتاب المقدس الذي حددته سابقاً غير متاح. يرجى التبديل إلى إصدار آخر.</string>
     <string name="yv_versions_load_error">تعذّر تحميل الإصدارات. تحقق من اتصالك وحاول مجددًا.</string>
     <string name="yv_versions_statistics">%1$s إصدار بـ %2$s لغة</string>
-    <string name="yv_widget_bible_app">تطبيق الكتاب المقدس</string>
     <string name="yv_widget_copyright">حقوق النشر</string>
     <string name="yv_youversion_logo">شعار YouVersion</string>
 </resources>

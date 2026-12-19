@@ -12,8 +12,11 @@
     <string name="yv_audio_collapse_controls">Collapse audio controls</string>
     <string name="yv_audio_dramatized_narrator">%1$s (Dramatized)</string>
     <string name="yv_audio_expand_controls">Expand audio controls</string>
+    <string name="yv_audio_next_verse">Next verse</string>
     <string name="yv_audio_pause">Pause</string>
     <string name="yv_audio_play">Play</string>
+    <string name="yv_audio_playback_speed">Playback speed</string>
+    <string name="yv_audio_previous_verse">Previous verse</string>
     <string name="yv_audio_progress">Playback progress</string>
     <string name="yv_audio_sleep_timer">Sleep Timer</string>
     <string name="yv_audio_sleep_timer_off">Off</string>
@@ -61,6 +64,10 @@
     <string name="yv_increase_font_size_aria_label">Increase font size</string>
     <string name="yv_inter_font_name">Inter</string>
     <string name="yv_language">Language</string>
+    <plurals name="yv_languages_count">
+        <item quantity="one">%1$s Language</item>
+        <item quantity="other">%1$s Languages</item>
+    </plurals>
     <string name="yv_learn_more">Learn more</string>
     <string name="yv_loading">Loading</string>
     <string name="yv_maybe_later">Maybe Later</string>
@@ -131,9 +138,13 @@
     <string name="yv_untitled_serif_font_name">Untitled Serif</string>
     <string name="yv_verse_of_the_day">Verse of the Day</string>
     <string name="yv_version_unavailable_auto_selected_message">Your previously selected Bible version is unavailable. Please switch to another one.</string>
+    <plurals name="yv_versions_count">
+        <item quantity="one">%1$s Version</item>
+        <item quantity="other">%1$s Versions</item>
+    </plurals>
+    <string name="yv_versions_in_languages">%1$s in %2$s</string>
     <string name="yv_versions_load_error">Couldn\'t load versions. Check your connection and try again.</string>
     <string name="yv_versions_statistics">%1$s Versions in %2$s Languages</string>
-    <string name="yv_widget_bible_app">Bible App</string>
     <string name="yv_widget_copyright">Copyright</string>
     <string name="yv_youversion_logo">YouVersion Logo</string>
 </resources>

@@ -100,7 +100,6 @@
     <string name="yv_version_unavailable_auto_selected_message">Den bibelöversättning du tidigare valt är inte tillgänglig. Byt till en annan.</string>
     <string name="yv_versions_load_error">Det gick inte att läsa in översättningar. Kontrollera din anslutning och försök igen.</string>
     <string name="yv_versions_statistics">%1$s översättningar på %2$s språk</string>
-    <string name="yv_widget_bible_app">Bibelappen</string>
     <string name="yv_widget_copyright">Upphovsrätt</string>
     <string name="yv_youversion_logo">YouVersions logotyp</string>
 </resources>

@@ -98,7 +98,6 @@
     <string name="yv_version_unavailable_auto_selected_message">你先前選擇的聖經譯本無法使用。請切換至其他譯本。</string>
     <string name="yv_versions_load_error">無法載入版本。請檢查您的連線並重試。</string>
     <string name="yv_versions_statistics">%1$s 個譯本，共 %2$s 種語言</string>
-    <string name="yv_widget_bible_app">聖經軟體</string>
     <string name="yv_widget_copyright">版權</string>
     <string name="yv_youversion_logo">YouVersion 標識</string>
 </resources>

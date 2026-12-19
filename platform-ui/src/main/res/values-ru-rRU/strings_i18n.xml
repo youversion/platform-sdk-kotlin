@@ -98,7 +98,6 @@
     <string name="yv_version_unavailable_auto_selected_message">Ранее выбранный перевод Библии недоступен. Пожалуйста, переключитесь на другой.</string>
     <string name="yv_versions_load_error">Не удалось загрузить переводы. Проверьте подключение и попробуйте снова.</string>
     <string name="yv_versions_statistics">Переводов: %1$s на языках: %2$s</string>
-    <string name="yv_widget_bible_app">Приложение Библия</string>
     <string name="yv_widget_copyright">Авторские права</string>
     <string name="yv_youversion_logo">Логотип YouVersion</string>
 </resources>

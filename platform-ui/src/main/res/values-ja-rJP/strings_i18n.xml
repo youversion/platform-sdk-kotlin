@@ -90,7 +90,6 @@
     <string name="yv_version_unavailable_auto_selected_message">以前に選択した聖書の訳は利用できません。別の訳に切り替えてください。</string>
     <string name="yv_versions_load_error">訳を読み込めませんでした。接続を確認して、もう一度お試しください。</string>
     <string name="yv_versions_statistics">%1$s 訳、 %2$s 言語</string>
-    <string name="yv_widget_bible_app">聖書アプリ</string>
     <string name="yv_widget_copyright">著作権</string>
     <string name="yv_youversion_logo">YouVersionのロゴ</string>
 </resources>
