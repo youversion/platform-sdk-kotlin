@@ -14,7 +14,7 @@ runs:
       run: |
         {
           grep -E '^(robolectric|compileSdk|targetSdk) =' gradle/libs.versions.toml
-          { grep -rhoE --include='*.kt' 'sdk = \[[0-9, ]+\]' platform-*/src examples/*/src || test "$?" -eq 1; } | sort -u
+          { grep -rhoE --include='*.kt' 'sdk = \[[^]]+\]' platform-*/src examples/*/src || test "$?" -eq 1; } | sort -u
         } | sha256sum | cut -c1-16 | sed 's/^/hash=/' >> "$GITHUB_OUTPUT"
 
     - name: Cache Robolectric Android runtime jars
