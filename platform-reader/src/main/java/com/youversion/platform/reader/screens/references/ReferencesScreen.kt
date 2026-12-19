@@ -67,25 +67,22 @@ internal fun ReferencesScreen(
 
     LaunchedEffect(state.expandedBookCode) {
         if (state.isSearchActive) return@LaunchedEffect
-        state.expandedBookCode?.let { expandedBookCode ->
-            val bookIndex = state.referenceRows.indexOfFirst { it.bookCode == expandedBookCode }
+        state.expandedBookIndex?.let { bookIndex ->
             // There are 2 items for each book (header and chapters)
             val listIndex = bookIndex * 2
 
-            if (bookIndex >= 0) {
-                val lastVisibleIndex =
-                    lazyListState.layoutInfo.visibleItemsInfo
-                        .lastOrNull()
-                        ?.index
-                if (shouldAnimateScrollTo) {
-                    if (lastVisibleIndex != null && lastVisibleIndex - listIndex < 4) {
-                        delay(450.milliseconds)
-                        lazyListState.animateScrollToItem(listIndex)
-                    }
-                } else {
-                    shouldAnimateScrollTo = true
-                    lazyListState.scrollToItem(listIndex)
+            val lastVisibleIndex =
+                lazyListState.layoutInfo.visibleItemsInfo
+                    .lastOrNull()
+                    ?.index
+            if (shouldAnimateScrollTo) {
+                if (lastVisibleIndex != null && lastVisibleIndex - listIndex < 4) {
+                    delay(450.milliseconds)
+                    lazyListState.animateScrollToItem(listIndex)
                 }
+            } else {
+                shouldAnimateScrollTo = true
+                lazyListState.scrollToItem(listIndex)
             }
         }
     }

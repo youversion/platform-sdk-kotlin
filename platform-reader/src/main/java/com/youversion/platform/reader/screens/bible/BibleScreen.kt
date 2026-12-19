@@ -268,9 +268,7 @@ internal fun BibleScreen(
     // The chapter is held out of sight between laying out and the target being placed, so the frame it spends at
     // the top is never seen. Swift hides its own text the same way while a verse scroll is pending.
     val isScrollPending =
-        state.scrollTargetReference?.let { target ->
-            chapterBlocks?.loadingPhase == BibleTextLoadingPhase.SUCCESS && state.bibleReference.contains(target)
-        } == true
+        chapterBlocks?.loadingPhase == BibleTextLoadingPhase.SUCCESS && state.isScrollTargetInChapter
 
     LaunchedEffect(state.scrollTargetReference, chapterBlocks?.loadingPhase) {
         val target = state.scrollTargetReference ?: return@LaunchedEffect
@@ -279,7 +277,7 @@ internal fun BibleScreen(
         // A target the load never reached is left staged rather than consumed. A chapter that failed renders no
         // verses, so a later successful reload of it is the search result finally landing, not a scroll back to
         // somewhere the reader had moved on from; moving off the chapter drops the target in the view model.
-        if (blocks.loadingPhase != BibleTextLoadingPhase.SUCCESS || !state.bibleReference.contains(target)) {
+        if (blocks.loadingPhase != BibleTextLoadingPhase.SUCCESS || !state.isScrollTargetInChapter) {
             return@LaunchedEffect
         }
         // Jumped to rather than animated, so the reference is simply where the chapter opens instead of
@@ -505,7 +503,7 @@ internal fun BibleScreen(
                                 item {
                                     Spacer(modifier = Modifier.height(32.dp))
                                     val isHeaderVisible =
-                                        state.bookName.isNotEmpty() && !(isShowingIntro && hasIntroOwnTitle)
+                                        state.hasBookName && !(isShowingIntro && hasIntroOwnTitle)
                                     if (isHeaderVisible) {
                                         Text(
                                             text = state.bookName,

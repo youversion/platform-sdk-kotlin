@@ -88,12 +88,6 @@
     <ID>CommentInFunctionBody:BibleScreen.kt:// when it is dismissed after a deep link the reader has yet to process. Everything else settles on the resume,</ID>
     <ID>CommentInFunctionBody:BibleScreen.kt:// which reads the permission both routes persist before the reader can resume: a grant applies the pending</ID>
     <ID>CommentInFunctionBody:ReferencesScreen.kt:// There are 2 items for each book (header and chapters)</ID>
-    <ID>ComposableDerivesState:BibleReaderSearchSheet.kt:state.filteredResults.isEmpty()</ID>
-    <ID>ComposableDerivesState:BibleReaderSearchSheet.kt:state.nextPageToken.isNullOrEmpty()</ID>
-    <ID>ComposableDerivesState:BibleReaderSearchSheet.kt:state.results.isEmpty()</ID>
-    <ID>ComposableDerivesState:BibleScreen.kt:state.bibleReference.contains(target)</ID>
-    <ID>ComposableDerivesState:BibleScreen.kt:state.bookName.isNotEmpty()</ID>
-    <ID>ComposableDerivesState:ReferencesScreen.kt:state.referenceRows.indexOfFirst { it.bookCode == expandedBookCode }</ID>
     <ID>ComposableParamOrder:BibleReader.kt:@Composable public fun BibleReader</ID>
     <ID>ComposableParamOrder:BibleScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable internal fun BibleScreen</ID>
     <ID>CompositionLocalAllowlist:ReaderLyrics.kt:/** Called each time the Lyrics text composes, so a test can count how often it does. */ internal val LocalLyricsTextCompositionObserver = staticCompositionLocalOf&lt;(() -&gt; Unit)?&gt; { null }</ID>

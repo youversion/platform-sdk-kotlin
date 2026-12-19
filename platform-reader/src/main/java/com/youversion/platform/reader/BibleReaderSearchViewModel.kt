@@ -348,6 +348,14 @@ internal class BibleReaderSearchViewModel(
                     null -> results
                     else -> results.filter { searchVersion?.book(it.bookUSFM)?.canon == canonFilter.canon }
                 }
+
+        /** Whether the search found nothing at all. */
+        val hasNoResults: Boolean
+            get() = results.isEmpty()
+
+        /** Whether the canon filter leaves no result and no further page could add one. */
+        val hasNoMatchingResults: Boolean
+            get() = filteredResults.isEmpty() && nextPageToken.isNullOrEmpty()
     }
 
     /**

@@ -234,7 +234,7 @@ internal fun BibleReaderSearchSheet(
                 }
 
                 SearchStatus.COMPLETED -> {
-                    if (state.results.isEmpty()) {
+                    if (state.hasNoResults) {
                         SearchMessage(
                             imageVector = Icons.Default.Search,
                             message = stringResource(UiR.string.no_bible_search_results),
@@ -245,7 +245,7 @@ internal fun BibleReaderSearchSheet(
                             onCanonFilterChange = onCanonFilterChange,
                         )
 
-                        if (state.filteredResults.isEmpty() && state.nextPageToken.isNullOrEmpty()) {
+                        if (state.hasNoMatchingResults) {
                             SearchMessage(
                                 imageVector = Icons.Default.Search,
                                 message = stringResource(UiR.string.no_bible_search_results),

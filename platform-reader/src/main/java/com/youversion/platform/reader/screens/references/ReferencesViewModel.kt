@@ -60,6 +60,13 @@ internal class ReferencesViewModel(
         val isSearchActive: Boolean
             get() = searchQuery.isNotBlank()
 
+        /**
+         * The position in [referenceRows] of the expanded book, or `null` when no book is expanded or the expanded
+         * book is not listed.
+         */
+        val expandedBookIndex: Int?
+            get() = referenceRows.indexOfFirst { it.bookCode == expandedBookCode }.takeIf { it >= 0 }
+
         val filteredReferenceRows: List<ReferenceRow>
             get() =
                 if (searchQuery.isBlank()) {
