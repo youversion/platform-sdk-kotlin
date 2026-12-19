@@ -353,7 +353,7 @@ detekt is on 2.0.0-alpha.7 because the last stable release, 1.23.8, targets Kotl
 Besides detekt's own rules, `config/detekt/detekt.yml` turns on:
 
 - The `Compose` rules from [compose-rules](https://mrmans0n.github.io/compose-rules/rules/), which check Google's Compose API guidelines, such as a `modifier` parameter on every component and no ViewModels passed to child composables. compose-rules is pinned in `gradle/libs.versions.toml` to the release built against our detekt version; move both together.
-- The `coroutines` rules `InjectDispatcher` and `GlobalCoroutineUsage`: a class takes its `CoroutineDispatcher` as a constructor parameter instead of naming `Dispatchers.IO` or `Dispatchers.Default`, and nothing launches in `GlobalScope`. `InjectDispatcher` needs type resolution, so only `./gradlew detekt` runs it, not `:detekt-rules:test`.
+- The `coroutines` rules `InjectDispatcher` and `GlobalCoroutineUsage`: a class takes its `CoroutineDispatcher` as a constructor parameter instead of naming `Dispatchers.IO` or `Dispatchers.Default`, and nothing launches in `GlobalScope`. `InjectDispatcher` needs type resolution, which `./gradlew detekt` and `DetektConfigTest` use.
 
 The `youversion` rules live in `detekt-rules`:
 

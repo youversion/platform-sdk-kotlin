@@ -66,11 +66,12 @@ class DetektConfigTest {
     }
 
     @Test
-    fun composeRulesAndGlobalCoroutineUsage_checkEveryModule() {
+    fun composeAndCoroutineRules_checkEveryModule() {
         writeInEachModule(
             "Probe.kt",
             """
             import androidx.compose.runtime.Composable
+            import kotlinx.coroutines.Dispatchers
             import kotlinx.coroutines.GlobalScope
             import kotlinx.coroutines.launch
 
@@ -83,12 +84,22 @@ class DetektConfigTest {
                 GlobalScope.launch {}
             }
 
+            val dispatcher = Dispatchers.IO
+
             """.trimIndent(),
         )
+        File(projectDir.root, "stubs/Dispatchers.kt").apply {
+            parentFile.mkdirs()
+            writeText(
+                "package kotlinx.coroutines\n\nabstract class CoroutineDispatcher\n\n" +
+                    "object Dispatchers {\n    val IO: CoroutineDispatcher = TODO()\n}\n",
+            )
+        }
 
         val everyModule = setOf("platform-ui", "platform-reader", "platform-core", "examples")
         assertEquals(everyModule, modulesReporting("ModifierMissing"))
         assertEquals(everyModule, modulesReporting("GlobalCoroutineUsage"))
+        assertEquals(everyModule, modulesReporting("InjectDispatcher"))
     }
 
     private fun writeInEachModule(
@@ -108,9 +119,8 @@ class DetektConfigTest {
             .filter { it.ruleInstance.id == ruleId }
             .map {
                 it.location.path
+                    .getName(0)
                     .toString()
-                    .removePrefix("${projectDir.root}/")
-                    .substringBefore("/")
             }.toSet()
 
     private fun issues(): List<Issue> {

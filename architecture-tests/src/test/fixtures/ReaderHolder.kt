@@ -1,7 +1,7 @@
 package probe
 
-import android.content.Context
+import android.content.res.Resources
 
 internal class ReaderHolder(
-    private val context: Context,
+    private val resources: Resources,
 ) : ScreenHolder()

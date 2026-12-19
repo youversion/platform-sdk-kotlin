@@ -55,7 +55,13 @@ class ArchitectureTest {
     @Test
     fun readerComposablesImportNoApiClientsOrRepositories() {
         assertComposablesImportNoApiClientsOrRepositories(
-            Konsist.scopeFromProduction().slice { it.projectPath.startsWith("/platform-reader/src/") },
+            Konsist.scopeFromProduction().slice {
+                it.projectPath
+                    .replace(
+                        '\\',
+                        '/',
+                    ).startsWith("/platform-reader/src/")
+            },
         )
     }
 

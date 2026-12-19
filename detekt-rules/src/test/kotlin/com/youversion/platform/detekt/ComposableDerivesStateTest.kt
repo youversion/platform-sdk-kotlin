@@ -147,10 +147,12 @@ class ComposableDerivesStateTest {
                     class State(val notes: List<Note> = emptyList()) : List<Note> by notes {
                         val isReady: Boolean get() = notes.isNotEmpty()
                     }
+
+                    class StateMachineState(val notes: List<Note> = emptyList())
                 }
 
                 @Composable
-                fun Screen(state: State, counted: Counted.State, other: Other, plain: Plain.State) {
+                fun Screen(state: State, counted: Counted.State, playback: Counted.StateMachineState, other: Other, plain: Plain.State) {
                     audit(counted.size)
                     Sheet(shows = counted.isEmpty())
                     Sheet(shows = Note() in counted)
@@ -163,6 +165,7 @@ class ComposableDerivesStateTest {
                     val verses = state.selectedVerses
                     audit(verses.size)
                     audit(other.notes.size)
+                    audit(playback.notes.size)
                     audit(plain.notes.size)
                     val count by remember { derivedStateOf { 1 } }
                     audit(listOf(count).size)
