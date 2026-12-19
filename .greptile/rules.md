@@ -61,7 +61,3 @@ Apply this rule only to files under `platform-*/src/main/**`, `build-logic/src/m
 ## Test what a narrowing lets through
 
 Apply this rule only to files under `build-logic/**`, `config/**`, `detekt-rules/**`, `scripts/**`, and `platform-*/src/main/**`. A change that narrows a pattern, adds an exclusion, or skips a case, such as a tighter regex, a skipped directory, an ignored string type, or an allowed name, comes with a test that puts the excluded thing somewhere that must still be checked. Flag a narrowing whose tests cover only the case it targeted. For example, narrowing a `compose` match to skip the prose "Jetpack Compose" needs a test that `androidx.activity:activity-compose` in a `platform-core` dependency still fails.
-
-## Swift parity line
-
-The PR body's **Swift parity** line is filled in. Flag a PR body whose Swift parity line is empty or still the template comment, or that states a divergence from platform-sdk-swift without naming the level that wins from the parity order in `AGENTS.md`: correctness or security, accessibility, or Android convention. Greptile cannot read the Swift repo, so check only this line, not whether the Swift code matches.

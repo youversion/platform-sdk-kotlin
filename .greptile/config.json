@@ -73,15 +73,6 @@
       ],
       "severity": "high",
       "enabled": true
-    },
-    {
-      "id": "swift-parity-line",
-      "rule": "The PR body's Swift parity line is filled in. Flag a PR body whose Swift parity line is empty or still the template comment, or that states a divergence from platform-sdk-swift without naming the level that wins from the parity order in AGENTS.md: correctness or security, accessibility, or Android convention. Greptile cannot read the Swift repo, so check only this line, not whether the Swift code matches.",
-      "scope": [
-        "**"
-      ],
-      "severity": "low",
-      "enabled": true
     }
   ],
   "ignorePatterns": [
