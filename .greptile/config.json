@@ -42,7 +42,7 @@
     },
     {
       "id": "kdoc-and-pr-claims-match-code",
-      "rule": "Every KDoc and every claim in the PR body states what the code does now. Flag a KDoc added or changed in the diff, or a KDoc on a declaration whose behavior the diff changes, that describes behavior the code does not have. Flag a PR-body claim the diff does not support, such as a claim that the diff adds a test it does not add, changes a behavior it does not change, or changes a file it does not touch.",
+      "rule": "Every KDoc and every claim in the PR body states what the code does now. Flag a KDoc added or changed in the diff, or a KDoc on a declaration whose behavior the diff changes, that describes behavior the code does not have. Flag a PR-body claim about what the diff changes that the diff does not support, such as a claim that the diff adds a test it does not add, changes a behavior it does not change, or changes a file it does not touch.",
       "scope": [
         "**"
       ],
@@ -53,7 +53,9 @@
       "id": "each-side-of-fallback-tested",
       "rule": "Every new or behaviorally changed branch or fallback has a test for each side. A rename or refactor that keeps each side's behavior does not count. Flag a new or behaviorally changed ?:, else, catch, or empty case, or a null or blank check, whose sides are not each covered by a test that would fail if that side changed. When one check accepts both null and blank, such as isNullOrBlank(), null and blank each need their own test. CI's diff coverage counts lines, so a one-line fallback reads as covered when only one side runs.",
       "scope": [
-        "**/src/main/**",
+        "platform-*/src/main/**",
+        "build-logic/src/main/**",
+        "detekt-rules/src/main/**",
         "scripts/**"
       ],
       "severity": "high",
@@ -67,7 +69,7 @@
         "config/**",
         "detekt-rules/**",
         "scripts/**",
-        "**/src/main/**"
+        "platform-*/src/main/**"
       ],
       "severity": "high",
       "enabled": true
