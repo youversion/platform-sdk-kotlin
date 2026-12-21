@@ -139,7 +139,7 @@ internal class BibleReaderSearchViewModel(
             _state.value.searchVersion
                 ?.languageTag
                 ?.takeIf { it.isNotBlank() }
-                ?: Locale(Locale.getDefault().language).toLanguageTag()
+                ?: Locale.getDefault().toLanguageTag().substringBefore('-')
 
         _state.update {
             it.copy(

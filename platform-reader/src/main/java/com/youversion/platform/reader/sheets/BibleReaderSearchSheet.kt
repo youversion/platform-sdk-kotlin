@@ -674,8 +674,9 @@ private fun SearchResult(
     onRequestResultText: (BibleReference) -> Unit,
     onSelectResult: (BibleReference) -> Unit,
 ) {
+    val requestResultText by rememberUpdatedState(onRequestResultText)
     LaunchedEffect(reference) {
-        onRequestResultText(reference)
+        requestResultText(reference)
     }
 
     Row(
