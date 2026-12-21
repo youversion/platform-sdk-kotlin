@@ -85,10 +85,6 @@
     <ID>CommentInFunctionBody:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$// through a single session id, which names a whole set and so cannot match a partial one. An access token</ID>
     <ID>CommentInFunctionBody:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$// through the internal overload, so the in-memory version listings — which were filtered using</ID>
     <ID>CommentInFunctionBody:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$// when storage holds that same session. Each is compared against its own stored counterpart rather than</ID>
-    <ID>InjectDispatcher:BibleHighlightsRepository.kt:BibleHighlightsRepository$Unconfined</ID>
-    <ID>InjectDispatcher:BibleVersionFileCache.kt:BibleVersionFileCache$IO</ID>
-    <ID>InjectDispatcher:BibleVersionFileCache.kt:BibleVersionPersistentCache$IO</ID>
-    <ID>InjectDispatcher:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$Default</ID>
     <ID>PropertiesBeforeFunctions:BibleContentResponse.kt:internal val HttpResponse.allowsCaching: Boolean get() = cacheControlDirectives.none { val name = it.substringBefore('=').lowercase() name == "no-cache" || name == "no-store" }</ID>
     <ID>PropertiesBeforeFunctions:BibleContentResponse.kt:private val HttpResponse.cacheControlDirectives: List&lt;String&gt; get() = headers[HttpHeaders.CacheControl]?.split(',')?.map { it.trim() } ?: emptyList()</ID>
     <ID>PropertiesBeforeFunctions:BibleVersion.kt:BibleVersion$public val bookUSFMs: List&lt;String&gt; get() = books?.let { it.mapNotNull { book -&gt; book.usfm } } ?: emptyList()</ID>
@@ -100,9 +96,6 @@
     <ID>PropertiesBeforeFunctions:EndpointExtensions.kt:/** Ranges past the tenth have no distinct quality value left below them, so they are dropped. */ private const val MAX_RANGES = 10</ID>
     <ID>PropertiesBeforeFunctions:LanguageRepository.kt:LanguageRepository$private var languageNames: Map&lt;String, String&gt; = emptyMap()</ID>
     <ID>PropertiesBeforeFunctions:LanguageRepository.kt:LanguageRepository$private var suggestedLanguageTags: List&lt;String&gt;? = null</ID>
-    <ID>PropertiesBeforeFunctions:PlatformCoreKoinComponent.kt:PlatformCoreKoinComponent$val bibleVersionRepository: BibleVersionRepository get() = get()</ID>
-    <ID>PropertiesBeforeFunctions:PlatformCoreKoinComponent.kt:PlatformCoreKoinComponent$val httpClient: HttpClient get() = get()</ID>
-    <ID>PropertiesBeforeFunctions:PlatformCoreKoinComponent.kt:PlatformCoreKoinComponent$val sessionRepository: SessionRepository get() = get()</ID>
     <ID>PropertiesBeforeFunctions:PlatformCoreKoinModules.kt:internal val PlatformCoreCacheKoinModule = module { single(named("memory")) { BibleVersionMemoryCache() } bind BibleVersionCache::class factory(named("temporary")) { BibleVersionTemporaryCache(get()) } bind BibleVersionCache::class factory(named("persistent")) { BibleVersionPersistentCache(get()) } bind BibleVersionCache::class }</ID>
     <ID>PropertiesBeforeFunctions:PlatformCoreKoinModules.kt:internal val PlatformCoreDomainKoinModule = module { single { BibleVersionRepository( memoryCache = get(named("memory")), temporaryCache = get(named("temporary")), persistentCache = get(named("persistent")), ) } single { BibleChapterRepository( memoryCache = get(named("memory")), temporaryCache = get(named("temporary")), persistentCache = get(named("persistent")), ) } single { BibleIntroRepository() } single { BibleHighlightsRepository() } factoryOf(::LanguageRepository) factoryOf(::SessionRepository) }</ID>
     <ID>PropertiesBeforeFunctions:PlatformCoreKoinModules.kt:internal val PlatformCoreKoinModule = module { single { Json { ignoreUnknownKeys = true } } single { HttpClient(get()) { install(ContentNegotiation) { json(get()) } install(HttpCache) { getOrNull&lt;Context&gt;()?.let { privateStorage(FileStorage(it.cacheDir)) } } defaultRequest { defaultRequestHeaders() } install(Logging) { logger = logger() level = LogLevel.INFO } } } }</ID>

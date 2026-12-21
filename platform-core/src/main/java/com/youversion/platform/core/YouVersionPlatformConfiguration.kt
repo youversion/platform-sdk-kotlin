@@ -13,7 +13,6 @@ import com.youversion.platform.core.utilities.exceptions.YouVersionNotConfigured
 import com.youversion.platform.core.utilities.koin.PlatformCoreKoinComponent
 import com.youversion.platform.core.utilities.koin.startCore
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -177,7 +176,7 @@ public object YouVersionPlatformConfiguration {
 
         // Sweep expired Bible content in the background on each launch.
         val bibleVersionRepository = PlatformCoreKoinComponent.bibleVersionRepository
-        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+        CoroutineScope(SupervisorJob() + PlatformCoreKoinComponent.backgroundDispatcher).launch {
             bibleVersionRepository.removeExpiredContent()
         }
     }

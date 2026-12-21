@@ -15,6 +15,7 @@ import com.youversion.platform.core.highlights.models.Highlight
 import com.youversion.platform.core.highlights.models.isSameHighlightColor
 import com.youversion.platform.core.notes.api.NoteChanges
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -143,9 +144,10 @@ private data class OperationOutcome(
  * one user's cached highlights cannot be read after a sign-out, sign-in, or account switch. Emissions are compared
  * against the session read at construction rather than the first emission, which can already be the new session.
  *
- * That collection is unconfined, so [reset] runs inline on the thread that published the change rather than on a
- * later dispatch. The clear is therefore part of the session change rather than something that trails it: no reader
- * can observe the new session while the cache still holds the previous one's highlights.
+ * That collection runs on [sessionChangeDispatcher]. On its default, [Dispatchers.Unconfined], [reset] runs inline on
+ * the thread that published the change rather than on a later dispatch. The clear is therefore part of the session
+ * change rather than something that trails it: no reader can observe the new session while the cache still holds the
+ * previous one's highlights.
  */
 public class BibleHighlightsRepository internal constructor(
     private val api: HighlightsApi = HighlightsEndpoints,
@@ -154,6 +156,7 @@ public class BibleHighlightsRepository internal constructor(
     private val currentSessionId: () -> String? = { YouVersionApi.currentSessionId },
     sessionIdChanges: Flow<String?> =
         YouVersionPlatformConfiguration.configState.map { currentSessionId() },
+    sessionChangeDispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
 ) {
     /**
      * Test-only constructor exposing just the [api] dependency so consumer-module tests can supply a mock while the
@@ -205,7 +208,7 @@ public class BibleHighlightsRepository internal constructor(
 
     init {
         var previousSessionId = currentSessionId()
-        scope.launch(Dispatchers.Unconfined) {
+        scope.launch(sessionChangeDispatcher) {
             sessionIdChanges.collect { sessionId ->
                 if (previousSessionId != sessionId) {
                     previousSessionId = sessionId

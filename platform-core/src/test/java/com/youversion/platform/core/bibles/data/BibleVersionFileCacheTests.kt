@@ -2,6 +2,7 @@ package com.youversion.platform.core.bibles.data
 
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.bibles.models.BibleVersion
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.SerializationException
 import java.io.File
@@ -20,7 +21,7 @@ private class TestBibleVersionFileCache(
     override val rootDir: File,
     isExpiring: Boolean = false,
     now: () -> Long = System::currentTimeMillis,
-) : BibleVersionFileCache(isExpiring, now)
+) : BibleVersionFileCache(isExpiring, Dispatchers.IO, now)
 
 class BibleVersionFileCacheTests {
     private lateinit var tempDir: File
