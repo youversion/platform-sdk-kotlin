@@ -313,7 +313,7 @@ class BibleReaderTests {
         try {
             setReaderContent()
 
-            composeTestRule.onNodeWithContentDescription("Fonts & Settings").performClick()
+            composeTestRule.onNodeWithContentDescription("More").performClick()
             composeTestRule.onNodeWithText("Fonts & Settings").performClick()
             composeTestRule.onNodeWithTag("font_display_button").performClick()
 

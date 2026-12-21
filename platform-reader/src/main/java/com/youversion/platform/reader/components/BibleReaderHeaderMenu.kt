@@ -34,7 +34,7 @@ internal fun BibleReaderHeaderDropdownMenu(
         }) {
             Icon(
                 imageVector = MoreIcon,
-                contentDescription = stringResource(UiR.string.font_and_settings),
+                contentDescription = stringResource(UiR.string.more_menu_aria_label),
             )
         }
         DropdownMenu(
