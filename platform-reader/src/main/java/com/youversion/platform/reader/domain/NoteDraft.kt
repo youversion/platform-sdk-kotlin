@@ -77,8 +77,11 @@ internal data class NoteDraft(
      * Whether Save can run: always for a new note, which may save the passage alone, and for a saved note only once a
      * field changed, without emptying text the server requires.
      */
-    val canSave: Boolean
+    val isSaveAllowed: Boolean
         get() = !isBusy && (editingNote == null || (hasChanges && (content.isNotEmpty() || !hasTextChanges)))
+
+    private val status: NoteStatus
+        get() = if (isPublic) NoteStatus.PUBLIC else NoteStatus.PRIVATE
 
     /**
      * This draft with the given note fields, under a new [requestId] when any of them changed. A color that matches
@@ -132,9 +135,6 @@ internal data class NoteDraft(
                 },
             status = status.takeIf { hasVisibilityChanges },
         )
-
-    private val status: NoteStatus
-        get() = if (isPublic) NoteStatus.PUBLIC else NoteStatus.PRIVATE
 
     /** This draft editing [note], with its text, visibility, and color loaded and any unsaved changes replaced. */
     fun editing(note: Note): NoteDraft =

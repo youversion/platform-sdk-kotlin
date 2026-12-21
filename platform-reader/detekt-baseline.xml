@@ -2,15 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>BooleanPropertyNaming:BibleReaderHeaderMenu.kt:var expanded by remember { mutableStateOf(false) }</ID>
-    <ID>BooleanPropertyNaming:BibleReaderSearchSheet.kt:val selected = filter == canonFilter</ID>
-    <ID>BooleanPropertyNaming:BibleReaderViewModel.kt:BibleReaderViewModel$val canWriteNotes = isSignedIn() &amp;&amp; hasWriteNotesPermission()</ID>
-    <ID>BooleanPropertyNaming:BibleReaderViewModel.kt:BibleReaderViewModel.State$val showCopyright: Boolean = false</ID>
-    <ID>BooleanPropertyNaming:BibleReaderViewModel.kt:BibleReaderViewModel.State$val showDataExchangeConfirmation: Boolean = false</ID>
-    <ID>BooleanPropertyNaming:BibleReaderViewModel.kt:BibleReaderViewModel.State$val showVerseActionSheet: Boolean = false</ID>
-    <ID>BooleanPropertyNaming:BibleScreen.kt:val wasBrowserNeverOpened = result == null || result.status == DataExchangeStatus.NotStarted</ID>
-    <ID>BooleanPropertyNaming:BibleScreen.kt:var showSignInError by rememberSaveable { mutableStateOf(false) }</ID>
-    <ID>BooleanPropertyNaming:NoteDraft.kt:NoteDraft$/** * Whether Save can run: always for a new note, which may save the passage alone, and for a saved note only once a * field changed, without emptying text the server requires. */ val canSave: Boolean get() = !isBusy &amp;&amp; (editingNote == null || (hasChanges &amp;&amp; (content.isNotEmpty() || !hasTextChanges)))</ID>
     <ID>CommentInFunctionBody:BibleReader.kt:// Collected rather than read off the view model, so the screen appears once the version loads</ID>
     <ID>CommentInFunctionBody:BibleReader.kt:// instead of staying blank for a reader who opened it before the load finished.</ID>
     <ID>CommentInFunctionBody:BibleReaderFontSettingsSheet.kt:// (0 / 1 / 2 → 1 / 3 / 5 dp) rather than the raw fraction — matches Swift's control</ID>
@@ -97,13 +88,6 @@
     <ID>ModifierClickableOrder:BibleReaderBanner.kt:clickable( interactionSource = null, indication = null, onClick = {}, )</ID>
     <ID>ModifierClickableOrder:BibleReaderFontSettingsSheet.kt:clickable( interactionSource = null, enabled = true, indication = ripple(color = { colorScheme.foreground }), onClick = onClick, )</ID>
     <ID>ModifierWithoutDefault:ReaderLyrics.kt:modifier: Modifier</ID>
-    <ID>PropertiesBeforeFunctions:BibleReaderNoteComposerSheet.kt:private val noteTimeRegex = Regex("""(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:?\d{2})?""")</ID>
-    <ID>PropertiesBeforeFunctions:BibleReaderRepository.kt:BibleReaderRepository$/** * A highlight change the reader requested that is waiting on the highlights permission, persisted so it outlives * the reader being recreated during the browser grant flow. Stamped on the way in with the session that asked for * it, and reads as absent under any other, so correctness does not depend on the clear having run. */ internal var highlightRequest: HighlightRequest? get() = highlightRequestState.value?.takeIf { it.belongsToCurrentSession() } set(value) { val stamped = value?.copy(sessionId = currentSessionId()) storage.putString(KEY_HIGHLIGHT_REQUEST, stamped?.let { Json.encodeToString(it) }) highlightRequestState.value = stamped }</ID>
-    <ID>PropertiesBeforeFunctions:BibleReaderRepository.kt:BibleReaderRepository$/** * Emits the current [highlightRequest] and every later change to it. Collect this instead of holding a copy: it is * cleared when the session changes, and a separately held copy would go stale. */ internal val highlightRequestChanges: StateFlow&lt;HighlightRequest?&gt; = highlightRequestState.asStateFlow()</ID>
-    <ID>PropertiesBeforeFunctions:BibleReaderRepository.kt:BibleReaderRepository$/** * Returns the last Bible reference that the Reader was viewing. */ var lastBibleReference: BibleReference? get() = storage .getStringOrNull(KEY_BIBLE_READER_REFERENCE) ?.let { Json.decodeFromString(it) } set(value) = storage .putString(KEY_BIBLE_READER_REFERENCE, value?.let { Json.encodeToString(it) })</ID>
-    <ID>PropertiesBeforeFunctions:BibleReaderSearchSheet.kt:@get:StringRes private val CanonFilter.label: Int get() = when (this) { CanonFilter.OLD_TESTAMENT -&gt; UiR.string.bible_search_filter_old_testament CanonFilter.NEW_TESTAMENT -&gt; UiR.string.bible_search_filter_new_testament CanonFilter.BOTH -&gt; UiR.string.bible_search_filter_both }</ID>
-    <ID>PropertiesBeforeFunctions:NoteDraft.kt:NoteDraft$private val status: NoteStatus get() = if (isPublic) NoteStatus.PUBLIC else NoteStatus.PRIVATE</ID>
-    <ID>PropertiesBeforeFunctions:SearchRepository.kt:SearchRepository$/** Newest first. */ val recentSearches: List&lt;String&gt; get() = storage .getStringOrNull(KEY_RECENT_SEARCHES) ?.let { runCatching { Json.decodeFromString&lt;List&lt;String&gt;&gt;(it) }.getOrNull() } .orEmpty()</ID>
     <ID>StateParam:BibleScreen.kt:state: State&lt;ReaderLyricsViewModel.State&gt;</ID>
     <ID>UndocumentedPublicClass:BibleReaderVerseAction.kt:BibleReaderVerseAction$Companion</ID>
     <ID>UndocumentedPublicClass:FontDefinitionProvider.kt:FontDefinitionProvider</ID>

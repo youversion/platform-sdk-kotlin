@@ -116,13 +116,13 @@ class BibleReaderViewModelTest {
         }
 
     @Test
-    fun `selecting verse sets showVerseActionSheet to true`() =
+    fun `selecting verse sets showsVerseActionSheet to true`() =
         runTest(testDispatcher) {
             val verseRef = BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 1, verse = 1)
 
             viewModel.onAction(BibleReaderViewModel.Action.OnVerseTap(verseRef))
 
-            assertTrue(viewModel.state.value.showVerseActionSheet)
+            assertTrue(viewModel.state.value.showsVerseActionSheet)
         }
 
     @Test
@@ -140,14 +140,14 @@ class BibleReaderViewModelTest {
         }
 
     @Test
-    fun `deselecting last verse sets showVerseActionSheet to false`() =
+    fun `deselecting last verse sets showsVerseActionSheet to false`() =
         runTest(testDispatcher) {
             val verseRef = BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 1, verse = 1)
 
             viewModel.onAction(BibleReaderViewModel.Action.OnVerseTap(verseRef))
             viewModel.onAction(BibleReaderViewModel.Action.OnVerseTap(verseRef))
 
-            assertFalse(viewModel.state.value.showVerseActionSheet)
+            assertFalse(viewModel.state.value.showsVerseActionSheet)
         }
 
     @Test
@@ -184,7 +184,7 @@ class BibleReaderViewModelTest {
                 viewModel.state.value.selectedVerses
                     .isEmpty(),
             )
-            assertFalse(viewModel.state.value.showVerseActionSheet)
+            assertFalse(viewModel.state.value.showsVerseActionSheet)
         }
 
     // ----- Copy & Share
@@ -218,7 +218,7 @@ class BibleReaderViewModelTest {
                 viewModel.state.value.selectedVerses
                     .contains(verseRef),
             )
-            assertTrue(viewModel.state.value.showVerseActionSheet)
+            assertTrue(viewModel.state.value.showsVerseActionSheet)
 
             viewModel.onAction(BibleReaderViewModel.Action.CopySelectedVerses)
 
@@ -226,7 +226,7 @@ class BibleReaderViewModelTest {
                 viewModel.state.value.selectedVerses
                     .isEmpty(),
             )
-            assertFalse(viewModel.state.value.showVerseActionSheet)
+            assertFalse(viewModel.state.value.showsVerseActionSheet)
         }
 
     @Test
@@ -269,7 +269,7 @@ class BibleReaderViewModelTest {
                 viewModel.state.value.selectedVerses
                     .isEmpty(),
             )
-            assertFalse(viewModel.state.value.showVerseActionSheet)
+            assertFalse(viewModel.state.value.showsVerseActionSheet)
         }
 
     @Test

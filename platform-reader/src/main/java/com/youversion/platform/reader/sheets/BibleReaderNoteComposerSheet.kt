@@ -94,6 +94,9 @@ import com.youversion.platform.ui.R as UiR
 
 private const val SAVED_NOTE_COLLAPSED_MAX_LINES = 6
 
+private val noteTimeRegex =
+    Regex("""(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:?\d{2})?""")
+
 /**
  * The notes composer for [draft]: its passage, a text field, a Private/Public control, the highlight colors in palette
  * order, and Cancel and Save. A draft opened from a verse indicator lists the notes already saved on its verse below,
@@ -214,7 +217,7 @@ internal fun BibleReaderNoteComposerSheet(
                 Spacer(modifier = Modifier.weight(1f))
                 Button(
                     onClick = onSave,
-                    enabled = draft.canSave,
+                    enabled = draft.isSaveAllowed,
                     colors =
                         ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.onBackground,
@@ -684,9 +687,6 @@ private fun NoteAge(createdMillis: Long) {
         modifier = Modifier.semantics { contentDescription = spokenAge },
     )
 }
-
-private val noteTimeRegex =
-    Regex("""(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:?\d{2})?""")
 
 /**
  * The epoch milliseconds of an ISO 8601 [text] the server sent, such as `2026-11-27T13:08:52.204Z`, with or without

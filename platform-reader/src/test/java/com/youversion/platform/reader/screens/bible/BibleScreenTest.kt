@@ -1188,7 +1188,7 @@ class BibleScreenTest {
             BibleReaderViewModel.State(
                 bibleReference = defaultReference,
                 bibleVersion = testVersion,
-                showVerseActionSheet = true,
+                showsVerseActionSheet = true,
                 selectedVerses = setOf(defaultReference),
                 highlightSwatches = paletteSwatches,
             )
@@ -1248,7 +1248,7 @@ class BibleScreenTest {
             BibleReaderViewModel.State(
                 bibleReference = defaultReference,
                 bibleVersion = testVersion,
-                showVerseActionSheet = true,
+                showsVerseActionSheet = true,
                 selectedVerses = setOf(defaultReference),
                 shouldStartSignIn = true,
             )
@@ -1399,9 +1399,9 @@ class BibleScreenTest {
             BibleReaderViewModel.State(
                 bibleReference = defaultReference,
                 bibleVersion = testVersion,
-                showVerseActionSheet = true,
+                showsVerseActionSheet = true,
                 selectedVerses = setOf(defaultReference),
-                showDataExchangeConfirmation = true,
+                showsDataExchangeConfirmation = true,
             )
         stubSuccessfulTextLoad()
         stubConfig(isSignedIn = true, isSignInEnabled = true)
@@ -1432,9 +1432,9 @@ class BibleScreenTest {
             BibleReaderViewModel.State(
                 bibleReference = defaultReference,
                 bibleVersion = testVersion,
-                showVerseActionSheet = true,
+                showsVerseActionSheet = true,
                 selectedVerses = setOf(defaultReference),
-                showDataExchangeConfirmation = true,
+                showsDataExchangeConfirmation = true,
             )
         stubSuccessfulTextLoad()
         stubConfig(isSignedIn = true, isSignInEnabled = true)
@@ -1544,12 +1544,12 @@ class BibleScreenTest {
     // region Verse Action Sheet
 
     @Test
-    fun `verse action sheet shows when showVerseActionSheet is true`() {
+    fun `verse action sheet shows when showsVerseActionSheet is true`() {
         stateFlow.value =
             BibleReaderViewModel.State(
                 bibleReference = defaultReference,
                 bibleVersion = testVersion,
-                showVerseActionSheet = true,
+                showsVerseActionSheet = true,
                 selectedVerses = setOf(BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 1, verse = 1)),
             )
         stubSuccessfulTextLoad()
@@ -1653,12 +1653,12 @@ class BibleScreenTest {
     }
 
     @Test
-    fun `verse action sheet is hidden when showVerseActionSheet is false`() {
+    fun `verse action sheet is hidden when showsVerseActionSheet is false`() {
         stateFlow.value =
             BibleReaderViewModel.State(
                 bibleReference = defaultReference,
                 bibleVersion = testVersion,
-                showVerseActionSheet = false,
+                showsVerseActionSheet = false,
                 selectedVerses = emptySet(),
             )
         stubSuccessfulTextLoad()
@@ -1682,7 +1682,7 @@ class BibleScreenTest {
             BibleReaderViewModel.State(
                 bibleReference = defaultReference,
                 bibleVersion = testVersion,
-                showVerseActionSheet = true,
+                showsVerseActionSheet = true,
                 selectedVerses = setOf(BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 1, verse = 1)),
             )
         stubSuccessfulTextLoad()
@@ -1735,7 +1735,7 @@ class BibleScreenTest {
             BibleReaderViewModel.State(
                 bibleReference = defaultReference,
                 bibleVersion = testVersion,
-                showVerseActionSheet = true,
+                showsVerseActionSheet = true,
                 selectedVerses = setOf(BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 1, verse = 1)),
             )
         stubVersionWithTappableVerse()
@@ -1763,7 +1763,7 @@ class BibleScreenTest {
             BibleReaderViewModel.State(
                 bibleReference = defaultReference,
                 bibleVersion = testVersion,
-                showVerseActionSheet = true,
+                showsVerseActionSheet = true,
                 selectedVerses = setOf(BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 1, verse = 1)),
             )
         stubVersionWithTappableVerse()

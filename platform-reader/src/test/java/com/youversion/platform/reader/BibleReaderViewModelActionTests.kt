@@ -179,7 +179,7 @@ class BibleReaderViewModelActionTests {
             received,
         )
         assertEquals(emptySet(), selectionWhenCalled)
-        assertFalse(viewModel.state.value.showVerseActionSheet)
+        assertFalse(viewModel.state.value.showsVerseActionSheet)
     }
 
     @Test

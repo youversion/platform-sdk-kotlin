@@ -104,6 +104,15 @@ internal const val SEARCH_RESULTS_TEST_TAG = "search_results"
 /** The list of queries offered to a reader who has not searched yet. */
 internal const val SEARCH_SUGGESTED_QUERIES_TEST_TAG = "search_suggested_queries"
 
+@get:StringRes
+private val CanonFilter.label: Int
+    get() =
+        when (this) {
+            CanonFilter.OLD_TESTAMENT -> UiR.string.bible_search_filter_old_testament
+            CanonFilter.NEW_TESTAMENT -> UiR.string.bible_search_filter_new_testament
+            CanonFilter.BOTH -> UiR.string.bible_search_filter_both
+        }
+
 /**
  * The sheet a reader searches from, risen over the reader with the field already focused. It stops at the status bar
  * rather than covering it, so the dimmed reader still shows above it as it does in Swift.
@@ -374,9 +383,9 @@ private fun ResultsHeader(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
             ) {
                 CanonFilter.entries.forEach { filter ->
-                    val selected = filter == canonFilter
+                    val isSelected = filter == canonFilter
                     FilterChip(
-                        selected = selected,
+                        selected = isSelected,
                         onClick = { onCanonFilterChange(filter) },
                         label = {
                             Text(
@@ -394,7 +403,7 @@ private fun ResultsHeader(
                         border =
                             FilterChipDefaults.filterChipBorder(
                                 enabled = true,
-                                selected = selected,
+                                selected = isSelected,
                                 borderColor = readerColorScheme.borderSecondaryColor,
                                 selectedBorderWidth = 0.dp,
                             ),
@@ -404,15 +413,6 @@ private fun ResultsHeader(
         }
     }
 }
-
-@get:StringRes
-private val CanonFilter.label: Int
-    get() =
-        when (this) {
-            CanonFilter.OLD_TESTAMENT -> UiR.string.bible_search_filter_old_testament
-            CanonFilter.NEW_TESTAMENT -> UiR.string.bible_search_filter_new_testament
-            CanonFilter.BOTH -> UiR.string.bible_search_filter_both
-        }
 
 /**
  * The results, paged from the list's own scroll state: once the last row on screen is within

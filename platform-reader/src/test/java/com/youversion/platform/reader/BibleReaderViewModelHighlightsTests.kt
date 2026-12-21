@@ -120,7 +120,7 @@ class BibleReaderViewModelHighlightsTests {
             viewModel.state.value.selectedVerses
                 .isEmpty(),
         )
-        assertFalse(viewModel.state.value.showVerseActionSheet)
+        assertFalse(viewModel.state.value.showsVerseActionSheet)
     }
 
     @Test
@@ -148,7 +148,7 @@ class BibleReaderViewModelHighlightsTests {
             viewModel.state.value.selectedVerses
                 .isEmpty(),
         )
-        assertFalse(viewModel.state.value.showVerseActionSheet)
+        assertFalse(viewModel.state.value.showsVerseActionSheet)
     }
 
     @Test
@@ -168,7 +168,7 @@ class BibleReaderViewModelHighlightsTests {
         viewModel.onAction(BibleReaderViewModel.Action.AddHighlight(yellow))
 
         verify { bibleHighlightsRepository.addHighlights(any(), yellow) }
-        assertFalse(viewModel.state.value.showDataExchangeConfirmation)
+        assertFalse(viewModel.state.value.showsDataExchangeConfirmation)
     }
 
     @Test
@@ -178,7 +178,7 @@ class BibleReaderViewModelHighlightsTests {
 
         viewModel.onAction(BibleReaderViewModel.Action.AddHighlight(yellow))
 
-        assertTrue(viewModel.state.value.showDataExchangeConfirmation)
+        assertTrue(viewModel.state.value.showsDataExchangeConfirmation)
         verify(exactly = 0) { bibleHighlightsRepository.addHighlights(any(), any()) }
     }
 
@@ -199,7 +199,7 @@ class BibleReaderViewModelHighlightsTests {
 
         viewModel.onAction(BibleReaderViewModel.Action.RemoveHighlight(yellow))
 
-        assertTrue(viewModel.state.value.showDataExchangeConfirmation)
+        assertTrue(viewModel.state.value.showsDataExchangeConfirmation)
         verify(exactly = 0) { bibleHighlightsRepository.removeHighlights(any(), any<String>()) }
     }
 
@@ -211,7 +211,7 @@ class BibleReaderViewModelHighlightsTests {
 
         viewModel.onAction(BibleReaderViewModel.Action.ConfirmDataExchange)
 
-        assertFalse(viewModel.state.value.showDataExchangeConfirmation)
+        assertFalse(viewModel.state.value.showsDataExchangeConfirmation)
         assertTrue(viewModel.state.value.shouldStartDataExchangeFlow)
     }
 
@@ -255,7 +255,7 @@ class BibleReaderViewModelHighlightsTests {
         viewModel.onAction(BibleReaderViewModel.Action.CancelDataExchange)
         viewModel.onAction(BibleReaderViewModel.Action.DataExchangeCompleted(isHighlightsGranted = true))
 
-        assertFalse(viewModel.state.value.showDataExchangeConfirmation)
+        assertFalse(viewModel.state.value.showsDataExchangeConfirmation)
         verify(exactly = 0) { bibleHighlightsRepository.addHighlights(any(), any()) }
     }
 
@@ -315,7 +315,7 @@ class BibleReaderViewModelHighlightsTests {
 
         viewModel.onAction(BibleReaderViewModel.Action.AddHighlight(blue))
 
-        assertTrue(viewModel.state.value.showDataExchangeConfirmation)
+        assertTrue(viewModel.state.value.showsDataExchangeConfirmation)
     }
 
     @Test
@@ -326,7 +326,7 @@ class BibleReaderViewModelHighlightsTests {
 
         viewModel.onAction(BibleReaderViewModel.Action.AddHighlight(blue))
 
-        assertTrue(viewModel.state.value.showDataExchangeConfirmation)
+        assertTrue(viewModel.state.value.showsDataExchangeConfirmation)
         verify(exactly = 0) { bibleHighlightsRepository.addHighlights(any(), any()) }
     }
 
@@ -365,7 +365,7 @@ class BibleReaderViewModelHighlightsTests {
         viewModel.onAction(BibleReaderViewModel.Action.AddHighlight(yellow))
 
         assertTrue(viewModel.state.value.shouldStartSignIn)
-        assertFalse(viewModel.state.value.showDataExchangeConfirmation)
+        assertFalse(viewModel.state.value.showsDataExchangeConfirmation)
         verify(exactly = 0) { bibleHighlightsRepository.addHighlights(any(), any()) }
     }
 
@@ -380,7 +380,7 @@ class BibleReaderViewModelHighlightsTests {
         viewModel.onAction(BibleReaderViewModel.Action.SignInCompleted)
 
         assertFalse(viewModel.state.value.shouldStartSignIn)
-        assertTrue(viewModel.state.value.showDataExchangeConfirmation)
+        assertTrue(viewModel.state.value.showsDataExchangeConfirmation)
         verify(exactly = 0) { bibleHighlightsRepository.addHighlights(any(), any()) }
     }
 
@@ -395,7 +395,7 @@ class BibleReaderViewModelHighlightsTests {
         viewModel.onAction(BibleReaderViewModel.Action.SignInCompleted)
 
         verify { bibleHighlightsRepository.addHighlights(match { it.toSet() == setOf(verseOne, verseTwo) }, yellow) }
-        assertFalse(viewModel.state.value.showDataExchangeConfirmation)
+        assertFalse(viewModel.state.value.showsDataExchangeConfirmation)
         assertTrue(
             viewModel.state.value.selectedVerses
                 .isEmpty(),
@@ -447,7 +447,7 @@ class BibleReaderViewModelHighlightsTests {
         viewModel.onAction(BibleReaderViewModel.Action.SignInCompleted)
 
         assertFalse(viewModel.state.value.shouldStartSignIn)
-        assertFalse(viewModel.state.value.showDataExchangeConfirmation)
+        assertFalse(viewModel.state.value.showsDataExchangeConfirmation)
         assertFalse(viewModel.state.value.hasHighlightRequest)
 
         isUserSignedIn = true

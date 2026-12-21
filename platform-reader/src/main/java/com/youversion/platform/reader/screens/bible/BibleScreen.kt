@@ -141,7 +141,7 @@ internal fun BibleScreen(
     val searchViewModel = viewModel<BibleReaderSearchViewModel>()
     val searchState by searchViewModel.state.collectAsStateWithLifecycle()
 
-    var showSignInError by rememberSaveable { mutableStateOf(false) }
+    var showsSignInError by rememberSaveable { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
     val signIn = rememberSignInWithPermissionValues()
@@ -160,7 +160,7 @@ internal fun BibleScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                showSignInError = true
+                showsSignInError = true
             }
             onComplete()
         }
@@ -184,8 +184,8 @@ internal fun BibleScreen(
         // A null result means there was no launcher to open the browser with, and NotStarted means the flow could not
         // be started; either way nothing was asked and no resume will follow, so end the flow here rather than leaving
         // the reader waiting on a prompt it never saw.
-        val wasBrowserNeverOpened = result == null || result.status == DataExchangeStatus.NotStarted
-        if ((isHighlightsGranted || wasBrowserNeverOpened) && viewModel.state.value.shouldStartDataExchangeFlow) {
+        val hasNeverOpenedBrowser = result == null || result.status == DataExchangeStatus.NotStarted
+        if ((isHighlightsGranted || hasNeverOpenedBrowser) && viewModel.state.value.shouldStartDataExchangeFlow) {
             isDataExchangeInProgress.value = false
             viewModel.onAction(
                 BibleReaderViewModel.Action.DataExchangeCompleted(isHighlightsGranted = isHighlightsGranted),
@@ -338,10 +338,10 @@ internal fun BibleScreen(
             }
         }
     val hasVerseActions = shownVerseActions.isNotEmpty()
-    val showsVerseActionSheet = state.showVerseActionSheet && hasVerseActions
+    val showsVerseActionSheet = state.showsVerseActionSheet && hasVerseActions
 
     LaunchedEffect(hasVerseActions) {
-        snapshotFlow { state.showVerseActionSheet && hasVerseActions }
+        snapshotFlow { state.showsVerseActionSheet && hasVerseActions }
             .collect { shouldShow ->
                 if (shouldShow) {
                     bottomSheetState.expand()
@@ -354,7 +354,7 @@ internal fun BibleScreen(
     LaunchedEffect(hasVerseActions) {
         snapshotFlow { bottomSheetState.currentValue }
             .collect { sheetValue ->
-                if (sheetValue != SheetValue.Expanded && state.showVerseActionSheet && hasVerseActions) {
+                if (sheetValue != SheetValue.Expanded && state.showsVerseActionSheet && hasVerseActions) {
                     viewModel.onAction(BibleReaderViewModel.Action.ClearVerseSelection)
                 }
             }
@@ -445,8 +445,8 @@ internal fun BibleScreen(
             // a second verse to what they have already selected.
             Box(
                 modifier =
-                    Modifier.pointerInput(state.showVerseActionSheet) {
-                        if (state.showVerseActionSheet) {
+                    Modifier.pointerInput(state.showsVerseActionSheet) {
+                        if (state.showsVerseActionSheet) {
                             detectTapGestures {
                                 viewModel.onAction(BibleReaderViewModel.Action.ClearVerseSelection)
                             }
@@ -705,17 +705,17 @@ internal fun BibleScreen(
                             )
                         }
 
-                        if (state.showDataExchangeConfirmation) {
+                        if (state.showsDataExchangeConfirmation) {
                             DataExchangeConfirmationDialog(
                                 onConfirm = { viewModel.onAction(BibleReaderViewModel.Action.ConfirmDataExchange) },
                                 onDismiss = { viewModel.onAction(BibleReaderViewModel.Action.CancelDataExchange) },
                             )
                         }
 
-                        if (showSignInError) {
+                        if (showsSignInError) {
                             SignInErrorAlert(
-                                onDismissRequest = { showSignInError = false },
-                                onConfirm = { showSignInError = false },
+                                onDismissRequest = { showsSignInError = false },
+                                onConfirm = { showsSignInError = false },
                             )
                         }
 

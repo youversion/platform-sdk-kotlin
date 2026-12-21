@@ -14,6 +14,14 @@ internal class SearchRepository(
         private const val MAX_RECENT_SEARCHES = 3
     }
 
+    /** Newest first. */
+    val recentSearches: List<String>
+        get() =
+            storage
+                .getStringOrNull(KEY_RECENT_SEARCHES)
+                ?.let { runCatching { Json.decodeFromString<List<String>>(it) }.getOrNull() }
+                .orEmpty()
+
     // ----- Remote
 
     suspend fun trendingQueries(languageRange: String): List<SearchQuery> =
@@ -31,14 +39,6 @@ internal class SearchRepository(
     ): VerseSearchResults = YouVersionApi.search.verses(query = query, bibleId = bibleId, pageToken = pageToken)
 
     // ----- Local
-
-    /** Newest first. */
-    val recentSearches: List<String>
-        get() =
-            storage
-                .getStringOrNull(KEY_RECENT_SEARCHES)
-                ?.let { runCatching { Json.decodeFromString<List<String>>(it) }.getOrNull() }
-                .orEmpty()
 
     fun recordRecentSearch(query: String) {
         val trimmed = query.trim()
