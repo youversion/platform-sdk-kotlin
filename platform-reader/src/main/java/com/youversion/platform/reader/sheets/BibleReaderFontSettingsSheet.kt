@@ -323,14 +323,14 @@ private fun ThemePickerItem(
                 .width(64.dp)
                 .height(94.dp)
                 .clip(RoundedCornerShape(8.dp))
+                .background(colorScheme.background)
+                .border(1.dp, colorScheme.borderSecondaryColor, RoundedCornerShape(8.dp))
                 .clickable(
                     interactionSource = null,
                     enabled = true,
                     indication = ripple(color = { colorScheme.foreground }),
                     onClick = onClick,
-                ).background(colorScheme.background)
-                .border(1.dp, colorScheme.borderSecondaryColor, RoundedCornerShape(8.dp))
-                .padding(horizontal = 12.dp)
+                ).padding(horizontal = 12.dp)
                 .padding(top = 20.dp, bottom = 10.dp),
     ) {
         TextLinePlaceholder(colorScheme = colorScheme)

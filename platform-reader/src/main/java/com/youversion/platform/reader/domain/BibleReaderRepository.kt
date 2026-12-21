@@ -64,35 +64,6 @@ internal class BibleReaderRepository(
 
     private val highlightRequestState = MutableStateFlow(storedHighlightRequest())
 
-    init {
-        bindHeldRequestToCurrentSession()
-        var previousSessionId = currentSessionId()
-        scope.launch {
-            sessionIdChanges.collect { sessionId ->
-                if (sessionId != previousSessionId) {
-                    if (previousSessionId == null) {
-                        bindHeldRequestToCurrentSession()
-                    } else {
-                        highlightRequest = null
-                    }
-                    previousSessionId = sessionId
-                }
-            }
-        }
-    }
-
-    /**
-     * Stamps a held request with the session signed in now, so "applied by whoever signs in next" means that one
-     * sign-in and not every later one. Run when a sign-in is observed, and again at construction because the sign-in
-     * that should have stamped a request can land while nothing is collecting — including after the process that held
-     * it is gone.
-     */
-    private fun bindHeldRequestToCurrentSession() {
-        highlightRequest
-            ?.takeIf { it.sessionId != currentSessionId() }
-            ?.let { highlightRequest = it }
-    }
-
     /**
      * Returns the last Bible reference that the Reader was viewing.
      */
@@ -123,6 +94,35 @@ internal class BibleReaderRepository(
      * cleared when the session changes, and a separately held copy would go stale.
      */
     internal val highlightRequestChanges: StateFlow<HighlightRequest?> = highlightRequestState.asStateFlow()
+
+    init {
+        bindHeldRequestToCurrentSession()
+        var previousSessionId = currentSessionId()
+        scope.launch {
+            sessionIdChanges.collect { sessionId ->
+                if (sessionId != previousSessionId) {
+                    if (previousSessionId == null) {
+                        bindHeldRequestToCurrentSession()
+                    } else {
+                        highlightRequest = null
+                    }
+                    previousSessionId = sessionId
+                }
+            }
+        }
+    }
+
+    /**
+     * Stamps a held request with the session signed in now, so "applied by whoever signs in next" means that one
+     * sign-in and not every later one. Run when a sign-in is observed, and again at construction because the sign-in
+     * that should have stamped a request can land while nothing is collecting — including after the process that held
+     * it is gone.
+     */
+    private fun bindHeldRequestToCurrentSession() {
+        highlightRequest
+            ?.takeIf { it.sessionId != currentSessionId() }
+            ?.let { highlightRequest = it }
+    }
 
     /**
      * Reads the held request, discarding anything that cannot be applied: a request belonging to another session, and

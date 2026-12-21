@@ -3,17 +3,26 @@ package com.youversion.platform.reader.components
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import com.youversion.platform.ui.theme.BibleReaderMaterialTheme
 import com.youversion.platform.ui.theme.MidnightBlue
 import com.youversion.platform.ui.theme.ui.BibleReaderTheme
@@ -23,6 +32,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -87,6 +97,45 @@ class BibleReaderBannerTest {
             ).assertIsNotDisplayed()
         composeTestRule.onNodeWithContentDescription("Version unavailable").assertIsNotDisplayed()
         composeTestRule.onNodeWithContentDescription("Close").assertIsNotDisplayed()
+    }
+
+    @Test
+    fun `a tap in the banner's side gutter reaches the reader beneath it`() {
+        val pageTapCount = showBannerOverTappablePage()
+
+        val bannerCenterY =
+            composeTestRule
+                .onNodeWithContentDescription("Offline")
+                .fetchSemanticsNode()
+                .boundsInRoot.center.y
+        composeTestRule.onRoot().performTouchInput { click(Offset(8.dp.toPx(), bannerCenterY)) }
+
+        assertEquals(1, pageTapCount())
+    }
+
+    @Test
+    fun `a tap on the banner card does not reach the reader beneath it`() {
+        val pageTapCount = showBannerOverTappablePage()
+
+        composeTestRule.onNodeWithContentDescription("Offline").performClick()
+
+        assertEquals(0, pageTapCount())
+    }
+
+    private fun showBannerOverTappablePage(): () -> Int {
+        var pageTapCount = 0
+        composeTestRule.setContent {
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().clickable { pageTapCount++ })
+                BibleReaderBanner(
+                    bannerType = BibleReaderBannerType.OFFLINE,
+                    isVisible = true,
+                    onDismiss = {},
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        return { pageTapCount }
     }
 
     @Test

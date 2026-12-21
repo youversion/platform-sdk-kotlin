@@ -210,13 +210,13 @@ internal class BibleReaderViewModel(
         if (pendingNoteDraft?.sessionId?.let { it != sessionId } == true) {
             pendingNoteDraft = null
             _state.update {
-                it.copy(shouldStartNoteSignIn = false, selectedVerses = emptySet(), showVerseActionSheet = false)
+                it.copy(shouldStartNoteSignIn = false, selectedVerses = emptySet(), showsVerseActionSheet = false)
             }
         }
         if (_state.value.noteDraft?.let { it.sessionId != sessionId } == true) {
             noteMutationJob?.cancel()
             noteMutationJob = null
-            _state.update { it.copy(noteDraft = null, selectedVerses = emptySet(), showVerseActionSheet = false) }
+            _state.update { it.copy(noteDraft = null, selectedVerses = emptySet(), showsVerseActionSheet = false) }
         }
     }
 
@@ -618,7 +618,7 @@ internal class BibleReaderViewModel(
                 }
             currentState.copy(
                 selectedVerses = newSelection,
-                showVerseActionSheet = newSelection.isNotEmpty(),
+                showsVerseActionSheet = newSelection.isNotEmpty(),
             )
         }
     }
@@ -628,7 +628,7 @@ internal class BibleReaderViewModel(
         _state.update {
             it.copy(
                 selectedVerses = emptySet(),
-                showVerseActionSheet = false,
+                showsVerseActionSheet = false,
             )
         }
     }
@@ -693,7 +693,7 @@ internal class BibleReaderViewModel(
 
             !hasHighlightsPermission() -> {
                 highlightRequest = request
-                _state.update { it.copy(showDataExchangeConfirmation = true) }
+                _state.update { it.copy(showsDataExchangeConfirmation = true) }
             }
 
             else -> {
@@ -720,7 +720,7 @@ internal class BibleReaderViewModel(
             highlightRequest = null
             applyHighlight(request)
         } else {
-            _state.update { it.copy(showDataExchangeConfirmation = true) }
+            _state.update { it.copy(showsDataExchangeConfirmation = true) }
         }
     }
 
@@ -742,8 +742,8 @@ internal class BibleReaderViewModel(
     private fun startNote() {
         val selection = _state.value.selectedVerses
         if (selection.isEmpty()) return
-        val canWriteNotes = isSignedIn() && hasWriteNotesPermission()
-        if (!canWriteNotes && !isSignInEnabled()) return
+        val hasWriteNotesAccess = isSignedIn() && hasWriteNotesPermission()
+        if (!hasWriteNotesAccess && !isSignInEnabled()) return
         val references = BibleReference.referencesByMerging(selection.toList())
         val draft =
             pendingNoteDraft
@@ -755,7 +755,7 @@ internal class BibleReaderViewModel(
                     referenceTitle = _state.value.noteReferenceTitle(references),
                     sessionId = currentSessionId(),
                 )
-        if (canWriteNotes) {
+        if (hasWriteNotesAccess) {
             pendingNoteDraft = null
             openNoteDraft(draft)
         } else {
@@ -763,7 +763,7 @@ internal class BibleReaderViewModel(
             val isSignedIn = isSignedIn()
             _state.update {
                 it.copy(
-                    showVerseActionSheet = false,
+                    showsVerseActionSheet = false,
                     shouldStartSignIn = !isSignedIn,
                     shouldStartNoteSignIn = isSignedIn,
                 )
@@ -819,11 +819,11 @@ internal class BibleReaderViewModel(
     }
 
     private fun openNoteDraft(draft: NoteDraft) {
-        _state.update { it.copy(noteDraft = draft, showVerseActionSheet = false, selectedVerses = draft.selection) }
+        _state.update { it.copy(noteDraft = draft, showsVerseActionSheet = false, selectedVerses = draft.selection) }
     }
 
     private fun restoreSelection(draft: NoteDraft) {
-        _state.update { it.copy(selectedVerses = draft.selection, showVerseActionSheet = true) }
+        _state.update { it.copy(selectedVerses = draft.selection, showsVerseActionSheet = true) }
     }
 
     /**
@@ -851,7 +851,7 @@ internal class BibleReaderViewModel(
                 sessionId = sessionId,
                 savedNotes = notes,
             )
-        _state.update { it.copy(noteDraft = draft, showVerseActionSheet = false) }
+        _state.update { it.copy(noteDraft = draft, showsVerseActionSheet = false) }
     }
 
     /** Applies [change] to the open draft, unless there is none or a save or deletion is in flight. */
@@ -873,7 +873,7 @@ internal class BibleReaderViewModel(
      */
     private fun saveNote() {
         val draft = _state.value.noteDraft ?: return
-        if (!draft.canSave || draft.sessionId != currentSessionId() || !holdNoteDraftUnlessWritable(draft)) return
+        if (!draft.isSaveAllowed || draft.sessionId != currentSessionId() || !holdNoteDraftUnlessWritable(draft)) return
         val editingNote = draft.editingNote
         var isEditingNoteGone = false
         val save: suspend () -> Unit = {
@@ -1027,12 +1027,12 @@ internal class BibleReaderViewModel(
     }
 
     private fun confirmDataExchange() {
-        _state.update { it.copy(showDataExchangeConfirmation = false, shouldStartDataExchangeFlow = true) }
+        _state.update { it.copy(showsDataExchangeConfirmation = false, shouldStartDataExchangeFlow = true) }
     }
 
     private fun cancelDataExchange() {
         highlightRequest = null
-        _state.update { it.copy(showDataExchangeConfirmation = false) }
+        _state.update { it.copy(showsDataExchangeConfirmation = false) }
     }
 
     /**
@@ -1252,6 +1252,8 @@ internal class BibleReaderViewModel(
         viewModelScope.launch {
             try {
                 languageRepository.loadLanguageNames(bibleVersion)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Logger.w("Failed to get languages", e)
             }
@@ -1262,7 +1264,6 @@ internal class BibleReaderViewModel(
     data class State(
         val bibleReference: BibleReference,
         val bibleVersion: BibleVersion? = null,
-        val showCopyright: Boolean = false,
         val showingFontList: Boolean = false,
         val showingSearch: Boolean = false,
         val defaultFontDefinitions: List<FontDefinition> = ReaderFontSettings.defaultFontDefinitions,
@@ -1275,9 +1276,9 @@ internal class BibleReaderViewModel(
         val footnotesReference: BibleReference? = null,
         val footnotes: List<AnnotatedString> = emptyList(),
         val selectedVerses: Set<BibleReference> = emptySet(),
-        val showVerseActionSheet: Boolean = false,
+        val showsVerseActionSheet: Boolean = false,
         val shouldStartSignIn: Boolean = false,
-        val showDataExchangeConfirmation: Boolean = false,
+        val showsDataExchangeConfirmation: Boolean = false,
         val shouldStartDataExchangeFlow: Boolean = false,
         val hasHighlightRequest: Boolean = false,
         /** The note the composer is showing, or `null` when it is closed. */

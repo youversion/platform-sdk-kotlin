@@ -60,6 +60,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,7 +68,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -98,21 +98,21 @@ import com.youversion.platform.ui.R as UiR
 
 private const val VERSE_TRANSITION_MILLIS = 300
 
-/** Called each time the Lyrics text composes, so a test can count how often it does. */
-internal val LocalLyricsTextCompositionObserver = staticCompositionLocalOf<(() -> Unit)?> { null }
-
 /**
  * The reader's Lyrics overlay: the verse playing, large, over the controls for the chapter's audio.
  *
  * It shows only while [state] has `isLyricsOpen == true`. Back closes it and stops its audio, after first dismissing
  * any open sheet or menu. Leaving the screen, or the app stopping other than for a configuration change, ends the
  * session.
+ *
+ * [onTextComposition] is called each time the verse text composes, so a test can count how often it does.
  */
 @Composable
 internal fun ReaderLyrics(
     state: ReaderLyricsViewModel.State,
     onAction: (Action) -> Unit,
     modifier: Modifier = Modifier,
+    onTextComposition: () -> Unit = {},
 ) {
     val active = state.phase as? ReaderLyricsPhase.Active ?: return
     var showsAttribution by rememberSaveable { mutableStateOf(false) }
@@ -148,6 +148,7 @@ internal fun ReaderLyrics(
             isWholeChapter = state.isWholeChapterText,
             isRightToLeft = state.isRightToLeft,
             isTextFailed = state.showsErrorText,
+            onComposition = onTextComposition,
             modifier = Modifier.weight(1f),
         )
         ReaderLyricsControls(
@@ -183,10 +184,10 @@ private fun ReaderLyricsText(
     isWholeChapter: Boolean,
     isRightToLeft: Boolean,
     isTextFailed: Boolean,
-    modifier: Modifier,
+    onComposition: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val observer = LocalLyricsTextCompositionObserver.current
-    SideEffect { observer?.invoke() }
+    SideEffect { onComposition() }
     Box(
         modifier = modifier.fillMaxWidth().padding(horizontal = 32.dp),
         contentAlignment = Alignment.Center,
@@ -470,6 +471,7 @@ private fun LyricsIconButton(
 }
 
 @Composable
+@ReadOnlyComposable
 private fun narratorTitle(
     title: String,
     isDramatized: Boolean,

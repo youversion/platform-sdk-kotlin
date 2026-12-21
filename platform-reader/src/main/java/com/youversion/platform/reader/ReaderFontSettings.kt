@@ -62,8 +62,11 @@ internal object ReaderFontSettings {
             ?: availableLineSpacingFractions.first()
 }
 
+/** A font the reader offers in its font settings, and sets the Bible text in once the reader picks it. */
 public class FontDefinition(
+    /** The name the font settings show for this font. */
     public val fontName: String,
+    /** The font family the Bible text is set in. */
     public val fontFamily: FontFamily,
 ) {
     override fun equals(other: Any?): Boolean {

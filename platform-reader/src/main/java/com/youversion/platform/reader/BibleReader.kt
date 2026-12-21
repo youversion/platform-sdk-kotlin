@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -24,6 +25,7 @@ import com.youversion.platform.reader.di.PlatformReaderKoinModule
 import com.youversion.platform.reader.screens.bible.BibleScreen
 import com.youversion.platform.reader.screens.fonts.FontsScreen
 import com.youversion.platform.reader.screens.references.ReferencesScreen
+import com.youversion.platform.reader.screens.references.ReferencesViewModel
 import com.youversion.platform.ui.theme.BibleReaderMaterialTheme
 import com.youversion.platform.ui.views.audio.BibleAudioTransport
 import com.youversion.platform.ui.views.versions.BibleVersionsViewModel
@@ -191,9 +193,8 @@ private fun BibleReaderContent(
                 ) {
                     BibleScreen(
                         viewModel = bibleReaderViewModel,
-                        verseActions = verseActions,
-                        bottomBar = bottomBar,
-                        lyricsViewModel = lyricsViewModel,
+                        searchViewModel = viewModel(),
+                        signInViewModel = viewModel(),
                         onReferencesClick = {
                             onDestinationClick(BibleReaderDestination.References)
                         },
@@ -203,6 +204,9 @@ private fun BibleReaderContent(
                         onFontsClick = {
                             onDestinationClick(BibleReaderDestination.Fonts)
                         },
+                        verseActions = verseActions,
+                        bottomBar = bottomBar,
+                        lyricsViewModel = lyricsViewModel,
                     )
                 }
 
@@ -241,9 +245,11 @@ private fun BibleReaderContent(
                     // instead of staying blank for a reader who opened it before the load finished.
                     val readerState by bibleReaderViewModel.state.collectAsStateWithLifecycle()
                     readerState.bibleVersion?.let { version ->
+                        val referencesViewModel: ReferencesViewModel =
+                            viewModel(factory = ReferencesViewModel.factory(version, readerState.bibleReference))
                         ReferencesScreen(
+                            viewModel = referencesViewModel,
                             bibleVersion = version,
-                            bibleReference = readerState.bibleReference,
                             onSelectionClick = { versionId, bookCode, chapter ->
                                 val chapterNumber = chapter.toIntOrNull()
                                 if (chapterNumber == null) {

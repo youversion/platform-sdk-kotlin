@@ -152,7 +152,7 @@ class BibleReaderViewModelNotesTests {
         val draft = assertNotNull(state.noteDraft)
         assertEquals(listOf(BibleReference(111, "JHN", 3, 1, 2), verse7), draft.references)
         assertEquals("user:a", draft.sessionId)
-        assertFalse(state.showVerseActionSheet)
+        assertFalse(state.showsVerseActionSheet)
         assertEquals(setOf(verse1, verse2, verse7), state.selectedVerses)
     }
 
@@ -239,7 +239,7 @@ class BibleReaderViewModelNotesTests {
 
         assertNull(state.noteDraft)
         assertEquals(setOf(verse1, verse7), state.selectedVerses)
-        assertTrue(state.showVerseActionSheet)
+        assertTrue(state.showsVerseActionSheet)
     }
 
     @Test
@@ -319,7 +319,7 @@ class BibleReaderViewModelNotesTests {
         viewModel.onAction(Action.CancelSignIn)
 
         assertEquals(setOf(verse2), state.selectedVerses)
-        assertTrue(state.showVerseActionSheet)
+        assertTrue(state.showsVerseActionSheet)
         assertNull(state.noteDraft)
     }
 
@@ -366,7 +366,7 @@ class BibleReaderViewModelNotesTests {
 
         assertNull(state.noteDraft)
         assertFalse(state.shouldStartSignIn)
-        assertTrue(state.showVerseActionSheet)
+        assertTrue(state.showsVerseActionSheet)
     }
 
     @Test
@@ -590,7 +590,7 @@ class BibleReaderViewModelNotesTests {
         assertTrue(state.shouldStartNoteSignIn)
 
         viewModel.onAction(Action.NoteSignInCompleted)
-        assertTrue(state.showVerseActionSheet)
+        assertTrue(state.showsVerseActionSheet)
         viewModel.onAction(Action.ShowSavedNotes(verse1))
         assertNull(state.noteDraft)
         viewModel.onAction(Action.StartNote)
@@ -676,10 +676,10 @@ class BibleReaderViewModelNotesTests {
         assertEquals("Born again", draft.content)
         assertTrue(draft.isPublic)
         assertEquals("FFEC5B", draft.hexColor)
-        assertFalse(draft.canSave)
+        assertFalse(draft.isSaveAllowed)
 
         viewModel.onAction(Action.UpdateNote("Born again!", isPublic = true, hexColor = "ffec5b"))
-        assertTrue(assertNotNull(state.noteDraft).canSave)
+        assertTrue(assertNotNull(state.noteDraft).isSaveAllowed)
         viewModel.onAction(Action.UpdateNote("Born again", isPublic = true, hexColor = "ffec5b"))
         assertFalse(assertNotNull(state.noteDraft).hasChanges)
 
@@ -719,7 +719,7 @@ class BibleReaderViewModelNotesTests {
 
         viewModel.onAction(Action.SaveNote)
 
-        assertFalse(assertNotNull(state.noteDraft).canSave)
+        assertFalse(assertNotNull(state.noteDraft).isSaveAllowed)
         assertTrue(updates.isEmpty())
     }
 

@@ -1,8 +1,16 @@
 package com.youversion.platform.reader.screens.bible
 
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -30,6 +38,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityOptionsCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.youversion.platform.core.Config
 import com.youversion.platform.core.YouVersionPlatformConfiguration
 import com.youversion.platform.core.api.PaginatedResponse
@@ -286,6 +296,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -307,6 +319,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -328,6 +342,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -366,6 +382,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -387,6 +405,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -412,6 +432,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -455,6 +477,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -498,6 +522,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -520,6 +546,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -546,6 +574,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -573,6 +603,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -600,6 +632,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -631,6 +665,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -665,6 +701,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -689,6 +727,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = { fontsClicked = true },
@@ -716,6 +756,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -795,6 +837,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -875,6 +919,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -914,6 +960,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -952,6 +1000,8 @@ class BibleScreenTest {
             MaterialTheme(colorScheme = lightColorScheme(onBackground = Color.Magenta)) {
                 BibleScreen(
                     viewModel = mockViewModel,
+                    searchViewModel = viewModel(),
+                    signInViewModel = viewModel(),
                     onReferencesClick = {},
                     onVersionsClick = {},
                     onFontsClick = {},
@@ -1039,6 +1089,8 @@ class BibleScreenTest {
             composeTestRule.setContent {
                 BibleScreen(
                     viewModel = mockViewModel,
+                    searchViewModel = viewModel(),
+                    signInViewModel = viewModel(),
                     onReferencesClick = {},
                     onVersionsClick = {},
                     onFontsClick = {},
@@ -1091,6 +1143,8 @@ class BibleScreenTest {
             composeTestRule.setContent {
                 BibleScreen(
                     viewModel = mockViewModel,
+                    searchViewModel = viewModel(),
+                    signInViewModel = viewModel(),
                     onReferencesClick = {},
                     onVersionsClick = {},
                     onFontsClick = {},
@@ -1179,7 +1233,7 @@ class BibleScreenTest {
             BibleReaderViewModel.State(
                 bibleReference = defaultReference,
                 bibleVersion = testVersion,
-                showVerseActionSheet = true,
+                showsVerseActionSheet = true,
                 selectedVerses = setOf(defaultReference),
                 highlightSwatches = paletteSwatches,
             )
@@ -1195,6 +1249,8 @@ class BibleScreenTest {
             composeTestRule.setContent {
                 BibleScreen(
                     viewModel = mockViewModel,
+                    searchViewModel = viewModel(),
+                    signInViewModel = viewModel(),
                     onReferencesClick = {},
                     onVersionsClick = {},
                     onFontsClick = {},
@@ -1217,6 +1273,8 @@ class BibleScreenTest {
             composeTestRule.setContent {
                 BibleScreen(
                     viewModel = mockViewModel,
+                    searchViewModel = viewModel(),
+                    signInViewModel = viewModel(),
                     onReferencesClick = {},
                     onVersionsClick = {},
                     onFontsClick = {},
@@ -1239,7 +1297,7 @@ class BibleScreenTest {
             BibleReaderViewModel.State(
                 bibleReference = defaultReference,
                 bibleVersion = testVersion,
-                showVerseActionSheet = true,
+                showsVerseActionSheet = true,
                 selectedVerses = setOf(defaultReference),
                 shouldStartSignIn = true,
             )
@@ -1250,6 +1308,8 @@ class BibleScreenTest {
             composeTestRule.setContent {
                 BibleScreen(
                     viewModel = mockViewModel,
+                    searchViewModel = viewModel(),
+                    signInViewModel = viewModel(),
                     onReferencesClick = {},
                     onVersionsClick = {},
                     onFontsClick = {},
@@ -1264,6 +1324,85 @@ class BibleScreenTest {
     }
 
     @Test
+    fun `leaving the reader while sign-in is open does not report the sign-in as completed`() {
+        stateFlow.value =
+            BibleReaderViewModel.State(
+                bibleReference = defaultReference,
+                bibleVersion = testVersion,
+                shouldStartSignIn = true,
+            )
+        stubSuccessfulTextLoad()
+        stubConfig(isSignedIn = false, isSignInEnabled = true)
+        every { YouVersionPlatformConfiguration.appKey } returns "test"
+        val registry = UnansweredActivityResultRegistry()
+        val registryOwner =
+            object : ActivityResultRegistryOwner {
+                override val activityResultRegistry: ActivityResultRegistry = registry
+            }
+        var showsReader by mutableStateOf(true)
+
+        try {
+            composeTestRule.setContent {
+                CompositionLocalProvider(LocalActivityResultRegistryOwner provides registryOwner) {
+                    if (showsReader) {
+                        BibleScreen(
+                            viewModel = mockViewModel,
+                            searchViewModel = viewModel(),
+                            signInViewModel = viewModel(),
+                            onReferencesClick = {},
+                            onVersionsClick = {},
+                            onFontsClick = {},
+                        )
+                    }
+                }
+            }
+            composeTestRule.onNodeWithText("Yes Please").performClick()
+            composeTestRule.waitForIdle()
+            assertTrue(registry.hasLaunched)
+
+            showsReader = false
+            composeTestRule.waitForIdle()
+
+            verify(exactly = 0) { mockViewModel.onAction(BibleReaderViewModel.Action.SignInCompleted) }
+        } finally {
+            cleanUpSignedInConfig()
+        }
+    }
+
+    @Test
+    fun `a sign-in that fails shows the error and still reports the sign-in as finished`() {
+        stateFlow.value =
+            BibleReaderViewModel.State(
+                bibleReference = defaultReference,
+                bibleVersion = testVersion,
+                shouldStartSignIn = true,
+            )
+        stubSuccessfulTextLoad()
+        stubConfig(isSignedIn = false, isSignInEnabled = true)
+        every { YouVersionPlatformConfiguration.appKey } returns null
+
+        try {
+            composeTestRule.setContent {
+                BibleScreen(
+                    viewModel = mockViewModel,
+                    searchViewModel = viewModel(),
+                    signInViewModel = viewModel(),
+                    onReferencesClick = {},
+                    onVersionsClick = {},
+                    onFontsClick = {},
+                )
+            }
+            composeTestRule.onNodeWithText("Yes Please").performClick()
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithText("Sign-In Failed").assertExists()
+            verify { mockViewModel.onAction(BibleReaderViewModel.Action.SignInCompleted) }
+        } finally {
+            cleanUpSignedInConfig()
+        }
+    }
+
+    @Test
     fun `highlight colors are withheld from a signed-out reader when sign-in is disabled`() {
         showVerseActionSheet()
         stubConfig(isSignedIn = false, isSignInEnabled = false)
@@ -1272,6 +1411,8 @@ class BibleScreenTest {
             composeTestRule.setContent {
                 BibleScreen(
                     viewModel = mockViewModel,
+                    searchViewModel = viewModel(),
+                    signInViewModel = viewModel(),
                     onReferencesClick = {},
                     onVersionsClick = {},
                     onFontsClick = {},
@@ -1295,6 +1436,8 @@ class BibleScreenTest {
             composeTestRule.setContent {
                 BibleScreen(
                     viewModel = mockViewModel,
+                    searchViewModel = viewModel(),
+                    signInViewModel = viewModel(),
                     verseActions = listOf(BibleReaderVerseAction.Highlight),
                     onReferencesClick = {},
                     onVersionsClick = {},
@@ -1315,9 +1458,9 @@ class BibleScreenTest {
             BibleReaderViewModel.State(
                 bibleReference = defaultReference,
                 bibleVersion = testVersion,
-                showVerseActionSheet = true,
+                showsVerseActionSheet = true,
                 selectedVerses = setOf(defaultReference),
-                showDataExchangeConfirmation = true,
+                showsDataExchangeConfirmation = true,
             )
         stubSuccessfulTextLoad()
         stubConfig(isSignedIn = true, isSignInEnabled = true)
@@ -1326,6 +1469,8 @@ class BibleScreenTest {
             composeTestRule.setContent {
                 BibleScreen(
                     viewModel = mockViewModel,
+                    searchViewModel = viewModel(),
+                    signInViewModel = viewModel(),
                     onReferencesClick = {},
                     onVersionsClick = {},
                     onFontsClick = {},
@@ -1348,9 +1493,9 @@ class BibleScreenTest {
             BibleReaderViewModel.State(
                 bibleReference = defaultReference,
                 bibleVersion = testVersion,
-                showVerseActionSheet = true,
+                showsVerseActionSheet = true,
                 selectedVerses = setOf(defaultReference),
-                showDataExchangeConfirmation = true,
+                showsDataExchangeConfirmation = true,
             )
         stubSuccessfulTextLoad()
         stubConfig(isSignedIn = true, isSignInEnabled = true)
@@ -1359,6 +1504,8 @@ class BibleScreenTest {
             composeTestRule.setContent {
                 BibleScreen(
                     viewModel = mockViewModel,
+                    searchViewModel = viewModel(),
+                    signInViewModel = viewModel(),
                     onReferencesClick = {},
                     onVersionsClick = {},
                     onFontsClick = {},
@@ -1388,6 +1535,8 @@ class BibleScreenTest {
             composeTestRule.setContent {
                 BibleScreen(
                     viewModel = mockViewModel,
+                    searchViewModel = viewModel(),
+                    signInViewModel = viewModel(),
                     onReferencesClick = {},
                     onVersionsClick = {},
                     onFontsClick = {},
@@ -1430,6 +1579,8 @@ class BibleScreenTest {
             composeTestRule.setContent {
                 BibleScreen(
                     viewModel = mockViewModel,
+                    searchViewModel = viewModel(),
+                    signInViewModel = viewModel(),
                     onReferencesClick = {},
                     onVersionsClick = {},
                     onFontsClick = {},
@@ -1460,12 +1611,12 @@ class BibleScreenTest {
     // region Verse Action Sheet
 
     @Test
-    fun `verse action sheet shows when showVerseActionSheet is true`() {
+    fun `verse action sheet shows when showsVerseActionSheet is true`() {
         stateFlow.value =
             BibleReaderViewModel.State(
                 bibleReference = defaultReference,
                 bibleVersion = testVersion,
-                showVerseActionSheet = true,
+                showsVerseActionSheet = true,
                 selectedVerses = setOf(BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 1, verse = 1)),
             )
         stubSuccessfulTextLoad()
@@ -1473,6 +1624,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -1513,6 +1666,8 @@ class BibleScreenTest {
             composeTestRule.setContent {
                 BibleScreen(
                     viewModel = mockViewModel,
+                    searchViewModel = viewModel(),
+                    signInViewModel = viewModel(),
                     onReferencesClick = {},
                     onVersionsClick = {},
                     onFontsClick = {},
@@ -1533,6 +1688,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -1569,12 +1726,12 @@ class BibleScreenTest {
     }
 
     @Test
-    fun `verse action sheet is hidden when showVerseActionSheet is false`() {
+    fun `verse action sheet is hidden when showsVerseActionSheet is false`() {
         stateFlow.value =
             BibleReaderViewModel.State(
                 bibleReference = defaultReference,
                 bibleVersion = testVersion,
-                showVerseActionSheet = false,
+                showsVerseActionSheet = false,
                 selectedVerses = emptySet(),
             )
         stubSuccessfulTextLoad()
@@ -1582,6 +1739,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -1598,7 +1757,7 @@ class BibleScreenTest {
             BibleReaderViewModel.State(
                 bibleReference = defaultReference,
                 bibleVersion = testVersion,
-                showVerseActionSheet = true,
+                showsVerseActionSheet = true,
                 selectedVerses = setOf(BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 1, verse = 1)),
             )
         stubSuccessfulTextLoad()
@@ -1606,6 +1765,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -1651,7 +1812,7 @@ class BibleScreenTest {
             BibleReaderViewModel.State(
                 bibleReference = defaultReference,
                 bibleVersion = testVersion,
-                showVerseActionSheet = true,
+                showsVerseActionSheet = true,
                 selectedVerses = setOf(BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 1, verse = 1)),
             )
         stubVersionWithTappableVerse()
@@ -1659,6 +1820,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -1679,7 +1842,7 @@ class BibleScreenTest {
             BibleReaderViewModel.State(
                 bibleReference = defaultReference,
                 bibleVersion = testVersion,
-                showVerseActionSheet = true,
+                showsVerseActionSheet = true,
                 selectedVerses = setOf(BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 1, verse = 1)),
             )
         stubVersionWithTappableVerse()
@@ -1687,6 +1850,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -1719,6 +1884,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 bottomBar = { Text("Bottom Bar Content") },
                 onReferencesClick = {},
                 onVersionsClick = {},
@@ -1741,6 +1908,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 bottomBar = null,
                 onReferencesClick = {},
                 onVersionsClick = {},
@@ -1767,6 +1936,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -1790,6 +1961,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -1817,6 +1990,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -1842,6 +2017,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -1867,6 +2044,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -1906,6 +2085,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -1936,6 +2117,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -1964,6 +2147,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -1994,6 +2179,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -2038,6 +2225,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -2065,6 +2254,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -2098,6 +2289,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -2132,6 +2325,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -2156,6 +2351,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -2181,6 +2378,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -2209,6 +2408,8 @@ class BibleScreenTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 onReferencesClick = {},
                 onVersionsClick = {},
                 onFontsClick = {},
@@ -2222,4 +2423,18 @@ class BibleScreenTest {
     }
 
     // endregion
+}
+
+private class UnansweredActivityResultRegistry : ActivityResultRegistry() {
+    var hasLaunched = false
+        private set
+
+    override fun <I, O> onLaunch(
+        requestCode: Int,
+        contract: ActivityResultContract<I, O>,
+        input: I,
+        options: ActivityOptionsCompat?,
+    ) {
+        hasLaunched = true
+    }
 }

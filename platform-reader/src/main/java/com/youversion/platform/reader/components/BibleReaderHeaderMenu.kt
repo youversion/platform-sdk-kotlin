@@ -25,12 +25,12 @@ internal fun BibleReaderHeaderDropdownMenu(
     onSignInClick: () -> Unit,
     onSignOutClick: () -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var isExpanded by remember { mutableStateOf(false) }
 
     Box {
         IconButton(onClick = {
             onOpenMenu()
-            expanded = !expanded
+            isExpanded = !isExpanded
         }) {
             Icon(
                 imageVector = MoreIcon,
@@ -38,13 +38,13 @@ internal fun BibleReaderHeaderDropdownMenu(
             )
         }
         DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
+            expanded = isExpanded,
+            onDismissRequest = { isExpanded = false },
         ) {
             DropdownMenuItem(
                 text = { Text(stringResource(UiR.string.font_and_settings)) },
                 onClick = {
-                    expanded = false
+                    isExpanded = false
                     onFontSettingsClick()
                 },
             )
@@ -57,7 +57,7 @@ internal fun BibleReaderHeaderDropdownMenu(
                         )
                     },
                     onClick = {
-                        expanded = false
+                        isExpanded = false
                         onSignOutClick()
                     },
                     enabled = !isSignInProcessing,
@@ -66,7 +66,7 @@ internal fun BibleReaderHeaderDropdownMenu(
                 DropdownMenuItem(
                     text = { Text(stringResource(UiR.string.sign_in)) },
                     onClick = {
-                        expanded = false
+                        isExpanded = false
                         onSignInClick()
                     },
                     enabled = !isSignInProcessing,

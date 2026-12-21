@@ -32,7 +32,6 @@ import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,7 +62,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.youversion.platform.core.YouVersionPlatformConfiguration
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.core.users.model.YouVersionPermissions
@@ -101,6 +99,7 @@ import com.youversion.platform.ui.views.bibleTextBlocks
 import com.youversion.platform.ui.views.rememberBibleNoteIndicators
 import com.youversion.platform.ui.views.rememberBibleTextBlocksState
 import com.youversion.platform.ui.views.rememberBibleTextLayoutState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -118,11 +117,13 @@ private const val VERSE_ACTION_SHEET_CLOSE_TIMEOUT_MILLIS = 1_000L
 @Composable
 internal fun BibleScreen(
     viewModel: BibleReaderViewModel,
-    verseActions: List<BibleReaderVerseAction> = BibleReaderVerseAction.defaults,
-    bottomBar: @Composable (() -> Unit)? = null,
+    searchViewModel: BibleReaderSearchViewModel,
+    signInViewModel: SignInViewModel,
     onReferencesClick: () -> Unit,
     onVersionsClick: () -> Unit,
     onFontsClick: () -> Unit,
+    verseActions: List<BibleReaderVerseAction> = BibleReaderVerseAction.defaults,
+    bottomBar: @Composable (() -> Unit)? = null,
     lyricsViewModel: ReaderLyricsViewModel? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -134,13 +135,11 @@ internal fun BibleScreen(
         derivedStateOf { lyricsStateHolder?.value?.showsOpenButton == true }
     }
 
-    val signInViewModel = viewModel<SignInViewModel>()
     val signInState by signInViewModel.state.collectAsStateWithLifecycle()
 
-    val searchViewModel = viewModel<BibleReaderSearchViewModel>()
     val searchState by searchViewModel.state.collectAsStateWithLifecycle()
 
-    var showSignInError by rememberSaveable { mutableStateOf(false) }
+    var showsSignInError by rememberSaveable { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
     val signIn = rememberSignInWithPermissionValues()
@@ -156,8 +155,10 @@ internal fun BibleScreen(
         scope.launch {
             try {
                 signIn(permissions)
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
-                showSignInError = true
+                showsSignInError = true
             }
             onComplete()
         }
@@ -181,8 +182,8 @@ internal fun BibleScreen(
         // A null result means there was no launcher to open the browser with, and NotStarted means the flow could not
         // be started; either way nothing was asked and no resume will follow, so end the flow here rather than leaving
         // the reader waiting on a prompt it never saw.
-        val wasBrowserNeverOpened = result == null || result.status == DataExchangeStatus.NotStarted
-        if ((isHighlightsGranted || wasBrowserNeverOpened) && viewModel.state.value.shouldStartDataExchangeFlow) {
+        val hasNeverOpenedBrowser = result == null || result.status == DataExchangeStatus.NotStarted
+        if ((isHighlightsGranted || hasNeverOpenedBrowser) && viewModel.state.value.shouldStartDataExchangeFlow) {
             isDataExchangeInProgress.value = false
             viewModel.onAction(
                 BibleReaderViewModel.Action.DataExchangeCompleted(isHighlightsGranted = isHighlightsGranted),
@@ -335,10 +336,10 @@ internal fun BibleScreen(
             }
         }
     val hasVerseActions = shownVerseActions.isNotEmpty()
-    val showsVerseActionSheet = state.showVerseActionSheet && hasVerseActions
+    val showsVerseActionSheet = state.showsVerseActionSheet && hasVerseActions
 
     LaunchedEffect(hasVerseActions) {
-        snapshotFlow { state.showVerseActionSheet && hasVerseActions }
+        snapshotFlow { state.showsVerseActionSheet && hasVerseActions }
             .collect { shouldShow ->
                 if (shouldShow) {
                     bottomSheetState.expand()
@@ -351,7 +352,7 @@ internal fun BibleScreen(
     LaunchedEffect(hasVerseActions) {
         snapshotFlow { bottomSheetState.currentValue }
             .collect { sheetValue ->
-                if (sheetValue != SheetValue.Expanded && state.showVerseActionSheet && hasVerseActions) {
+                if (sheetValue != SheetValue.Expanded && state.showsVerseActionSheet && hasVerseActions) {
                     viewModel.onAction(BibleReaderViewModel.Action.ClearVerseSelection)
                 }
             }
@@ -442,8 +443,8 @@ internal fun BibleScreen(
             // a second verse to what they have already selected.
             Box(
                 modifier =
-                    Modifier.pointerInput(state.showVerseActionSheet) {
-                        if (state.showVerseActionSheet) {
+                    Modifier.pointerInput(state.showsVerseActionSheet) {
+                        if (state.showsVerseActionSheet) {
                             detectTapGestures {
                                 viewModel.onAction(BibleReaderViewModel.Action.ClearVerseSelection)
                             }
@@ -702,17 +703,17 @@ internal fun BibleScreen(
                             )
                         }
 
-                        if (state.showDataExchangeConfirmation) {
+                        if (state.showsDataExchangeConfirmation) {
                             DataExchangeConfirmationDialog(
                                 onConfirm = { viewModel.onAction(BibleReaderViewModel.Action.ConfirmDataExchange) },
                                 onDismiss = { viewModel.onAction(BibleReaderViewModel.Action.CancelDataExchange) },
                             )
                         }
 
-                        if (showSignInError) {
+                        if (showsSignInError) {
                             SignInErrorAlert(
-                                onDismissRequest = { showSignInError = false },
-                                onConfirm = { showSignInError = false },
+                                onDismissRequest = { showsSignInError = false },
+                                onConfirm = { showsSignInError = false },
                             )
                         }
 
@@ -778,7 +779,7 @@ internal fun BibleScreen(
 
         if (lyricsStateHolder != null && lyricsViewModel != null) {
             ReaderLyricsHost(
-                state = lyricsStateHolder,
+                state = { lyricsStateHolder.value },
                 onAction = lyricsViewModel::onAction,
             )
         }
@@ -787,11 +788,11 @@ internal fun BibleScreen(
 
 @Composable
 private fun ReaderLyricsHost(
-    state: State<ReaderLyricsViewModel.State>,
+    state: () -> ReaderLyricsViewModel.State,
     onAction: (ReaderLyricsViewModel.Action) -> Unit,
 ) {
     ReaderLyrics(
-        state = state.value,
+        state = state(),
         onAction = onAction,
     )
 }

@@ -6,7 +6,6 @@ import androidx.activity.ComponentDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -72,9 +71,7 @@ class ReaderLyricsTest {
         viewModel.openOn(genesis1)
         composeTestRule.setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
-            CompositionLocalProvider(LocalLyricsTextCompositionObserver provides { textCompositions++ }) {
-                ReaderLyrics(state = state, onAction = viewModel::onAction)
-            }
+            ReaderLyrics(state = state, onAction = viewModel::onAction, onTextComposition = { textCompositions++ })
         }
         composeTestRule.waitForIdle()
     }
