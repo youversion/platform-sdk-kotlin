@@ -9,6 +9,18 @@
     <string name="yv_all_languages_tab">Todos (%1$s)</string>
     <string name="yv_all_versions_heading">Todas as versões</string>
     <string name="yv_alphabetical">Alfabética</string>
+    <string name="yv_audio_collapse_controls">Recolher controlos de áudio</string>
+    <string name="yv_audio_dramatized_narrator">%1$s (Dramatizado)</string>
+    <string name="yv_audio_expand_controls">Expandir controlos de áudio</string>
+    <string name="yv_audio_next_verse">Versículo seguinte</string>
+    <string name="yv_audio_play">Reproduzir</string>
+    <string name="yv_audio_playback_speed">Velocidade de reprodução</string>
+    <string name="yv_audio_previous_verse">Versículo anterior</string>
+    <string name="yv_audio_progress">Progresso da reprodução</string>
+    <string name="yv_audio_sleep_timer_off">Desligado</string>
+    <string name="yv_audio_switch_narrator">Mudar de narrador</string>
+    <string name="yv_audio_verse_indicator">Versículo %1$s</string>
+    <string name="yv_audio_verses_indicator">Versículos %1$s</string>
     <string name="yv_back">Voltar</string>
     <string name="yv_back_to_bible_versions_aria_label">Voltar às versões da Bíblia</string>
     <string name="yv_bible_app">App da Bíblia</string>
@@ -31,6 +43,7 @@
     <string name="yv_close_search_bar">Fechar a entrada de pesquisa</string>
     <string name="yv_copy">Copiar</string>
     <string name="yv_data_exchange_continue">Continuar</string>
+    <string name="yv_data_exchange_highlights_explanation">O YouVersion irá pedir-lhe que conceda acesso antes de os destaques poderem ser guardados.</string>
     <string name="yv_data_exchange_highlights_question">Permitir que esta aplicação guarde destaques com o YouVersion?</string>
     <string name="yv_decrease_font_size_aria_label">Diminuir tamanho da letra</string>
     <string name="yv_done">Concluído</string>
@@ -59,6 +72,24 @@
     <string name="yv_no_language_search_results">Lamentamos, não existem resultados para esta pesquisa.</string>
     <string name="yv_no_regional_languages_available">Nenhum idioma regional disponível</string>
     <string name="yv_no_versions_found">Nenhuma versão encontrada</string>
+    <string name="yv_notes_added_note_on">Adicionou uma nota em %1$s</string>
+    <string name="yv_notes_added_note_on_passage">Adicionou uma nota em %1$s</string>
+    <string name="yv_notes_delete">Eliminar</string>
+    <string name="yv_notes_delete_message">Esta nota será eliminada permanentemente. O texto da sua nota não guardada será mantido.</string>
+    <string name="yv_notes_delete_permanent_message">Esta nota será eliminada permanentemente.</string>
+    <string name="yv_notes_delete_title">Eliminar nota guardada?</string>
+    <string name="yv_notes_discard">Descartar</string>
+    <string name="yv_notes_discard_message">A sua nota não foi guardada. Descartar as suas alterações?</string>
+    <string name="yv_notes_discard_title">Descartar nota?</string>
+    <string name="yv_notes_edit">Editar</string>
+    <string name="yv_notes_previously_saved">Guardadas Anteriormente</string>
+    <string name="yv_notes_private">Privada</string>
+    <string name="yv_notes_public">Pública</string>
+    <string name="yv_notes_replace">Substituir</string>
+    <string name="yv_notes_replace_message">As suas alterações não guardadas serão descartadas quando abrir esta nota guardada.</string>
+    <string name="yv_notes_replace_title">Substituir alterações não guardadas?</string>
+    <string name="yv_notes_save">Guardar</string>
+    <string name="yv_notes_verse_indicator_accessibility_label">Notas %1$s</string>
     <string name="yv_offline_connection_lost_message">Estamos a ter dificuldades com a sua ligação.</string>
     <string name="yv_offline_download_agreement">O nosso acordo com o editor desta versão da Bíblia exige que partilhemos com ele certas informações para oferecer esta versão para uso offline. Ao prosseguir, concorda em partilhar as suas informações e que o editor lhe envie e-mails.</string>
     <string name="yv_offline_download_tagline">Leia a qualquer hora, em qualquer lugar—mesmo offline</string>
@@ -78,6 +109,7 @@
     <string name="yv_search_versions">Pesquisar Versões</string>
     <string name="yv_select_language">Selecionar um Idioma</string>
     <string name="yv_share">Partilhar</string>
+    <string name="yv_show_less">Menos</string>
     <string name="yv_show_more">Mais</string>
     <string name="yv_sign_in">Iniciar sessão</string>
     <string name="yv_sign_in_button_full">Iniciar sessão com</string>
@@ -88,6 +120,10 @@
     <string name="yv_sign_in_prompt_paragraph">**%1$s** quer ligar-se à sua conta **Bible App** da YouVersion. Isto permitirá que vejam e interajam com a sua atividade na Bible App. Deseja continuar?</string>
     <string name="yv_sign_out">Sair</string>
     <string name="yv_sign_out_confirmation_message">Tem a certeza de que pretende terminar sessão no YouVersion? Terá de iniciar sessão novamente para aceder aos seus destaques.</string>
+    <string name="yv_sign_out_explanation">Terá de iniciar sessão novamente para aceder aos seus destaques.</string>
+    <string name="yv_sign_out_pending_highlights_confirm">Terminar sessão mesmo assim</string>
+    <string name="yv_sign_out_pending_highlights_explanation">Alguns dos seus destaques ainda não foram guardados e serão perdidos se terminar sessão. Deseja terminar sessão mesmo assim?</string>
+    <string name="yv_sign_out_pending_highlights_question">Guardar os seus destaques?</string>
     <string name="yv_suggested">Sugerido</string>
     <string name="yv_traditional">Tradicional</string>
     <string name="yv_untitled_serif_font_name">Untitled Serif</string>
@@ -96,5 +132,4 @@
     <string name="yv_versions_load_error">Não foi possível carregar as versões. Verifique a sua ligação e tente novamente.</string>
     <string name="yv_versions_statistics">%1$s Versões em %2$s Idiomas</string>
     <string name="yv_widget_copyright">Direitos de Autor</string>
-    <string name="yv_youversion_logo">Logótipo YouVersion</string>
 </resources>

@@ -9,6 +9,20 @@
     <string name="yv_all_languages_tab">Ihe Niile (%1$s)</string>
     <string name="yv_all_versions_heading">Ụdị Nsụgharị Gasị Niile</string>
     <string name="yv_alphabetical">Nʼusoro mkpụrụedemede</string>
+    <string name="yv_audio_collapse_controls">Mechie ihe njikwa-gasị ọdịyo</string>
+    <string name="yv_audio_dramatized_narrator">%1$s (E merè ka ọ dị́ ka ihe nkiri)</string>
+    <string name="yv_audio_expand_controls">Gbasaa ihe njikwa-gasị ọdịyo</string>
+    <string name="yv_audio_next_verse">Amaokwu ná-esote</string>
+    <string name="yv_audio_pause">Kwụsịtụ</string>
+    <string name="yv_audio_play">Kpọọ</string>
+    <string name="yv_audio_playback_speed">Ọsọ nkpọ́ghachi</string>
+    <string name="yv_audio_previous_verse">Amaokwu gara aga</string>
+    <string name="yv_audio_progress">Ọganihu nkpọ́ghachi</string>
+    <string name="yv_audio_sleep_timer">Ihe Ngụ́ Oge Ụra</string>
+    <string name="yv_audio_sleep_timer_off">Gbanyụọ</string>
+    <string name="yv_audio_switch_narrator">Gbanwee Onye Akụkọ</string>
+    <string name="yv_audio_verse_indicator">Amaokwu %1$s</string>
+    <string name="yv_audio_verses_indicator">Amaokwu-Gasị %1$s</string>
     <string name="yv_back">Azụ</string>
     <string name="yv_back_to_bible_versions_aria_label">Laghachi na Ụdị Nsụgharị Gasị Akwụkwọ Nsọ</string>
     <string name="yv_bible_app">Ngwá Baịbụl</string>
@@ -64,10 +78,12 @@
     <string name="yv_notes_added_note_on_passage">Ị tinyerè ndetu na %1$s</string>
     <string name="yv_notes_delete">Hichapụ́</string>
     <string name="yv_notes_delete_message">A gà-èhichapụ́ ndetu a kpamkpam. A gà-èdébé ederede ndetu gị ị ná-échekwabèghị.</string>
+    <string name="yv_notes_delete_permanent_message">A gà-èhichapụ́ ndetu a kpamkpam.</string>
     <string name="yv_notes_delete_title">Hichapụ́ ndetu echekwarà?</string>
     <string name="yv_notes_discard">Tụfuo</string>
     <string name="yv_notes_discard_message">Echekwabèghị ndetu gị. Ị̀ chọrọ̀ ịtụfu mgbanwe ndị ị merè?</string>
     <string name="yv_notes_discard_title">Tụfuo ndetu?</string>
+    <string name="yv_notes_edit">Dezie</string>
     <string name="yv_notes_placeholder">Tinye Ndetu…</string>
     <string name="yv_notes_previously_saved">Ndị Echekwarà Na Mbụ</string>
     <string name="yv_notes_private">Dị̀ Nzuzo</string>
@@ -96,6 +112,7 @@
     <string name="yv_search_versions">Chọọ Ụdị-Nsụgharị-Gasị</string>
     <string name="yv_select_language">Họrọ Asụsụ</string>
     <string name="yv_share">Kekọrịta</string>
+    <string name="yv_show_less">Bèlátá</string>
     <string name="yv_show_more">Ihe Ndị Ọzọ</string>
     <string name="yv_sign_in">Bànyé</string>
     <string name="yv_sign_in_button_full">Mee mbanye site na</string>
@@ -120,5 +137,4 @@
     <string name="yv_versions_load_error">Àpụghị ibugolite ụdị-nsụgharị-gasị. Lelee njikọ ịntanetị gị wee nwaa ọzọ.</string>
     <string name="yv_versions_statistics">%1$s Ụdị-Nsụgharị-Gasị na %2$s Asụsụ-Gasị</string>
     <string name="yv_widget_copyright">Ikike</string>
-    <string name="yv_youversion_logo">Logò YouVersion</string>
 </resources>

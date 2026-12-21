@@ -9,6 +9,11 @@
     <string name="yv_all_languages_tab">Sve (%1$s)</string>
     <string name="yv_all_versions_heading">Svi prevodi</string>
     <string name="yv_alphabetical">Abecedno</string>
+    <string name="yv_audio_dramatized_narrator">%1$s (dramatizovano)</string>
+    <string name="yv_audio_pause">Pauziraj</string>
+    <string name="yv_audio_play">Pusti</string>
+    <string name="yv_audio_verse_indicator">Stih %1$s</string>
+    <string name="yv_audio_verses_indicator">Stihovi %1$s</string>
     <string name="yv_back">Nazad</string>
     <string name="yv_back_to_bible_versions_aria_label">Nazad na prevode Biblije</string>
     <string name="yv_bible_app">Apl. Biblija</string>
@@ -29,7 +34,7 @@
     <string name="yv_clear_search">Obrisati pretragu</string>
     <string name="yv_close">Zatvoriti</string>
     <string name="yv_close_search_bar">Zatvorite unos za pretragu</string>
-    <string name="yv_copy">Kopirati</string>
+    <string name="yv_copy">Kopirajte</string>
     <string name="yv_data_exchange_continue">Nastavite</string>
     <string name="yv_data_exchange_highlights_explanation">YouVersion će od vas tražiti da odobrite pristup pre nego što se isticanja mogu sačuvati.</string>
     <string name="yv_data_exchange_highlights_question">Dozvoliti ovoj aplikaciji da čuva isticanja sa YouVersion-om?</string>
@@ -60,6 +65,9 @@
     <string name="yv_no_language_search_results">Žao nam je, nema rezultata za ovu pretragu.</string>
     <string name="yv_no_regional_languages_available">Nema dostupnih regionalnih jezika</string>
     <string name="yv_no_versions_found">Nisu pronađeni prevodi</string>
+    <string name="yv_notes_added_note_on">Dodali ste belešku dana %1$s</string>
+    <string name="yv_notes_added_note_on_passage">Dodali ste belešku dana %1$s</string>
+    <string name="yv_notes_verse_indicator_accessibility_label">Beleške %1$s</string>
     <string name="yv_offline_connection_lost_message">Imamo poteškoće sa tvojom vezom.</string>
     <string name="yv_offline_download_agreement">Naš sporazum s izdavačem ovog prevoda Biblije zahteva da delimo određene informacije sa njima kako bismo ponudili ovaj prevod za korišćenje van mreže. Nastavljajući, pristajete na deljenje vaših informacija i dozvoljavate izdavaču da vam šalje imejl.</string>
     <string name="yv_offline_download_tagline">Čitajte bilo kada, bilo gde—čak i van mreže</string>
@@ -78,7 +86,7 @@
     <string name="yv_search_languages">Pretražite jezike</string>
     <string name="yv_search_versions">Pretražite prevode</string>
     <string name="yv_select_language">Izaberite jezik</string>
-    <string name="yv_share">Podeli</string>
+    <string name="yv_share">Podelite</string>
     <string name="yv_show_more">Više</string>
     <string name="yv_sign_in">Prijavite se</string>
     <string name="yv_sign_in_button_full">Prijavite se pomoću</string>
@@ -103,5 +111,4 @@
     <string name="yv_versions_load_error">Učitavanje prevoda nije uspelo. Proverite vezu i pokušajte ponovo.</string>
     <string name="yv_versions_statistics">%1$s prevoda na %2$s jezika</string>
     <string name="yv_widget_copyright">Autorska prava</string>
-    <string name="yv_youversion_logo">YouVersion logotip</string>
 </resources>
