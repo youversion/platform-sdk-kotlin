@@ -1335,6 +1335,12 @@ internal class BibleReaderViewModel(
                     version.bookName(usfm) ?: usfm
                 } ?: ""
 
+        val hasBookName: Boolean
+            get() = bookName.isNotEmpty()
+
+        val isScrollTargetInChapter: Boolean
+            get() = scrollTargetReference?.let { bibleReference.contains(it) } == true
+
         val chapterNumber: Int
             get() = bibleReference.chapter
 

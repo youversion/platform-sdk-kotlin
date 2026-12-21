@@ -2,6 +2,7 @@ package com.youversion.platform.architecture
 
 import com.lemonappdev.konsist.api.Konsist
 import com.lemonappdev.konsist.api.container.KoScope
+import com.lemonappdev.konsist.api.declaration.KoParentDeclaration
 import com.lemonappdev.konsist.api.verify.assertFalse
 import com.lemonappdev.konsist.core.exception.KoAssertionFailedException
 import com.lemonappdev.konsist.core.exception.KoPreconditionFailedException
@@ -35,6 +36,9 @@ class ArchitectureTest {
         }
         assertFailsWith<KoAssertionFailedException> {
             assertViewModelsImportNoAndroidFrameworkTypes(fixture("LogMemberHolder"))
+        }
+        assertFailsWith<KoAssertionFailedException> {
+            assertViewModelsImportNoAndroidFrameworkTypes(fixture("AliasedViewModelHolder"))
         }
     }
 
@@ -73,6 +77,9 @@ class ArchitectureTest {
             "ComposableImportingRepository",
             "ComposableImportingClientMember",
             "ComposableImportingEndpoints",
+            "ComposableGetterImportingRepository",
+            "ReadOnlyComposableGetterImportingRepository",
+            "UseSiteComposableGetterImportingRepository",
         ).forEach { name ->
             assertFailsWith<KoAssertionFailedException>(
                 name,
@@ -93,13 +100,18 @@ class ArchitectureTest {
             fixture("ComposableImportingModelsAndAnnotations", "RepositoryViewModel"),
         )
         assertComposablesImportNoApiClientsOrRepositories(fixture("ComposableImportingLowercaseMembers"))
+        assertComposablesImportNoApiClientsOrRepositories(
+            fixture("PlainGetterWithComposableComment", "ComposableImportingModelsAndAnnotations"),
+        )
     }
 
     private fun assertViewModelsImportNoAndroidFrameworkTypes(scope: KoScope) {
         scope
             .classes()
             .filter { viewModel ->
-                viewModel.parents(indirectParents = true).any { it.name.substringBefore('<').endsWith("ViewModel") }
+                viewModel.parents(indirectParents = true).any { parent ->
+                    parent.writtenName.endsWith("ViewModel") || parent.aliasedName?.endsWith("ViewModel") == true
+                }
             }.assertFalse(
                 strict = true,
                 additionalMessage =
@@ -116,8 +128,18 @@ class ArchitectureTest {
     private fun assertComposablesImportNoApiClientsOrRepositories(scope: KoScope) {
         scope
             .files
-            .filter { file -> file.functions().any { it.hasAnnotationWithName("Composable") } }
-            .assertFalse(
+            .filter { file ->
+                file.functions().any { it.hasAnnotationWithName("Composable") } ||
+                    file.properties().any { property ->
+                        property.hasAnnotationWithName("Composable") ||
+                            property.getter
+                                ?.text
+                                ?.substringBefore("get(")
+                                .orEmpty()
+                                .lineSequence()
+                                .any { line -> composableAnnotation.containsMatchIn(line.substringBefore("//")) }
+                    }
+            }.assertFalse(
                 strict = true,
                 additionalMessage =
                     "A screen's composables get data from the screen ViewModel's State. Move this API client or " +
@@ -126,6 +148,16 @@ class ArchitectureTest {
                 file.imports.any { it.name.isApiClientOrRepository() }
             }
     }
+
+    private val KoParentDeclaration.writtenName: String
+        get() = name.substringBefore('<')
+
+    private val KoParentDeclaration.aliasedName: String?
+        get() =
+            containingFile.imports
+                .firstOrNull { it.alias?.name == writtenName }
+                ?.name
+                ?.substringAfterLast('.')
 
     private fun String.isApiClientOrRepository(): Boolean {
         val segments = split('.')
@@ -143,6 +175,7 @@ class ArchitectureTest {
 
     private companion object {
         val apiClientSuffixes = listOf("Api", "Endpoints")
+        val composableAnnotation = Regex("@Composable\\b")
         val androidFrameworkImports =
             setOf("android.content.Context", "android.content.res.Resources", "android.util.Log")
     }

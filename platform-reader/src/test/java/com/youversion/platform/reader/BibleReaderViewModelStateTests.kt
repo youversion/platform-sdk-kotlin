@@ -157,6 +157,51 @@ class BibleReaderViewModelStateTests {
         assertEquals("", viewModel.state.value.bookName)
     }
 
+    @Test
+    fun `hasBookName is true once the version is known`() {
+        assertTrue(BibleReaderViewModel.State(defaultReference, bibleVersion = multiBookVersion).hasBookName)
+    }
+
+    @Test
+    fun `hasBookName is true for a version with no book list, which names the book by its code`() {
+        val versionWithoutBooks = BibleVersion(id = 1, abbreviation = "KJV")
+
+        val state = BibleReaderViewModel.State(defaultReference, bibleVersion = versionWithoutBooks)
+
+        assertEquals("GEN", state.bookName)
+        assertTrue(state.hasBookName)
+    }
+
+    @Test
+    fun `hasBookName is false while the version is unknown`() {
+        assertFalse(BibleReaderViewModel.State(defaultReference, bibleVersion = null).hasBookName)
+    }
+
+    @Test
+    fun `isScrollTargetInChapter is true for a verse in the chapter shown`() {
+        val genesis15 = BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 1, verse = 5)
+
+        assertTrue(
+            BibleReaderViewModel.State(defaultReference, scrollTargetReference = genesis15).isScrollTargetInChapter,
+        )
+    }
+
+    @Test
+    fun `isScrollTargetInChapter is false for a verse in another chapter`() {
+        val genesis21 = BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 2, verse = 1)
+
+        assertFalse(
+            BibleReaderViewModel.State(defaultReference, scrollTargetReference = genesis21).isScrollTargetInChapter,
+        )
+    }
+
+    @Test
+    fun `isScrollTargetInChapter is false with no scroll target`() {
+        assertFalse(
+            BibleReaderViewModel.State(defaultReference, scrollTargetReference = null).isScrollTargetInChapter,
+        )
+    }
+
     // ----- bookAndChapter
 
     @Test

@@ -247,6 +247,50 @@ class ReferencesViewModelTest {
         assertEquals("GEN", filtered[0].bookCode)
     }
 
+    @Test
+    fun `expandedBookIndex is 0 when the first book is expanded`() {
+        val viewModel = ReferencesViewModel(testVersion, defaultReference)
+
+        assertEquals(0, viewModel.state.value.expandedBookIndex)
+    }
+
+    @Test
+    fun `expandedBookIndex is the expanded book's position in referenceRows`() {
+        val viewModel = ReferencesViewModel(testVersion, defaultReference)
+
+        viewModel.onAction(ReferencesViewModel.Action.ToggleBook("LEV"))
+
+        assertEquals(2, viewModel.state.value.expandedBookIndex)
+    }
+
+    @Test
+    fun `expandedBookIndex ignores the search filter`() {
+        val viewModel = ReferencesViewModel(testVersion, defaultReference)
+        viewModel.onAction(ReferencesViewModel.Action.ToggleBook("LEV"))
+
+        viewModel.onAction(ReferencesViewModel.Action.SetSearchQuery("lev"))
+
+        assertEquals(2, viewModel.state.value.expandedBookIndex)
+    }
+
+    @Test
+    fun `expandedBookIndex is null when no book is expanded`() {
+        val viewModel = ReferencesViewModel(testVersion, defaultReference)
+
+        viewModel.onAction(ReferencesViewModel.Action.ToggleBook("GEN"))
+
+        assertNull(viewModel.state.value.expandedBookIndex)
+    }
+
+    @Test
+    fun `expandedBookIndex is null when the expanded book is not listed`() {
+        val versionWithNullBookCodes = BibleVersion(id = 1, abbreviation = "KJV", bookCodes = null)
+        val viewModel = ReferencesViewModel(versionWithNullBookCodes, defaultReference)
+
+        assertEquals("GEN", viewModel.state.value.expandedBookCode)
+        assertNull(viewModel.state.value.expandedBookIndex)
+    }
+
     // ----- factory
 
     @Test

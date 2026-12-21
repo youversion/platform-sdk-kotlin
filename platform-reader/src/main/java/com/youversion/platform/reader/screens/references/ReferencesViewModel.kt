@@ -60,6 +60,9 @@ internal class ReferencesViewModel(
         val isSearchActive: Boolean
             get() = searchQuery.isNotBlank()
 
+        val expandedBookIndex: Int?
+            get() = referenceRows.indexOfFirst { it.bookCode == expandedBookCode }.takeIf { it >= 0 }
+
         val filteredReferenceRows: List<ReferenceRow>
             get() =
                 if (searchQuery.isBlank()) {

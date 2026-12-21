@@ -890,6 +890,32 @@ class BibleReaderSearchViewModelTest {
         }
 
     @Test
+    fun `hasNoResults is true only when the search came back empty`() {
+        assertTrue(BibleReaderSearchViewModel.State(results = emptyList()).hasNoResults)
+        assertFalse(BibleReaderSearchViewModel.State(results = listOf(tobit11)).hasNoResults)
+    }
+
+    @Test
+    fun `hasNoMatchingResults is true when the filter leaves nothing and no page is left to load`() {
+        assertTrue(searchState(nextPageToken = null).hasNoMatchingResults)
+    }
+
+    @Test
+    fun `hasNoMatchingResults treats an empty page token as no page left to load`() {
+        assertTrue(searchState(nextPageToken = "").hasNoMatchingResults)
+    }
+
+    @Test
+    fun `hasNoMatchingResults is false while another page could still match the filter`() {
+        assertFalse(searchState(nextPageToken = SECOND_PAGE_TOKEN).hasNoMatchingResults)
+    }
+
+    @Test
+    fun `hasNoMatchingResults is false when the filter leaves a result`() {
+        assertFalse(searchState(nextPageToken = null, results = listOf(tobit11, john316)).hasNoMatchingResults)
+    }
+
+    @Test
     fun `OpenSearch puts the filter back to both`() {
         viewModel.onAction(Action.SetCanonFilter(CanonFilter.NEW_TESTAMENT))
 
@@ -934,6 +960,16 @@ class BibleReaderSearchViewModelTest {
     private fun stubSuggested(queries: List<SearchQuery>) {
         coEvery { searchApi.suggestedQueries(query = any(), languageRanges = any()) } returns queries
     }
+
+    private fun searchState(
+        nextPageToken: String?,
+        results: List<BibleReference> = listOf(tobit11),
+    ) = BibleReaderSearchViewModel.State(
+        results = results,
+        searchVersion = kjvWithBooks,
+        nextPageToken = nextPageToken,
+        canonFilter = CanonFilter.NEW_TESTAMENT,
+    )
 
     private fun stubSearch(
         references: List<BibleReference>,
