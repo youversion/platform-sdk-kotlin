@@ -61,6 +61,7 @@ public class BibleReaderVerseAction private constructor(
 
     override fun toString(): String = "BibleReaderVerseAction(id=$id, label=$label)"
 
+    /** The reader's built-in verse actions, and [defaults], the list it shows when the host app passes none. */
     public companion object {
         /**
          * The highlight color picker. It is left out for a signed-out reader when the host app has disabled

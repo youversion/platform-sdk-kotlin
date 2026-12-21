@@ -89,12 +89,6 @@
     <ID>ModifierClickableOrder:BibleReaderFontSettingsSheet.kt:clickable( interactionSource = null, enabled = true, indication = ripple(color = { colorScheme.foreground }), onClick = onClick, )</ID>
     <ID>ModifierWithoutDefault:ReaderLyrics.kt:modifier: Modifier</ID>
     <ID>StateParam:BibleScreen.kt:state: State&lt;ReaderLyricsViewModel.State&gt;</ID>
-    <ID>UndocumentedPublicClass:BibleReaderVerseAction.kt:BibleReaderVerseAction$Companion</ID>
-    <ID>UndocumentedPublicClass:FontDefinitionProvider.kt:FontDefinitionProvider</ID>
-    <ID>UndocumentedPublicClass:ReaderFontSettings.kt:FontDefinition</ID>
-    <ID>UndocumentedPublicFunction:FontDefinitionProvider.kt:FontDefinitionProvider$public fun fonts: List&lt;FontDefinition&gt;</ID>
-    <ID>UndocumentedPublicProperty:ReaderFontSettings.kt:FontDefinition$public val fontFamily: FontFamily</ID>
-    <ID>UndocumentedPublicProperty:ReaderFontSettings.kt:FontDefinition$public val fontName: String</ID>
     <ID>ViewModelInjection:BibleScreen.kt:val searchViewModel = viewModel&lt;BibleReaderSearchViewModel&gt;()</ID>
     <ID>ViewModelInjection:BibleScreen.kt:val signInViewModel = viewModel&lt;SignInViewModel&gt;()</ID>
     <ID>ViewModelInjection:ReferencesScreen.kt:val viewModel: ReferencesViewModel = viewModel(factory = ReferencesViewModel.factory(bibleVersion, bibleReference))</ID>
