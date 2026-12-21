@@ -18,6 +18,7 @@ public class VideoThumbnailSize private constructor(
 
     override fun toString(): String = "VideoThumbnailSize(rawValue=$rawValue)"
 
+    /** The [VideoThumbnailSize]s the platform offers. */
     public companion object {
         /** The smallest rendition, for lists. */
         public val thumb: VideoThumbnailSize = VideoThumbnailSize("thumb")

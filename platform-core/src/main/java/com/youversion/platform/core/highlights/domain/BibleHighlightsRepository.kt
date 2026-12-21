@@ -77,6 +77,15 @@ internal data class PendingHighlightOperation(
  *
  * Mirrors the Swift SDK's `OperationResult`: it is keyed by [operationId] and refreshed each time the operation is
  * processed, so callers can inspect whether a specific write succeeded, why it failed, and how many times it has retried.
+ *
+ * @property isSuccess Whether the server accepted every reference the operation sent on this attempt.
+ * @property error Why the attempt failed, or `null` when [isSuccess] is `true`. A
+ *     [com.youversion.platform.core.api.YouVersionNetworkException] with reason
+ *     [com.youversion.platform.core.api.YouVersionNetworkException.Reason.NOT_PERMITTED] means the server refused
+ *     this write, or another one, so the operation was dropped without being retried. Any other error is the
+ *     exception the attempt threw, or an [IllegalStateException] when the server reported a failure without one.
+ * @property retryCount How many earlier attempts failed and were retried, plus one when this attempt failed for a
+ *     reason other than a refusal.
  */
 public class OperationResult
     @PlatformInternalApi

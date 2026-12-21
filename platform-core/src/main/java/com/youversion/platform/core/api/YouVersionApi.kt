@@ -33,21 +33,48 @@ import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import java.util.Date
 
+/**
+ * The entry point to the YouVersion Platform API clients, and to the signed-in session's state. Call
+ * [YouVersionPlatformConfiguration.configure] before making any request.
+ */
 public object YouVersionApi {
     /** The Audio Bible catalog, each recording's indexed books and chapters, and its playable chapters. */
     public val audioBibles: AudioBiblesApi = AudioBiblesEndpoints
+
+    /** Bible versions, their books, chapters and verses, and passages of scripture. */
     public val bible: BiblesApi = BiblesEndpoints
+
+    /** Tokens for the data exchange flow, through which a signed-in user grants a permission after signing in. */
     public val dataExchange: DataExchangeApi = DataExchangeEndpoints
+
+    /** Creating, reading, updating, and deleting the signed-in user's highlights. */
     public val highlights: HighlightsApi = HighlightsEndpoints
+
+    /** The languages the YouVersion Platform supports. */
     public val languages: LanguagesApi = LanguagesEndpoints
+
+    /** Creating, reading, updating, and deleting the signed-in user's notes. */
     public val notes: NotesApi = NotesEndpoints
+
+    /** Organizations, looked up by id or by a Bible version. */
     public val organizations: OrganizationsApi = OrganizationsEndpoints
+
+    /** Search for verses, topics, images, and videos, and suggested and trending queries. */
     public val search: SearchApi = SearchEndpoints
+
+    /** The signed-in user's identity, sign-in, token refresh, and sign-out. */
     public val users: UsersApi = UsersEndpoints
+
+    /** Verse images. */
     public val verseImages: VerseImagesApi = VerseImagesEndpoints
+
+    /** Videos and video playlists. */
     public val videos: VideosApi = VideosEndpoints
+
+    /** The Verse of the Day. */
     public val votd: VotdApi = VotdEndpoints
 
+    /** Whether a user is signed in. Same as [YouVersionPlatformConfiguration.isSignedIn]. */
     public val isSignedIn: Boolean
         get() = YouVersionPlatformConfiguration.isSignedIn
 
@@ -121,7 +148,9 @@ public object YouVersionApi {
      * Checks if the current access token is valid. If the token is expired or close to
      * expiring, it will attempt to refresh it using the stored refresh token.
      *
-     * @return `true` if a valid token exists or was successfully refreshed, `false` otherwise.
+     * @return Whether a valid token exists or was successfully refreshed.
+     * @throws CancellationException if the calling coroutine is cancelled. Any other failure to refresh returns
+     *     `false` instead.
      */
     public suspend fun hasValidToken(): Boolean {
         val expiryDate = YouVersionPlatformConfiguration.expiryDate ?: return false

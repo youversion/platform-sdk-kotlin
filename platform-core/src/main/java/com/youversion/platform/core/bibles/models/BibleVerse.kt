@@ -4,6 +4,14 @@ import com.youversion.platform.core.di.PlatformInternalApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/**
+ * A verse of a chapter in one Bible version. It carries the verse's address and label, not its text; fetch the text
+ * with [com.youversion.platform.core.bibles.api.BiblesApi.passage].
+ *
+ * @property id The verse's identifier within the chapter, such as `1`, or `null` when the platform sends `null`.
+ * @property passageId The verse's passage id, such as `GEN.1.1`, or `null` when the platform sends `null`.
+ * @property title The verse's label, such as `1`, or `null` when the platform sends `null`.
+ */
 @Serializable
 public class BibleVerse
     @PlatformInternalApi

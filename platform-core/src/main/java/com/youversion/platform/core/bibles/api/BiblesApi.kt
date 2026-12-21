@@ -9,6 +9,10 @@ import com.youversion.platform.core.bibles.models.BibleVerse
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.core.bibles.models.BibleVersionIndex
 
+/**
+ * Fetches Bible versions, their books, chapters and verses, and passages of scripture. Reach it through
+ * [com.youversion.platform.core.api.YouVersionApi.bible].
+ */
 public interface BiblesApi {
     /**
      * Retrieves a list of [BibleVersion]s available for a specified [languageCode].
@@ -41,12 +45,21 @@ public interface BiblesApi {
     public suspend fun version(versionId: Int): BibleVersion
 
     /**
+     * Retrieves the metadata of the [BibleVersion] identified by [versionId], without the books and text
+     * direction that [versionIndex] returns. Use [version] for both together.
      *
+     * @param versionId The identifier of the [BibleVersion] to fetch.
+     * @return The [BibleVersion] metadata matching the [versionId].
+     * @throws [com.youversion.platform.core.api.YouVersionNetworkException] for any invalid request or response.
      */
     public suspend fun versionMetaData(versionId: Int): BibleVersion
 
     /**
+     * Retrieves the index of the [BibleVersion] identified by [versionId]: its text direction and its books.
      *
+     * @param versionId The identifier of the [BibleVersion] whose index to fetch.
+     * @return The [BibleVersionIndex] of the [BibleVersion].
+     * @throws [com.youversion.platform.core.api.YouVersionNetworkException] for any invalid request or response.
      */
     public suspend fun versionIndex(versionId: Int): BibleVersionIndex
 
@@ -62,7 +75,12 @@ public interface BiblesApi {
     public suspend fun books(versionId: Int): List<BibleBook>
 
     /**
+     * Retrieves one [BibleBook] of the [BibleVersion] identified by [versionId].
      *
+     * @param versionId The identifier of the [BibleVersion] the book belongs to.
+     * @param bookUsfm The book's USFM code, such as `GEN`.
+     * @return The [BibleBook] matching [bookUsfm].
+     * @throws [com.youversion.platform.core.api.YouVersionNetworkException] for any invalid request or response.
      */
     public suspend fun book(
         versionId: Int,
@@ -70,7 +88,12 @@ public interface BiblesApi {
     ): BibleBook
 
     /**
+     * Retrieves the [BibleChapter]s of one book in the [BibleVersion] identified by [versionId].
      *
+     * @param versionId The identifier of the [BibleVersion] the book belongs to.
+     * @param bookUsfm The book's USFM code, such as `GEN`.
+     * @return The list of [BibleChapter]s in the book.
+     * @throws [com.youversion.platform.core.api.YouVersionNetworkException] for any invalid request or response.
      */
     public suspend fun chapters(
         versionId: Int,
@@ -78,7 +101,13 @@ public interface BiblesApi {
     ): List<BibleChapter>
 
     /**
+     * Retrieves one [BibleChapter] of a book in the [BibleVersion] identified by [versionId].
      *
+     * @param versionId The identifier of the [BibleVersion] the book belongs to.
+     * @param bookUsfm The book's USFM code, such as `GEN`.
+     * @param chapterId The chapter's identifier within the book, such as `1`.
+     * @return The [BibleChapter] matching [chapterId].
+     * @throws [com.youversion.platform.core.api.YouVersionNetworkException] for any invalid request or response.
      */
     public suspend fun chapter(
         versionId: Int,
@@ -87,7 +116,13 @@ public interface BiblesApi {
     ): BibleChapter
 
     /**
+     * Retrieves the [BibleVerse]s of one chapter in the [BibleVersion] identified by [versionId].
      *
+     * @param versionId The identifier of the [BibleVersion] the chapter belongs to.
+     * @param bookUsfm The book's USFM code, such as `GEN`.
+     * @param chapterId The chapter's identifier within the book, such as `1`.
+     * @return The list of [BibleVerse]s in the chapter.
+     * @throws [com.youversion.platform.core.api.YouVersionNetworkException] for any invalid request or response.
      */
     public suspend fun verses(
         versionId: Int,
@@ -96,7 +131,14 @@ public interface BiblesApi {
     ): List<BibleVerse>
 
     /**
+     * Retrieves one [BibleVerse] of a chapter in the [BibleVersion] identified by [versionId].
      *
+     * @param versionId The identifier of the [BibleVersion] the chapter belongs to.
+     * @param bookUsfm The book's USFM code, such as `GEN`.
+     * @param chapterId The chapter's identifier within the book, such as `1`.
+     * @param verseId The verse's identifier within the chapter, such as `16`.
+     * @return The [BibleVerse] matching [verseId].
+     * @throws [com.youversion.platform.core.api.YouVersionNetworkException] for any invalid request or response.
      */
     public suspend fun verse(
         versionId: Int,
@@ -106,7 +148,13 @@ public interface BiblesApi {
     ): BibleVerse
 
     /**
+     * Retrieves the [BiblePassage] for [reference], with its notes and headings included. A reference without
+     * verses returns the whole chapter.
      *
+     * @param reference The [BibleReference] to fetch, which also names the Bible version.
+     * @param format The desired format of the passage content.
+     * @return The [BiblePassage] for [reference].
+     * @throws [com.youversion.platform.core.api.YouVersionNetworkException] for any invalid request or response.
      */
     public suspend fun passage(
         reference: BibleReference,

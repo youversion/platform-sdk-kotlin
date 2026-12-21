@@ -6,6 +6,10 @@ import com.youversion.platform.core.videos.models.Video
 import com.youversion.platform.core.videos.models.VideoPlaylist
 import com.youversion.platform.core.videos.models.VideoThumbnailSize
 
+/**
+ * Lists and fetches videos and video playlists. Reach it through
+ * [com.youversion.platform.core.api.YouVersionApi.videos].
+ */
 public interface VideosApi {
     /**
      * Fetches one page of every video the app can access, across all publishers.

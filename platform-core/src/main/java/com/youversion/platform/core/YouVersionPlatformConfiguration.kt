@@ -20,14 +20,30 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.Date
 
+/**
+ * The SDK's configuration and the signed-in session. Call [configure] from `Application.onCreate()` before
+ * using any other part of the SDK. Every property reads the current [configState], and each falls back to its
+ * default or `null` until [configure] has been called.
+ */
 public object YouVersionPlatformConfiguration {
     private const val DEFAULT_API_HOST = "api.youversion.com"
     private const val DEFAULT_AUTH_CALLBACK = "youversionauth://callback"
     private val _configState = MutableStateFlow<Config?>(null)
+
+    /**
+     * The current configuration, or `null` before [configure] is called. Holds a new [Config] whenever the
+     * configuration or the signed-in session changes. Calling [configure] again sets it to `null` before the new
+     * [Config]; a collector can miss that `null`, because a [StateFlow] delivers only the latest value.
+     */
     public val configState: StateFlow<Config?> = _configState.asStateFlow()
 
     private val config: Config?
         get() = _configState.value
+
+    /**
+     * The app key passed to [configure], which identifies this app to the YouVersion Platform on every request.
+     * `null` before [configure] is called or when it was given `null`.
+     */
     public val appKey: String?
         get() = config?.appKey
 
@@ -45,20 +61,54 @@ public object YouVersionPlatformConfiguration {
     public val signInPromptMessage: String?
         get() = config?.signInPromptMessage
 
+    /**
+     * The redirect URI that sign-in returns to. Defaults to `youversionauth://callback`.
+     */
     public val authCallback: String
         get() = config?.authCallback ?: DEFAULT_AUTH_CALLBACK
+
+    /**
+     * The host every SDK request is sent to. Defaults to `api.youversion.com`. Change it with [setApiHost].
+     */
     public val apiHost: String
         get() = config?.apiHost ?: DEFAULT_API_HOST
+
+    /**
+     * The host environment name passed to [configure], or `null` when none was passed. The SDK stores this value
+     * and does not otherwise use it.
+     */
     public val hostEnv: String?
         get() = config?.hostEnv
+
+    /**
+     * An identifier for this installation of the app, generated once and kept in the app's storage. Sent with every
+     * request. `null` before [configure] is called.
+     */
     public val installId: String?
         get() = config?.installId
+
+    /**
+     * The signed-in user's access token, sent as the bearer token on every request. `null` when signed out.
+     */
     public val accessToken: String?
         get() = config?.accessToken
+
+    /**
+     * The token used to obtain a new [accessToken] when it expires, or `null` when there is none.
+     */
     public val refreshToken: String?
         get() = config?.refreshToken
+
+    /**
+     * The signed-in user's ID token, a JSON Web Token naming the user and their profile, or `null` when there is
+     * none. A host app that manages its own tokens may not pass one.
+     */
     public val idToken: String?
         get() = config?.idToken
+
+    /**
+     * When [accessToken] expires, or `null` when it is unknown or nobody is signed in.
+     */
     public val expiryDate: Date?
         get() = config?.expiryDate
 
@@ -109,6 +159,9 @@ public object YouVersionPlatformConfiguration {
     public val grantedPermissions: Set<SignInWithYouVersionPermission>
         get() = config?.grantedPermissions.orEmpty()
 
+    /**
+     * Whether a user is signed in, which is whether an [accessToken] is held. The token may have expired.
+     */
     public val isSignedIn: Boolean
         get() = accessToken != null
 
@@ -130,6 +183,32 @@ public object YouVersionPlatformConfiguration {
         return true
     }
 
+    /**
+     * Configures the SDK and starts its dependencies. Call it from `Application.onCreate()` before using any other
+     * part of the SDK. Calling it again replaces the whole configuration, logs a warning, and restarts the SDK's
+     * dependencies, so [configState] holds `null` before the new [Config].
+     *
+     * Tokens left out are filled in from storage only when no token is given, or when a token given matches the
+     * stored one of its kind; an ID token matches when it names the same account. Otherwise the stored session is
+     * not used and its granted permissions are dropped. Each call also starts removing expired Bible content in the
+     * background.
+     *
+     * @param context Any [Context]; the SDK keeps its application context.
+     * @param appKey The app key that identifies this app to the YouVersion Platform.
+     * @param authCallback The redirect URI that sign-in returns to.
+     * @param accessToken The signed-in user's access token, for a host app that manages its own tokens.
+     * @param refreshToken The token used to obtain a new access token.
+     * @param idToken The signed-in user's ID token.
+     * @param expiryDate When [accessToken] expires.
+     * @param apiHost The host every SDK request is sent to.
+     * @param hostEnv A host environment name, stored as [YouVersionPlatformConfiguration.hostEnv].
+     * @param permittedLanguageTags See [YouVersionPlatformConfiguration.permittedLanguageTags].
+     * @param permittedVersionIds See [YouVersionPlatformConfiguration.permittedVersionIds].
+     * @param excludedVersionIds See [YouVersionPlatformConfiguration.excludedVersionIds].
+     * @param isSignInEnabled See [YouVersionPlatformConfiguration.isSignInEnabled].
+     * @param appName See [YouVersionPlatformConfiguration.appName].
+     * @param signInPromptMessage See [YouVersionPlatformConfiguration.signInPromptMessage].
+     */
     public fun configure(
         context: Context,
         appKey: String?,
@@ -513,6 +592,31 @@ public object YouVersionPlatformConfiguration {
     }
 }
 
+/**
+ * One snapshot of the SDK's configuration and signed-in session, as emitted by
+ * [YouVersionPlatformConfiguration.configState]. Each property matches the one of the same name on
+ * [YouVersionPlatformConfiguration].
+ *
+ * @property appKey The app key that identifies this app to the YouVersion Platform, or `null` when none was given.
+ * @property authCallback The redirect URI that sign-in returns to.
+ * @property apiHost The host every SDK request is sent to.
+ * @property hostEnv The host environment name passed to [YouVersionPlatformConfiguration.configure], or `null`.
+ * @property installId An identifier for this installation of the app, sent with every request.
+ * @property accessToken The signed-in user's access token, or `null` when signed out.
+ * @property refreshToken The token used to obtain a new [accessToken], or `null` when there is none.
+ * @property idToken The signed-in user's ID token, or `null` when there is none.
+ * @property expiryDate When [accessToken] expires, or `null` when it is unknown or nobody is signed in.
+ * @property permittedLanguageTags The language tags of the Bible versions the app may offer, or `null` to permit
+ *     every language.
+ * @property permittedVersionIds The ids of the Bible versions the app may offer, or `null` to permit every id.
+ * @property excludedVersionIds The ids of the Bible versions the app withholds, which overrule
+ *     [permittedVersionIds].
+ * @property grantedPermissionValues The raw values of the permissions the signed-in user has granted. Empty when
+ *     signed out or when nothing is granted.
+ * @property isSignInEnabled Whether the SDK may offer to sign the user in.
+ * @property appName The name of the host app shown in the sign-in prompt, or `null` to use its launcher label.
+ * @property signInPromptMessage The host app's own reason for asking the user to sign in, or `null` for none.
+ */
 public class Config
     @PlatformInternalApi
     constructor(
@@ -535,6 +639,7 @@ public class Config
         /** The session these tokens were refreshed from by the SDK's own refresh, which they keep as their identity. */
         internal val refreshedSessionId: String? = null,
     ) {
+        /** Whether a user is signed in, which is whether an [accessToken] is held. The token may have expired. */
         public val isSignedIn: Boolean = accessToken != null
 
         /** The granted permissions this SDK version names, without the values it does not. */

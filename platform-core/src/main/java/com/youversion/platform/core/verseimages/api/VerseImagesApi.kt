@@ -3,6 +3,10 @@ package com.youversion.platform.core.verseimages.api
 import com.youversion.platform.core.api.PaginatedResponse
 import com.youversion.platform.core.verseimages.models.VerseImage
 
+/**
+ * Lists and fetches verse images, the art that illustrates a verse. Reach it through
+ * [com.youversion.platform.core.api.YouVersionApi.verseImages].
+ */
 public interface VerseImagesApi {
     /**
      * Retrieves a page of verse art, optionally narrowed to a passage, a language, or both.
