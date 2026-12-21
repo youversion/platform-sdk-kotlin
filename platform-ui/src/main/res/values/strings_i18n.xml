@@ -146,5 +146,4 @@
     <string name="yv_versions_load_error">Couldn\'t load versions. Check your connection and try again.</string>
     <string name="yv_versions_statistics">%1$s Versions in %2$s Languages</string>
     <string name="yv_widget_copyright">Copyright</string>
-    <string name="yv_youversion_logo">YouVersion Logo</string>
 </resources>

@@ -9,6 +9,19 @@
     <string name="yv_all_languages_tab">Alla (%1$s)</string>
     <string name="yv_all_versions_heading">Alla översättningar</string>
     <string name="yv_alphabetical">Alfabetisk</string>
+    <string name="yv_audio_dramatized_narrator">%1$s (Dramatiserad)</string>
+    <string name="yv_audio_expand_controls">Expandera ljudkontroller</string>
+    <string name="yv_audio_next_verse">Nästa vers</string>
+    <string name="yv_audio_pause">Pausa</string>
+    <string name="yv_audio_play">Spela upp</string>
+    <string name="yv_audio_playback_speed">Uppspelningshastighet</string>
+    <string name="yv_audio_previous_verse">Föregående vers</string>
+    <string name="yv_audio_progress">Uppspelningsförlopp</string>
+    <string name="yv_audio_sleep_timer">Insomningstimer</string>
+    <string name="yv_audio_sleep_timer_off">Av</string>
+    <string name="yv_audio_switch_narrator">Byt uppläsare</string>
+    <string name="yv_audio_verse_indicator">Vers %1$s</string>
+    <string name="yv_audio_verses_indicator">Verserna %1$s</string>
     <string name="yv_back">Tillbaka</string>
     <string name="yv_back_to_bible_versions_aria_label">Tillbaka till bibelöversättningar</string>
     <string name="yv_bible_app">Bibelappen</string>
@@ -31,6 +44,7 @@
     <string name="yv_close_search_bar">Stäng sökfältet</string>
     <string name="yv_copy">Kopiera</string>
     <string name="yv_data_exchange_continue">Fortsätt</string>
+    <string name="yv_data_exchange_highlights_explanation">YouVersion ber dig att bevilja åtkomst innan markeringar kan sparas.</string>
     <string name="yv_data_exchange_highlights_question">Tillåt den här appen att spara markeringar med YouVersion?</string>
     <string name="yv_decrease_font_size_aria_label">Minska teckenstorlek</string>
     <string name="yv_done">Klar</string>
@@ -59,6 +73,21 @@
     <string name="yv_no_language_search_results">Vi beklagar, det finns inga resultat för denna sökning.</string>
     <string name="yv_no_regional_languages_available">Inga regionala språk tillgängliga</string>
     <string name="yv_no_versions_found">Inga översättningar hittades</string>
+    <string name="yv_notes_added_note_on">Du lade till en anteckning den %1$s</string>
+    <string name="yv_notes_added_note_on_passage">Du lade till en anteckning den %1$s</string>
+    <string name="yv_notes_delete">Radera</string>
+    <string name="yv_notes_delete_message">Den här anteckningen raderas permanent. Din osparade anteckningstext behålls.</string>
+    <string name="yv_notes_delete_permanent_message">Den här anteckningen raderas permanent.</string>
+    <string name="yv_notes_delete_title">Radera sparad anteckning?</string>
+    <string name="yv_notes_edit">Redigera</string>
+    <string name="yv_notes_placeholder">Lägg till anteckning…</string>
+    <string name="yv_notes_previously_saved">Tidigare sparade</string>
+    <string name="yv_notes_private">Privat</string>
+    <string name="yv_notes_public">Offentlig</string>
+    <string name="yv_notes_replace">Ersätt</string>
+    <string name="yv_notes_replace_title">Ersätt osparade ändringar?</string>
+    <string name="yv_notes_save">Spara</string>
+    <string name="yv_notes_verse_indicator_accessibility_label">Anteckningar %1$s</string>
     <string name="yv_offline_connection_lost_message">Vi har problem med din anslutning.</string>
     <string name="yv_offline_download_agreement">Enligt vårt avtal med utgivaren av denna bibelöversättning är vi skyldiga att dela viss information med dem för att kunna erbjuda denna översättning för användning offline. Genom att fortsätta samtycker du till att dela dina uppgifter och till att utgivaren får skicka e-post till dig.</string>
     <string name="yv_offline_download_tagline">Läs den när som helst, var som helst – även offline</string>
@@ -73,11 +102,12 @@
     <string name="yv_remove_highlight_aria_label">Ta bort %1$s markering</string>
     <string name="yv_retry">Försök igen</string>
     <string name="yv_search">Sök</string>
-    <string name="yv_search_bible_versions">Sök efter översättningar</string>
+    <string name="yv_search_bible_versions">Sök bibelversioner</string>
     <string name="yv_search_languages">Sök språk</string>
     <string name="yv_search_versions">Sök efter översättningar</string>
     <string name="yv_select_language">Välj ett språk</string>
     <string name="yv_share">Dela</string>
+    <string name="yv_show_less">Mindre</string>
     <string name="yv_show_more">Mer</string>
     <string name="yv_sign_in">Logga in</string>
     <string name="yv_sign_in_button_full">Logga in med</string>
@@ -91,6 +121,7 @@
     <string name="yv_sign_out_confirmation_message">Är du säker på att du vill logga ut från YouVersion? Du måste logga in igen för att komma åt dina markeringar.</string>
     <string name="yv_sign_out_explanation">Du måste logga in igen för att komma åt dina markeringar.</string>
     <string name="yv_sign_out_pending_highlights_confirm">Logga ut ändå</string>
+    <string name="yv_sign_out_pending_highlights_explanation">Vissa av dina markeringar har inte sparats ännu och de kommer att gå förlorade om du loggar ut. Vill du logga ut ändå?</string>
     <string name="yv_sign_out_pending_highlights_question">Spara dina markeringar?</string>
     <string name="yv_sign_out_question">Är du säker på att du vill logga ut från YouVersion?</string>
     <string name="yv_suggested">Förslag</string>
@@ -101,5 +132,4 @@
     <string name="yv_versions_load_error">Det gick inte att läsa in översättningar. Kontrollera din anslutning och försök igen.</string>
     <string name="yv_versions_statistics">%1$s översättningar på %2$s språk</string>
     <string name="yv_widget_copyright">Upphovsrätt</string>
-    <string name="yv_youversion_logo">YouVersions logotyp</string>
 </resources>
