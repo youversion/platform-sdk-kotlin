@@ -105,8 +105,6 @@
     <ID>PropertiesBeforeFunctions:NoteDraft.kt:NoteDraft$private val status: NoteStatus get() = if (isPublic) NoteStatus.PUBLIC else NoteStatus.PRIVATE</ID>
     <ID>PropertiesBeforeFunctions:SearchRepository.kt:SearchRepository$/** Newest first. */ val recentSearches: List&lt;String&gt; get() = storage .getStringOrNull(KEY_RECENT_SEARCHES) ?.let { runCatching { Json.decodeFromString&lt;List&lt;String&gt;&gt;(it) }.getOrNull() } .orEmpty()</ID>
     <ID>StateParam:BibleScreen.kt:state: State&lt;ReaderLyricsViewModel.State&gt;</ID>
-    <ID>SwallowedCancellation:BibleReaderViewModel.kt:BibleReaderViewModel$catch (e: Exception) { Logger.w("Failed to get languages", e) }</ID>
-    <ID>SwallowedCancellation:BibleScreen.kt:catch (_: Exception) { showSignInError = true }</ID>
     <ID>UndocumentedPublicClass:BibleReaderVerseAction.kt:BibleReaderVerseAction$Companion</ID>
     <ID>UndocumentedPublicClass:FontDefinitionProvider.kt:FontDefinitionProvider</ID>
     <ID>UndocumentedPublicClass:ReaderFontSettings.kt:FontDefinition</ID>

@@ -1252,6 +1252,8 @@ internal class BibleReaderViewModel(
         viewModelScope.launch {
             try {
                 languageRepository.loadLanguageNames(bibleVersion)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Logger.w("Failed to get languages", e)
             }

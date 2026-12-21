@@ -101,6 +101,7 @@ import com.youversion.platform.ui.views.bibleTextBlocks
 import com.youversion.platform.ui.views.rememberBibleNoteIndicators
 import com.youversion.platform.ui.views.rememberBibleTextBlocksState
 import com.youversion.platform.ui.views.rememberBibleTextLayoutState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -156,6 +157,8 @@ internal fun BibleScreen(
         scope.launch {
             try {
                 signIn(permissions)
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 showSignInError = true
             }

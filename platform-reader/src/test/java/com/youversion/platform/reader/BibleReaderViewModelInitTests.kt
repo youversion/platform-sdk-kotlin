@@ -2,9 +2,14 @@ package com.youversion.platform.reader
 
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModelStore
+import co.touchlab.kermit.LogWriter
+import co.touchlab.kermit.Logger
+import co.touchlab.kermit.Severity
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.bibles.domain.BibleVersionRepository
 import com.youversion.platform.core.bibles.models.BibleVersion
+import com.youversion.platform.core.languages.domain.LanguageRepository
 import com.youversion.platform.reader.FontDefinitionProvider
 import com.youversion.platform.reader.domain.BibleReaderRepository
 import com.youversion.platform.reader.domain.UserSettingsRepository
@@ -17,6 +22,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -26,6 +32,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -68,6 +75,7 @@ class BibleReaderViewModelInitTests {
     private fun createViewModel(
         bibleReference: BibleReference? = null,
         fontDefinitionProvider: FontDefinitionProvider? = null,
+        languageRepository: LanguageRepository = mockk(relaxed = true),
     ): BibleReaderViewModel =
         BibleReaderViewModel(
             bibleReference = bibleReference,
@@ -76,7 +84,7 @@ class BibleReaderViewModelInitTests {
             bibleReaderRepository = bibleReaderRepository,
             userSettingsRepository = userSettingsRepository,
             bibleChapterRepository = mockk(relaxed = true),
-            languageRepository = mockk(relaxed = true),
+            languageRepository = languageRepository,
             bibleHighlightsRepository =
                 mockk(relaxed = true) {
                     every { highlights } returns
@@ -238,4 +246,61 @@ class BibleReaderViewModelInitTests {
 
             assertNull(vm.state.value.bibleVersion)
         }
+
+    @Test
+    fun `closing the reader during the language load logs no failure`() =
+        runTest(testDispatcher) {
+            val languageRepository = mockk<LanguageRepository>()
+            coEvery { languageRepository.loadLanguageNames(any()) } coAnswers { awaitCancellation() }
+            val logged =
+                loggedMessages {
+                    val vm = createViewModel(languageRepository = languageRepository)
+                    testDispatcher.scheduler.advanceUntilIdle()
+
+                    ViewModelStore().apply {
+                        put("reader", vm)
+                        clear()
+                    }
+                    testDispatcher.scheduler.advanceUntilIdle()
+                }
+
+            assertFalse(logged.any { it.contains("Failed to get languages") }, logged.toString())
+        }
+
+    @Test
+    fun `a failed language load is logged`() =
+        runTest(testDispatcher) {
+            val languageRepository = mockk<LanguageRepository>()
+            coEvery { languageRepository.loadLanguageNames(any()) } throws IllegalStateException("Network error")
+            val logged =
+                loggedMessages {
+                    createViewModel(languageRepository = languageRepository)
+                    testDispatcher.scheduler.advanceUntilIdle()
+                }
+
+            assertTrue(logged.any { it.contains("Failed to get languages") }, logged.toString())
+        }
+
+    private inline fun loggedMessages(block: () -> Unit): List<String> {
+        val messages = mutableListOf<String>()
+        val previousWriters = Logger.config.logWriterList
+        Logger.setLogWriters(
+            object : LogWriter() {
+                override fun log(
+                    severity: Severity,
+                    message: String,
+                    tag: String,
+                    throwable: Throwable?,
+                ) {
+                    messages += message
+                }
+            },
+        )
+        try {
+            block()
+        } finally {
+            Logger.setLogWriters(previousWriters)
+        }
+        return messages
+    }
 }
