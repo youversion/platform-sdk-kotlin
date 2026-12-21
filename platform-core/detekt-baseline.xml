@@ -85,9 +85,6 @@
     <ID>CommentInFunctionBody:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$// through a single session id, which names a whole set and so cannot match a partial one. An access token</ID>
     <ID>CommentInFunctionBody:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$// through the internal overload, so the in-memory version listings — which were filtered using</ID>
     <ID>CommentInFunctionBody:YouVersionPlatformConfiguration.kt:YouVersionPlatformConfiguration$// when storage holds that same session. Each is compared against its own stored counterpart rather than</ID>
-    <ID>ForbiddenMethodCall:EndpointExtensions.kt:locale.language</ID>
-    <ID>ForbiddenMethodCall:LanguageRepository.kt:LanguageRepository$Locale.getDefault().language</ID>
-    <ID>ForbiddenMethodCall:LanguageRepository.kt:LanguageRepository$locale.language</ID>
     <ID>InjectDispatcher:BibleHighlightsRepository.kt:BibleHighlightsRepository$Unconfined</ID>
     <ID>InjectDispatcher:BibleVersionFileCache.kt:BibleVersionFileCache$IO</ID>
     <ID>InjectDispatcher:BibleVersionFileCache.kt:BibleVersionPersistentCache$IO</ID>

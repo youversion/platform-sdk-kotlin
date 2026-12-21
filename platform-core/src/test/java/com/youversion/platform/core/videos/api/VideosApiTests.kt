@@ -189,6 +189,34 @@ class VideosApiTests : YouVersionPlatformTest {
         }
 
     @Test
+    fun `test playlist sends the modern language code of a legacy device locale`() =
+        runTest {
+            Locale.setDefault(Locale("iw", "IL"))
+            MockEngine { request ->
+                assertEquals("he-IL, he;q=0.9, en;q=0.8", request.headers[HttpHeaders.AcceptLanguage])
+                respondJson("""{ "id": 7 }""")
+            }.also { startYouVersionPlatformTest(it) }
+
+            YouVersionPlatformConfiguration.configure(appKey = "app")
+
+            YouVersionApi.videos.playlist(organizationId = "org", id = 7)
+        }
+
+    @Test
+    fun `test playlist sends a private use device locale without a language fallback`() =
+        runTest {
+            Locale.setDefault(Locale.forLanguageTag("x-acme"))
+            MockEngine { request ->
+                assertEquals("x-acme, en;q=0.9", request.headers[HttpHeaders.AcceptLanguage])
+                respondJson("""{ "id": 7 }""")
+            }.also { startYouVersionPlatformTest(it) }
+
+            YouVersionPlatformConfiguration.configure(appKey = "app")
+
+            YouVersionApi.videos.playlist(organizationId = "org", id = 7)
+        }
+
+    @Test
     fun `test playlist rejects an empty organization`() =
         runTest {
             assertFailsWith<IllegalArgumentException> { YouVersionApi.videos.playlist(organizationId = "", id = 1) }

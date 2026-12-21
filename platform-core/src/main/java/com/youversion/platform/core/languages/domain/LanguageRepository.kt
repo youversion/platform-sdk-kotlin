@@ -1,6 +1,7 @@
 package com.youversion.platform.core.languages.domain
 
 import com.youversion.platform.core.api.YouVersionApi
+import com.youversion.platform.core.api.languageSubtag
 import com.youversion.platform.core.bibles.domain.BibleVersionRepository
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.core.languages.models.Language
@@ -15,14 +16,14 @@ public class LanguageRepository(
     private val localeCountryCode: String
         get() = Locale.getDefault().country.takeIf { it.isNotEmpty() } ?: "US"
     private val localeLanguageCode: String
-        get() = Locale.getDefault().language
+        get() = Locale.getDefault().languageSubtag().orEmpty()
 
     /** The device's language preference as BCP 47 ranges, most specific first, or empty when it names no language. */
     private val languageRanges: List<String>
         get() {
             val locale = Locale.forLanguageTag(Locale.getDefault().toLanguageTag())
-            if (locale.language.isEmpty()) return emptyList()
-            val subtags = listOf(locale.language, locale.script, locale.country).filter { it.isNotEmpty() }
+            val language = locale.languageSubtag() ?: return emptyList()
+            val subtags = listOf(language, locale.script, locale.country).filter { it.isNotEmpty() }
 
             val primary = subtags.joinToString("-")
             return when (subtags.size) {
