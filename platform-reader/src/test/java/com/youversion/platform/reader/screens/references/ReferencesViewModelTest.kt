@@ -247,8 +247,6 @@ class ReferencesViewModelTest {
         assertEquals("GEN", filtered[0].bookCode)
     }
 
-    // ----- expandedBookIndex
-
     @Test
     fun `expandedBookIndex is 0 when the first book is expanded`() {
         val viewModel = ReferencesViewModel(testVersion, defaultReference)

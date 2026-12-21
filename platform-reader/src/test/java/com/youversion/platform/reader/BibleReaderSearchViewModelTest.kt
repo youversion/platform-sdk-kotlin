@@ -961,7 +961,6 @@ class BibleReaderSearchViewModelTest {
         coEvery { searchApi.suggestedQueries(query = any(), languageRanges = any()) } returns queries
     }
 
-    /** A finished search that found [results], filtered to the New Testament, with [nextPageToken] for the next page. */
     private fun searchState(
         nextPageToken: String?,
         results: List<BibleReference> = listOf(tobit11),

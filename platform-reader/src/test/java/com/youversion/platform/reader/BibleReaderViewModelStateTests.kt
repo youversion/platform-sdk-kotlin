@@ -157,8 +157,6 @@ class BibleReaderViewModelStateTests {
         assertEquals("", viewModel.state.value.bookName)
     }
 
-    // ----- hasBookName
-
     @Test
     fun `hasBookName is true once the version is known`() {
         assertTrue(BibleReaderViewModel.State(defaultReference, bibleVersion = multiBookVersion).hasBookName)
@@ -178,8 +176,6 @@ class BibleReaderViewModelStateTests {
     fun `hasBookName is false while the version is unknown`() {
         assertFalse(BibleReaderViewModel.State(defaultReference, bibleVersion = null).hasBookName)
     }
-
-    // ----- isScrollTargetInChapter
 
     @Test
     fun `isScrollTargetInChapter is true for a verse in the chapter shown`() {
