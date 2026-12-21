@@ -79,7 +79,7 @@ internal fun BibleReaderBanner(
         val message =
             when (bannerType) {
                 BibleReaderBannerType.OFFLINE -> {
-                    stringResource(UiR.string.placeholder_offline)
+                    stringResource(UiR.string.offline_connection_lost_message)
                 }
 
                 BibleReaderBannerType.VERSION_UNAVAILABLE -> {

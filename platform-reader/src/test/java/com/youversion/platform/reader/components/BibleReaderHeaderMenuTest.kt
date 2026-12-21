@@ -33,11 +33,11 @@ class BibleReaderHeaderMenuTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Font & Settings").assertIsNotDisplayed()
+        composeTestRule.onNodeWithText("Fonts & Settings").assertIsNotDisplayed()
         composeTestRule.onNodeWithText("Sign in").assertIsNotDisplayed()
 
-        composeTestRule.onNodeWithContentDescription("Font & Settings").performClick()
-        composeTestRule.onNodeWithText("Font & Settings").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("More").performClick()
+        composeTestRule.onNodeWithText("Fonts & Settings").assertIsDisplayed()
         composeTestRule.onNodeWithText("Sign in").assertIsDisplayed()
     }
 
@@ -55,12 +55,12 @@ class BibleReaderHeaderMenuTest {
             )
         }
 
-        composeTestRule.onNodeWithContentDescription("Font & Settings").performClick()
-        composeTestRule.onNodeWithText("Font & Settings").performClick()
+        composeTestRule.onNodeWithContentDescription("More").performClick()
+        composeTestRule.onNodeWithText("Fonts & Settings").performClick()
         assertTrue(fontSettingsClicked)
 
         composeTestRule.onNodeWithText("Sign in").assertIsNotDisplayed()
-        composeTestRule.onNodeWithText("Font & Settings").assertIsNotDisplayed()
+        composeTestRule.onNodeWithText("Fonts & Settings").assertIsNotDisplayed()
     }
 
     @Test
@@ -77,14 +77,14 @@ class BibleReaderHeaderMenuTest {
             )
         }
 
-        composeTestRule.onNodeWithContentDescription("Font & Settings").performClick()
+        composeTestRule.onNodeWithContentDescription("More").performClick()
         composeTestRule.onNodeWithText("Sign in").performClick()
         assertTrue(signInClicked.value)
 
-        composeTestRule.onNodeWithText("Font & Settings").assertIsNotDisplayed()
-        composeTestRule.onNodeWithContentDescription("Font & Settings").performClick()
+        composeTestRule.onNodeWithText("Fonts & Settings").assertIsNotDisplayed()
+        composeTestRule.onNodeWithContentDescription("More").performClick()
 
-        composeTestRule.onNodeWithText("Font & Settings").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Fonts & Settings").assertIsDisplayed()
         composeTestRule.onNodeWithText("Sign out").assertIsDisplayed()
     }
 
@@ -102,14 +102,14 @@ class BibleReaderHeaderMenuTest {
             )
         }
 
-        composeTestRule.onNodeWithContentDescription("Font & Settings").performClick()
+        composeTestRule.onNodeWithContentDescription("More").performClick()
         composeTestRule.onNodeWithText("Sign out").performClick()
         assertTrue(signOutClicked.value)
 
-        composeTestRule.onNodeWithText("Font & Settings").assertIsNotDisplayed()
-        composeTestRule.onNodeWithContentDescription("Font & Settings").performClick()
+        composeTestRule.onNodeWithText("Fonts & Settings").assertIsNotDisplayed()
+        composeTestRule.onNodeWithContentDescription("More").performClick()
 
-        composeTestRule.onNodeWithText("Font & Settings").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Fonts & Settings").assertIsDisplayed()
         composeTestRule.onNodeWithText("Sign in").assertIsDisplayed()
     }
 
@@ -128,14 +128,14 @@ class BibleReaderHeaderMenuTest {
             )
         }
 
-        composeTestRule.onNodeWithContentDescription("Font & Settings").performClick()
+        composeTestRule.onNodeWithContentDescription("More").performClick()
         composeTestRule.onNodeWithText("Sign in").assertIsNotEnabled()
         loading.value = false
 
         composeTestRule.onNodeWithText("Sign in").performClick()
         loading.value = true
 
-        composeTestRule.onNodeWithContentDescription("Font & Settings").performClick()
+        composeTestRule.onNodeWithContentDescription("More").performClick()
         composeTestRule.onNodeWithText("Sign out").assertIsNotEnabled()
         loading.value = false
         composeTestRule.onNodeWithText("Sign out").assertIsEnabled()

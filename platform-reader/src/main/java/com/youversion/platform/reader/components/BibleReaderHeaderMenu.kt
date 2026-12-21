@@ -13,7 +13,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
-import com.youversion.platform.reader.R
 import com.youversion.platform.reader.icons.MoreIcon
 import com.youversion.platform.ui.R as UiR
 
@@ -35,7 +34,7 @@ internal fun BibleReaderHeaderDropdownMenu(
         }) {
             Icon(
                 imageVector = MoreIcon,
-                contentDescription = stringResource(R.string.reader_menu_font_settings),
+                contentDescription = stringResource(UiR.string.more_menu_aria_label),
             )
         }
         DropdownMenu(
@@ -43,7 +42,7 @@ internal fun BibleReaderHeaderDropdownMenu(
             onDismissRequest = { expanded = false },
         ) {
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.reader_menu_font_settings)) },
+                text = { Text(stringResource(UiR.string.font_and_settings)) },
                 onClick = {
                     expanded = false
                     onFontSettingsClick()
