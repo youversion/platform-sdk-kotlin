@@ -91,16 +91,16 @@ internal fun BibleReaderBanner(
             modifier =
                 modifier
                     .fillMaxWidth()
-                    .clickable(
-                        interactionSource = null,
-                        indication = null,
-                        onClick = {},
-                    ).padding(horizontal = 16.dp)
+                    .padding(horizontal = 16.dp)
                     .shadow(
                         elevation = 8.dp,
                         shape = RoundedCornerShape(16.dp),
                     ).clip(RoundedCornerShape(16.dp))
-                    .background(BibleReaderTheme.colorScheme.surfaceSecondary)
+                    .clickable(
+                        interactionSource = null,
+                        indication = null,
+                        onClick = {},
+                    ).background(BibleReaderTheme.colorScheme.surfaceSecondary)
                     .padding(start = 20.dp, top = 16.dp, bottom = 16.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

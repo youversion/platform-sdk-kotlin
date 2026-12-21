@@ -84,8 +84,6 @@
     <ID>ForbiddenMethodCall:BibleReaderSearchViewModel.kt:BibleReaderSearchViewModel$Locale.getDefault().language</ID>
     <ID>LambdaParameterInRestartableEffect:BibleReaderSearchSheet.kt:onRequestResultText: (BibleReference) -&gt; Unit</ID>
     <ID>MissingReadOnlyComposable:ReaderLyrics.kt:@Composable private fun narratorTitle: String</ID>
-    <ID>ModifierClickableOrder:BibleReaderBanner.kt:clickable( interactionSource = null, indication = null, onClick = {}, )</ID>
-    <ID>ModifierClickableOrder:BibleReaderFontSettingsSheet.kt:clickable( interactionSource = null, enabled = true, indication = ripple(color = { colorScheme.foreground }), onClick = onClick, )</ID>
     <ID>ModifierWithoutDefault:ReaderLyrics.kt:modifier: Modifier</ID>
   </CurrentIssues>
 </SmellBaseline>
