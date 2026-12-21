@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.youversion.platform.core.bibles.domain.BibleChapterRepository
 import com.youversion.platform.core.bibles.domain.BibleIntroRepository
 import com.youversion.platform.core.bibles.domain.BibleVersionRepository
@@ -134,6 +135,8 @@ class BibleScreenLyricsTest {
         composeTestRule.setContent {
             BibleScreen(
                 viewModel = reader,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
                 bottomBar = bottomBar,
                 onReferencesClick = onReferencesClick,
                 onVersionsClick = {},

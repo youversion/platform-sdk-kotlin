@@ -80,7 +80,6 @@
     <ID>CommentInFunctionBody:BibleScreen.kt:// which reads the permission both routes persist before the reader can resume: a grant applies the pending</ID>
     <ID>CommentInFunctionBody:ReferencesScreen.kt:// There are 2 items for each book (header and chapters)</ID>
     <ID>ComposableParamOrder:BibleReader.kt:@Composable public fun BibleReader</ID>
-    <ID>ComposableParamOrder:BibleScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable internal fun BibleScreen</ID>
     <ID>CompositionLocalAllowlist:ReaderLyrics.kt:/** Called each time the Lyrics text composes, so a test can count how often it does. */ internal val LocalLyricsTextCompositionObserver = staticCompositionLocalOf&lt;(() -&gt; Unit)?&gt; { null }</ID>
     <ID>ForbiddenMethodCall:BibleReaderSearchViewModel.kt:BibleReaderSearchViewModel$Locale.getDefault().language</ID>
     <ID>LambdaParameterInRestartableEffect:BibleReaderSearchSheet.kt:onRequestResultText: (BibleReference) -&gt; Unit</ID>
@@ -88,9 +87,5 @@
     <ID>ModifierClickableOrder:BibleReaderBanner.kt:clickable( interactionSource = null, indication = null, onClick = {}, )</ID>
     <ID>ModifierClickableOrder:BibleReaderFontSettingsSheet.kt:clickable( interactionSource = null, enabled = true, indication = ripple(color = { colorScheme.foreground }), onClick = onClick, )</ID>
     <ID>ModifierWithoutDefault:ReaderLyrics.kt:modifier: Modifier</ID>
-    <ID>StateParam:BibleScreen.kt:state: State&lt;ReaderLyricsViewModel.State&gt;</ID>
-    <ID>ViewModelInjection:BibleScreen.kt:val searchViewModel = viewModel&lt;BibleReaderSearchViewModel&gt;()</ID>
-    <ID>ViewModelInjection:BibleScreen.kt:val signInViewModel = viewModel&lt;SignInViewModel&gt;()</ID>
-    <ID>ViewModelInjection:ReferencesScreen.kt:val viewModel: ReferencesViewModel = viewModel(factory = ReferencesViewModel.factory(bibleVersion, bibleReference))</ID>
   </CurrentIssues>
 </SmellBaseline>

@@ -39,8 +39,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.reader.R
 import com.youversion.platform.reader.icons.InfoIcon
@@ -54,12 +52,11 @@ import com.youversion.platform.ui.R as UiR
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun ReferencesScreen(
+    viewModel: ReferencesViewModel,
     bibleVersion: BibleVersion,
-    bibleReference: BibleReference,
     onSelectionClick: (Int, String, String) -> Unit,
     onBackClick: () -> Unit,
 ) {
-    val viewModel: ReferencesViewModel = viewModel(factory = ReferencesViewModel.factory(bibleVersion, bibleReference))
     val state by viewModel.state.collectAsStateWithLifecycle()
     val lazyListState = rememberLazyListState()
 

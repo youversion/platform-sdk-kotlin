@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.bibles.models.BibleBook
 import com.youversion.platform.core.bibles.models.BibleBookIntro
@@ -95,8 +96,8 @@ class ReferencesScreenTest {
         composeTestRule.setContent {
             BibleReaderMaterialTheme {
                 ReferencesScreen(
+                    viewModel = viewModel(factory = ReferencesViewModel.factory(bibleVersion, bibleReference)),
                     bibleVersion = bibleVersion,
-                    bibleReference = bibleReference,
                     onSelectionClick = onSelectionClick,
                     onBackClick = onBackClick,
                 )

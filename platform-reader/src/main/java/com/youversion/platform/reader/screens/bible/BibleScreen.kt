@@ -32,7 +32,6 @@ import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,7 +62,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.youversion.platform.core.YouVersionPlatformConfiguration
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.core.users.model.YouVersionPermissions
@@ -119,11 +117,13 @@ private const val VERSE_ACTION_SHEET_CLOSE_TIMEOUT_MILLIS = 1_000L
 @Composable
 internal fun BibleScreen(
     viewModel: BibleReaderViewModel,
-    verseActions: List<BibleReaderVerseAction> = BibleReaderVerseAction.defaults,
-    bottomBar: @Composable (() -> Unit)? = null,
+    searchViewModel: BibleReaderSearchViewModel,
+    signInViewModel: SignInViewModel,
     onReferencesClick: () -> Unit,
     onVersionsClick: () -> Unit,
     onFontsClick: () -> Unit,
+    verseActions: List<BibleReaderVerseAction> = BibleReaderVerseAction.defaults,
+    bottomBar: @Composable (() -> Unit)? = null,
     lyricsViewModel: ReaderLyricsViewModel? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -135,10 +135,8 @@ internal fun BibleScreen(
         derivedStateOf { lyricsStateHolder?.value?.showsOpenButton == true }
     }
 
-    val signInViewModel = viewModel<SignInViewModel>()
     val signInState by signInViewModel.state.collectAsStateWithLifecycle()
 
-    val searchViewModel = viewModel<BibleReaderSearchViewModel>()
     val searchState by searchViewModel.state.collectAsStateWithLifecycle()
 
     var showsSignInError by rememberSaveable { mutableStateOf(false) }
@@ -781,7 +779,7 @@ internal fun BibleScreen(
 
         if (lyricsStateHolder != null && lyricsViewModel != null) {
             ReaderLyricsHost(
-                state = lyricsStateHolder,
+                state = { lyricsStateHolder.value },
                 onAction = lyricsViewModel::onAction,
             )
         }
@@ -790,11 +788,11 @@ internal fun BibleScreen(
 
 @Composable
 private fun ReaderLyricsHost(
-    state: State<ReaderLyricsViewModel.State>,
+    state: () -> ReaderLyricsViewModel.State,
     onAction: (ReaderLyricsViewModel.Action) -> Unit,
 ) {
     ReaderLyrics(
-        state = state.value,
+        state = state(),
         onAction = onAction,
     )
 }
