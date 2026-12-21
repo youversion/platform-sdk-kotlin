@@ -37,11 +37,6 @@ Consumer docs: README.md and https://developers.youversion.com/sdks/kotlin.
 - The detailed Compose and ViewModel rules, with the check that enforces each, are in @.claude/rules/compose-and-viewmodels.md. Amp and Claude Code load it once you read or edit a file in `platform-ui` or `platform-reader`.
 - No guardrail is checked by two tools: detekt checks function bodies and anything that needs a baseline, and Konsist in `architecture-tests` checks class structure. The pre-PR skill covers what neither can check. CONTRIBUTING.md's Static Analysis section lists the checks.
 
-## Swift parity
-
-- Before building a feature, read its Swift implementation in https://github.com/youversion/platform-sdk-swift.
-- When Swift and Android differ, the first that applies wins: fix correctness and security bugs here and file a Swift ticket; then accessibility minimums (48dp targets, TalkBack roles and labels, 4.5:1 contrast); then Android conventions; then Swift.
-
 ## Initialization
 
 - Apps call `YouVersionPlatformConfiguration.configure()` with an `appKey` from `Application.onCreate()`, which starts Koin (`startYouVersionPlatform()`).
