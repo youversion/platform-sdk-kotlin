@@ -57,7 +57,6 @@ Check it against every must-fix item in `.github/pull_request_template.md` and a
 - Every new public type is a plain class with hand-written `equals`, `hashCode`, and `toString`, never a data class, as the Kotlin section of AGENTS.md says. `bash scripts/check-no-public-data-classes.sh` catches the ones that reach the API dumps.
 - Read every KDoc you added or changed, and every KDoc on a declaration whose behavior you changed. Each must state what the code does now.
 - Read every sentence of the PR body. Each claim must match the diff. Remove or fix any claim you cannot point to in the diff.
-- Read the matching Swift code in https://github.com/youversion/platform-sdk-swift and fill in the PR template's Swift parity line. When the behavior differs, apply the parity order in AGENTS.md and name the level that wins.
 
 ## 4. Get a second-model review when your tool can run one
 
