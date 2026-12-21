@@ -66,21 +66,21 @@ class BibleContentResponseTests {
         }
 
     @Test
-    fun `test allowsCaching is true for a cacheable response`() =
+    fun `test isCacheable is true for a cacheable response`() =
         runTest {
-            assertTrue(responseWithHeaders().allowsCaching)
-            assertTrue(responseWithHeaders(headersOf("Cache-Control", "public, max-age=3600")).allowsCaching)
+            assertTrue(responseWithHeaders().isCacheable)
+            assertTrue(responseWithHeaders(headersOf("Cache-Control", "public, max-age=3600")).isCacheable)
         }
 
     @Test
     fun `test no-store disallows caching`() =
         runTest {
-            assertFalse(responseWithHeaders(headersOf("Cache-Control", "no-store")).allowsCaching)
+            assertFalse(responseWithHeaders(headersOf("Cache-Control", "no-store")).isCacheable)
         }
 
     @Test
     fun `test no-cache disallows caching`() =
         runTest {
-            assertFalse(responseWithHeaders(headersOf("Cache-Control", "No-Cache, max-age=3600")).allowsCaching)
+            assertFalse(responseWithHeaders(headersOf("Cache-Control", "No-Cache, max-age=3600")).isCacheable)
         }
 }

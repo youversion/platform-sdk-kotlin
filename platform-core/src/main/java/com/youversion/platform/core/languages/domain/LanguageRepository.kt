@@ -32,6 +32,10 @@ public class LanguageRepository(
             }
         }
 
+    private var suggestedLanguageTags: List<String>? = null
+
+    private var languageNames: Map<String, String> = emptyMap()
+
     /**
      * Returns a list of languages based on the given country.
      */
@@ -65,8 +69,6 @@ public class LanguageRepository(
             .mapNotNull { it.languageTag }
             .distinct()
 
-    private var suggestedLanguageTags: List<String>? = null
-
     public suspend fun suggestedLanguageTags(): List<String> {
         suggestedLanguageTags?.let { return it }
 
@@ -91,8 +93,6 @@ public class LanguageRepository(
         languages
             .mapNotNull { it.language }
             .distinct()
-
-    private var languageNames: Map<String, String> = emptyMap()
 
     public suspend fun loadLanguageNames(version: BibleVersion?) {
         if (languageNames.isNotEmpty()) return

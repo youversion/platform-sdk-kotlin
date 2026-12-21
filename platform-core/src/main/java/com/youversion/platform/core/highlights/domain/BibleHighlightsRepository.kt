@@ -545,7 +545,7 @@ public class BibleHighlightsRepository internal constructor(
                 val (batch, generationAtStart) = batchState
 
                 val failed = mutableListOf<PendingHighlightOperation>()
-                var wasRefused = false
+                var isRefused = false
                 for ((index, operation) in batch.withIndex()) {
                     var thrownError: Throwable? = null
                     val outcome =
@@ -574,7 +574,7 @@ public class BibleHighlightsRepository internal constructor(
                             references = outcome.rejectedReferences + outcome.failedReferences,
                             alreadyAbandonedOperations = failed + batch.drop(index + 1),
                         )
-                        wasRefused = true
+                        isRefused = true
                         break
                     }
 
@@ -604,11 +604,11 @@ public class BibleHighlightsRepository internal constructor(
                     }
                 }
 
-                if (wasRefused || failed.isEmpty()) {
+                if (isRefused || failed.isEmpty()) {
                     continue
                 }
 
-                val didRequeue =
+                val isRequeued =
                     queueLock.withLock {
                         if (operationGeneration != generationAtStart) {
                             false
@@ -617,7 +617,7 @@ public class BibleHighlightsRepository internal constructor(
                             true
                         }
                     }
-                if (didRequeue) {
+                if (isRequeued) {
                     delay(backoffMillis(failed.maxOf { it.retryCount }))
                 }
             }
@@ -666,7 +666,7 @@ public class BibleHighlightsRepository internal constructor(
                 break
             }
             val passageId = reference.asUSFM
-            val succeeded =
+            val isSynced =
                 try {
                     when (change) {
                         is HighlightChange.SetColor -> {
@@ -683,7 +683,7 @@ public class BibleHighlightsRepository internal constructor(
                     rejectedReferences.addAll(operation.references.drop(index))
                     break
                 }
-            if (succeeded) {
+            if (isSynced) {
                 syncedReferences.add(reference)
             } else {
                 failedReferences.add(reference)

@@ -83,6 +83,9 @@ internal abstract class BibleVersionFileCache(
     // the rootDir/
     protected abstract val rootDir: File
 
+    override val storedVersionIds: List<Int>
+        get() = scanForVersionIds(rootDir)
+
     /** @return [File] representing bible_<id>/ dir */
     private fun bibleVersionDir(id: Int): File = File(rootDir, "bible_$id")
 
@@ -99,8 +102,6 @@ internal abstract class BibleVersionFileCache(
     ): File = File(bibleVersionChaptersDir(versionId), usfm)
 
     // ----- BibleVersionCache
-    override val storedVersionIds: List<Int>
-        get() = scanForVersionIds(rootDir)
 
     override suspend fun version(id: Int): CachedBibleContent<BibleVersion>? =
         withContext(ioDispatcher) {
@@ -189,10 +190,7 @@ internal abstract class BibleVersionFileCache(
         }
     }
 
-    override fun versionIsPresent(versionId: Int): Boolean {
-        val exists = bibleVersionMetadataFile(versionId).exists()
-        return exists
-    }
+    override fun versionIsPresent(versionId: Int): Boolean = bibleVersionMetadataFile(versionId).exists()
 
     override fun chaptersArePresent(versionId: Int): Boolean {
         val hasChapters =

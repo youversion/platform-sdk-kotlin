@@ -31,6 +31,16 @@ public class BibleVersionRepository(
     private var versionsInLanguage: MutableMap<String, List<BibleVersion>> = mutableMapOf()
     private val fullVersionsMutex = Mutex()
 
+    /** The ids of the Bible versions downloaded for offline reading. */
+    public val downloadedVersions: List<Int>
+        get() = persistentCache.storedVersionIds
+
+    /** Holds minimal information about all Bible versions available to this app, in all languages. */
+    public var permittedVersions: List<BibleVersion>? = null
+        private set
+
+    private val permittedVersionsMutex = Mutex()
+
     // ----- Versions
     public suspend fun versionIfCached(id: Int): BibleVersion? {
         memoryCache.version(id)?.let { return it.value }
@@ -70,9 +80,6 @@ public class BibleVersionRepository(
     }
 
     public fun versionIsPresent(id: Int): Boolean = persistentCache.versionIsPresent(id)
-
-    public val downloadedVersions: List<Int>
-        get() = persistentCache.storedVersionIds
 
     public suspend fun downloadVersion(id: Int) {
         if (persistentCache.versionIsPresent(id)) {
@@ -124,11 +131,6 @@ public class BibleVersionRepository(
                     ),
             ).data
             .filter { it.isPermittedByConfiguration() }
-
-    /** Holds minimal information about all Bible versions available to this app, in all languages. */
-    public var permittedVersions: List<BibleVersion>? = null
-        private set
-    private val permittedVersionsMutex = Mutex()
 
     /**
      * Returns minimal information about all Bible versions available to this app, in all languages

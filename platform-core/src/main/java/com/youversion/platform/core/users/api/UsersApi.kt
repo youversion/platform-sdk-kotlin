@@ -5,22 +5,6 @@ import com.youversion.platform.core.users.model.SignInWithYouVersionResult
 import com.youversion.platform.core.users.model.YouVersionUserInfo
 
 public interface UsersApi {
-    public fun signOut()
-
-    public suspend fun userInfo(accessToken: String?): YouVersionUserInfo
-
-    public suspend fun getSignInResult(
-        callbackUri: String,
-        state: String,
-        codeVerifier: String,
-        redirectUri: String,
-        nonce: String,
-    ): SignInWithYouVersionResult
-
-    public suspend fun performRefresh(): SignInWithYouVersionResult
-
-    public fun decodeJWT(token: String): Map<String, Any?>
-
     public val currentUserId: String?
         get() = currentIdClaims?.get("sub") as? String
 
@@ -43,4 +27,20 @@ public interface UsersApi {
             val idToken = YouVersionPlatformConfiguration.idToken ?: return null
             return decodeJWT(idToken)
         }
+
+    public fun signOut()
+
+    public suspend fun userInfo(accessToken: String?): YouVersionUserInfo
+
+    public suspend fun getSignInResult(
+        callbackUri: String,
+        state: String,
+        codeVerifier: String,
+        redirectUri: String,
+        nonce: String,
+    ): SignInWithYouVersionResult
+
+    public suspend fun performRefresh(): SignInWithYouVersionResult
+
+    public fun decodeJWT(token: String): Map<String, Any?>
 }

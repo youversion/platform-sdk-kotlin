@@ -39,16 +39,6 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.bind
 import org.koin.dsl.module
 
-internal fun platformAppKoinModule(
-    context: Context,
-    backgroundDispatcher: CoroutineDispatcher = Dispatchers.Default,
-) = module {
-    single { context.applicationContext }
-    single(named("background")) { backgroundDispatcher }
-    single { OkHttp.create() } bind HttpClientEngine::class
-    factoryOf(::SharedPreferencesStorage) bind Storage::class
-}
-
 internal val PlatformCoreCacheKoinModule =
     module {
         single(named("memory")) { BibleVersionMemoryCache() } bind BibleVersionCache::class
@@ -107,6 +97,16 @@ internal val PlatformCoreKoinModule =
             }
         }
     }
+
+internal fun platformAppKoinModule(
+    context: Context,
+    backgroundDispatcher: CoroutineDispatcher = Dispatchers.Default,
+) = module {
+    single { context.applicationContext }
+    single(named("background")) { backgroundDispatcher }
+    single { OkHttp.create() } bind HttpClientEngine::class
+    factoryOf(::SharedPreferencesStorage) bind Storage::class
+}
 
 private fun HttpMessageBuilder.defaultRequestHeaders(): HeadersBuilder =
     headers {

@@ -205,7 +205,7 @@ public object YouVersionPlatformConfiguration {
         // through a single session id, which names a whole set and so cannot match a partial one. An access token
         // passed alone names no session, and stays the caller's to prove with the refresh or ID token beside it.
         val passedAccountId = YouVersionApi.accountId(idToken)
-        val keepsStoredSession =
+        val shouldKeepStoredSession =
             (accessToken == null && refreshToken == null && idToken == null) ||
                 (accessToken != null && accessToken == sessionRepository.accessToken) ||
                 (refreshToken != null && refreshToken == sessionRepository.refreshToken) ||
@@ -213,7 +213,7 @@ public object YouVersionPlatformConfiguration {
 
         // Cleared rather than left in storage for a later saveAuthData to restore, since that compares the tokens it
         // is given against the configuration rather than against storage.
-        if (!keepsStoredSession) {
+        if (!shouldKeepStoredSession) {
             sessionRepository.grantedPermissionValues = emptySet()
         }
 
@@ -224,11 +224,11 @@ public object YouVersionPlatformConfiguration {
                 apiHost = apiHost,
                 hostEnv = hostEnv,
                 installId = sessionRepository.installId,
-                accessToken = accessToken ?: sessionRepository.accessToken.takeIf { keepsStoredSession },
-                refreshToken = refreshToken ?: sessionRepository.refreshToken.takeIf { keepsStoredSession },
-                idToken = idToken ?: sessionRepository.idToken.takeIf { keepsStoredSession },
-                expiryDate = expiryDate ?: sessionRepository.expiryDate.takeIf { keepsStoredSession },
-                refreshedSessionId = sessionRepository.refreshedSessionId.takeIf { keepsStoredSession },
+                accessToken = accessToken ?: sessionRepository.accessToken.takeIf { shouldKeepStoredSession },
+                refreshToken = refreshToken ?: sessionRepository.refreshToken.takeIf { shouldKeepStoredSession },
+                idToken = idToken ?: sessionRepository.idToken.takeIf { shouldKeepStoredSession },
+                expiryDate = expiryDate ?: sessionRepository.expiryDate.takeIf { shouldKeepStoredSession },
+                refreshedSessionId = sessionRepository.refreshedSessionId.takeIf { shouldKeepStoredSession },
                 permittedLanguageTags = permittedLanguageTags,
                 permittedVersionIds = permittedVersionIds,
                 excludedVersionIds = excludedVersionIds,
@@ -241,14 +241,14 @@ public object YouVersionPlatformConfiguration {
         // The Koin graph (and therefore the BibleVersionRepository singleton) survives reconfiguration
         // through the internal overload, so the in-memory version listings — which were filtered using
         // the previous configuration — must be invalidated when the filters change.
-        val filtersChanged =
+        val hasFilterChange =
             previousConfig != null &&
                 (
                     previousConfig.permittedLanguageTags != permittedLanguageTags ||
                         previousConfig.permittedVersionIds != permittedVersionIds ||
                         previousConfig.excludedVersionIds != excludedVersionIds
                 )
-        if (filtersChanged) {
+        if (hasFilterChange) {
             PlatformCoreKoinComponent.bibleVersionRepository.clearVersionListings()
         }
     }

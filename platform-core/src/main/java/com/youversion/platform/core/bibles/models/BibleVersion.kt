@@ -46,10 +46,10 @@ public class BibleVersion
         public val isRightToLeft: Boolean
             get() = textDirection == "rtl"
 
-        public fun book(usfm: String): BibleBook? = books?.find { it.usfm == usfm }
-
         public val bookUSFMs: List<String>
             get() = books?.let { it.mapNotNull { book -> book.usfm } } ?: emptyList()
+
+        public fun book(usfm: String): BibleBook? = books?.find { it.usfm == usfm }
 
         public fun bookName(bookUsfm: String): String? = book(bookUsfm)?.title
 

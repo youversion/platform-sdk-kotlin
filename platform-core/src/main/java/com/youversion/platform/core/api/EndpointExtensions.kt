@@ -6,6 +6,9 @@ import io.ktor.http.URLBuilder
 import io.ktor.http.URLProtocol
 import java.util.Locale
 
+/** Ranges past the tenth have no distinct quality value left below them, so they are dropped. */
+private const val MAX_RANGES = 10
+
 internal fun buildYouVersionUrlString(block: URLBuilder.() -> Unit): String =
     HttpRequestBuilder()
         .apply {
@@ -80,6 +83,3 @@ internal fun deviceLanguageRanges(): List<String> {
  */
 internal fun Locale.languageSubtag(): String? =
     toLanguageTag().substringBefore('-').takeUnless { it == "und" || it == "x" }
-
-/** Ranges past the tenth have no distinct quality value left below them, so they are dropped. */
-private const val MAX_RANGES = 10
