@@ -246,8 +246,14 @@ internal data class NoteDraft(
         return kept.listingSavedNotesOnPassage(passage, referenceTitleFor(passage))
     }
 
-    /** This draft listing [notes] below it, leaving out the ones it learned are gone from the server. */
-    fun listing(notes: List<Note>): NoteDraft = copy(savedNotes = notes.filterNot { it.id in forgottenNoteIds })
+    /**
+     * This draft listing [notes], leaving out the ones it learned are gone from the server. Once there are any to list,
+     * an earlier failed refresh no longer counts.
+     */
+    fun listing(notes: List<Note>): NoteDraft {
+        val listed = notes.filterNot { it.id in forgottenNoteIds }
+        return copy(savedNotes = listed, hasSavedNotesLoadFailed = hasSavedNotesLoadFailed && listed.isEmpty())
+    }
 
     /** This draft on [passage] with [referenceTitle], listing only the saved notes attached to that passage. */
     fun listingSavedNotesOnPassage(

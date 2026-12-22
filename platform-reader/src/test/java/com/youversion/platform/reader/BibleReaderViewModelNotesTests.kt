@@ -21,6 +21,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -1216,6 +1217,26 @@ class BibleReaderViewModelNotesTests {
 
         load(savedNote)
         assertNull(state.noteDraft)
+    }
+
+    @Test
+    fun `a list that fills again after a failed refresh waits, without the old error, while its note is deleted`() {
+        val newNote = Note("n4", null, "New", null, listOf(verse1), null, null, NoteStatus.PRIVATE, null, null)
+        deleteNote = { NoteChanges.notifyChanged() }
+        editFromList(savedNote)
+        viewModel.onAction(Action.DeleteSavedNote(savedNote))
+        load(savedNote, hasLoadFailed = true)
+        assertTrue(assertNotNull(state.noteDraft).showsSavedNotesError)
+        load(newNote)
+
+        deleteNote = { awaitCancellation() }
+        viewModel.onAction(Action.DeleteSavedNote(newNote))
+        load()
+
+        val deleting = assertNotNull(state.noteDraft)
+        assertTrue(deleting.isDeleting)
+        assertTrue(deleting.showsSavedNotesProgress)
+        assertFalse(deleting.showsSavedNotesError)
     }
 
     @Test

@@ -282,7 +282,7 @@ internal fun BibleReaderNoteComposerSheet(
         )
     }
 
-    noteToDelete?.let { note ->
+    noteToDelete?.takeIf(draft::isListed)?.let { note ->
         ConfirmationDialog(
             title = stringResource(UiR.string.notes_delete_title),
             message =
