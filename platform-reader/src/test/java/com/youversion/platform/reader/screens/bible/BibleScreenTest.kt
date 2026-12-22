@@ -69,6 +69,7 @@ import com.youversion.platform.ui.views.rendering.BibleTextBlock
 import com.youversion.platform.ui.views.rendering.BibleTextCategory
 import com.youversion.platform.ui.views.rendering.BibleTextCategoryAttribute
 import com.youversion.platform.ui.views.rendering.BibleVersionRendering
+import io.mockk.clearAllMocks
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -157,6 +158,7 @@ class BibleScreenTest {
     @After
     fun tearDown() {
         PlatformKoinGraph.stop()
+        clearAllMocks()
         unmockkObject(BibleVersionRendering)
         BibleReaderTheme.selectedColorScheme.value = null
     }
