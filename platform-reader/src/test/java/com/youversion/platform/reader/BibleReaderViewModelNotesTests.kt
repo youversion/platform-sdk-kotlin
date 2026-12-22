@@ -795,7 +795,9 @@ class BibleReaderViewModelNotesTests {
 
         assertEquals(listOf("n1"), deletedIds)
         val draft = assertNotNull(state.noteDraft)
-        assertEquals(listOf(otherNote), draft.savedNotes)
+        assertEquals(assertNotNull(savedNote.references), draft.references)
+        assertEquals(state.noteReferenceTitle(assertNotNull(savedNote.references)), draft.referenceTitle)
+        assertTrue(draft.savedNotes.isEmpty())
         assertNull(draft.editingNote)
         assertEquals("Born again!", draft.content)
         assertFalse(draft.isDeleting)
@@ -1238,5 +1240,106 @@ class BibleReaderViewModelNotesTests {
         val draft = assertNotNull(state.noteDraft)
         assertEquals(NoteView.COMPOSER, draft.view)
         assertEquals("Born of the Spirit", draft.content)
+    }
+
+    @Test
+    fun `deleting an edited note with kept text uses that note's passage for the next save`() {
+        load(savedNote, otherNote)
+        viewModel.onAction(Action.ShowSavedNotes(verse1))
+        viewModel.onAction(Action.EditSavedNote(savedNote))
+        viewModel.onAction(Action.UpdateNote("Kept text", isPublic = true, hexColor = "FFEC5B"))
+
+        viewModel.onAction(Action.DeleteSavedNote(savedNote))
+
+        val passage = assertNotNull(savedNote.references)
+        val draft = assertNotNull(state.noteDraft)
+        assertEquals(passage, draft.references)
+        assertEquals(state.noteReferenceTitle(passage), draft.referenceTitle)
+        assertEquals(emptyList(), draft.savedNotes)
+
+        createNote = {}
+        viewModel.onAction(Action.SaveNote)
+        assertEquals(passage, createdRequests.single().references)
+    }
+
+    @Test
+    fun `a 404 while saving an empty-text note from the list opens the composer with the error`() {
+        val emptyNote =
+            Note("n0", null, "", "AACC00", listOf(verse1), null, null, NoteStatus.PRIVATE, null, null)
+        hasWriteNotes = false
+        load(emptyNote, otherNote)
+        viewModel.onAction(Action.ShowSavedNotes(verse1))
+        hasWriteNotes = true
+        viewModel.onAction(Action.EditSavedNote(emptyNote))
+        viewModel.onAction(Action.UpdateNote(content = "", isPublic = false, hexColor = null))
+
+        updateNote = { throw mockk<YouVersionNetworkException> { every { statusCode } returns 404 } }
+        viewModel.onAction(Action.SaveNote)
+
+        val draft = assertNotNull(state.noteDraft)
+        assertEquals(NoteView.COMPOSER, draft.view)
+        assertFalse(draft.isSavedNotesOnly)
+        assertTrue(draft.showsSaveError)
+
+        load()
+        assertTrue(assertNotNull(state.noteDraft).showsSaveError)
+        assertEquals(NoteView.COMPOSER, state.noteDraft?.view)
+    }
+
+    @Test
+    fun `an emptied list stays open while a delete error is showing until the reader dismisses it`() {
+        val settledChangeCount = NoteChanges.changeCount.value + 1
+        deleteNote = {
+            NoteChanges.notifyChanged()
+            throw YouVersionNetworkException(YouVersionNetworkException.Reason.SERVER_ERROR)
+        }
+        editFromList(savedNote)
+        viewModel.onAction(Action.DeleteSavedNote(savedNote))
+        viewModel.onAction(Action.RequestNoteBack)
+
+        val failed = assertNotNull(state.noteDraft)
+        assertEquals(NoteView.SAVED_NOTES, failed.view)
+        assertTrue(failed.showsSaveError)
+
+        load(changeCount = settledChangeCount)
+
+        val waiting = assertNotNull(state.noteDraft)
+        assertTrue(waiting.showsSavedNotesProgress)
+        assertTrue(waiting.showsSaveError)
+
+        load(changeCount = settledChangeCount)
+        assertNotNull(state.noteDraft)
+
+        viewModel.onAction(Action.DismissNoteSaveError)
+        assertNull(state.noteDraft)
+    }
+
+    @Test
+    fun `a signed-in reader without write access and no sign-in cannot edit or delete saved notes`() {
+        isSignInEnabled = false
+        hasWriteNotes = false
+        load(savedNote, otherNote)
+        viewModel.onAction(Action.ShowSavedNotes(verse1))
+
+        val listed = assertNotNull(state.noteDraft)
+        assertEquals(NoteView.SAVED_NOTES, listed.view)
+
+        viewModel.onAction(Action.EditSavedNote(savedNote))
+        assertEquals(NoteView.SAVED_NOTES, assertNotNull(state.noteDraft).view)
+        assertNull(state.noteDraft?.editingNote)
+
+        viewModel.onAction(Action.DeleteSavedNote(savedNote))
+        assertTrue(deletedIds.isEmpty())
+        assertEquals(NoteView.SAVED_NOTES, assertNotNull(state.noteDraft).view)
+    }
+
+    @Test
+    fun `a signed-in reader without write access can open notes for editing when sign-in is enabled`() {
+        hasWriteNotes = false
+        load(savedNote, otherNote)
+        viewModel.onAction(Action.ShowSavedNotes(verse1))
+        viewModel.onAction(Action.EditSavedNote(savedNote))
+
+        assertEquals(NoteView.EDIT, assertNotNull(state.noteDraft).view)
     }
 }

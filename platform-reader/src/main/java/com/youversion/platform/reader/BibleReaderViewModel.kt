@@ -206,12 +206,13 @@ internal class BibleReaderViewModel(
 
     /**
      * This state with the sheet closed and the selection cleared when it lists saved notes, none are left, nothing is
-     * in flight, and the loaded notes reflect every note change, or are not loaded or are for another chapter, so no
-     * refresh will list more. Until then the empty list stays open.
+     * in flight, no save or delete error is showing, and the loaded notes reflect every note change, or are not loaded
+     * or are for another chapter, so no refresh will list more. Until then the empty list stays open; after the reader
+     * dismisses the error, an empty settled list closes.
      */
     private fun State.closingSettledEmptySavedNotes(): State {
         val draft = noteDraft
-        if (draft == null || !draft.showsSavedNotesProgress || draft.isBusy) return this
+        if (draft == null || !draft.showsSavedNotesProgress || draft.isBusy || draft.showsSaveError) return this
         val notes = chapterNotes
         val isSettled =
             notes == null ||
@@ -534,13 +535,17 @@ internal class BibleReaderViewModel(
             }
 
             is Action.EditSavedNote -> {
-                updateNoteDraft { draft ->
-                    draft.savedNotes.find { it.id == action.note.id }?.let(draft::editing) ?: draft
+                if ((_state.value.isSignedIn && hasWriteNotesPermission()) || isSignInEnabled()) {
+                    updateNoteDraft { draft ->
+                        draft.savedNotes.find { it.id == action.note.id }?.let(draft::editing) ?: draft
+                    }
                 }
             }
 
             is Action.DeleteSavedNote -> {
-                deleteSavedNote(action.note)
+                if ((_state.value.isSignedIn && hasWriteNotesPermission()) || isSignInEnabled()) {
+                    deleteSavedNote(action.note)
+                }
             }
 
             is Action.RequestDismissNote -> {
@@ -895,7 +900,7 @@ internal class BibleReaderViewModel(
      * Creates the open draft's note, or changes the saved note it is editing, sending only the fields that changed.
      * Without the write permission the draft is held, text included, while the reader grants it, and reopens once it
      * lands. A failure keeps the draft, request id included, so retrying cannot create the note twice. Success closes
-     * the composer; the note indicators then reload the chapter's notes and highlights. An edited note the server no
+     * the sheet; the note indicators then reload the chapter's notes and highlights. An edited note the server no
      * longer has, such as one deleted on another device, leaves the list and its edit becomes a new note on the same
      * passage, listing only the saved notes on that passage, with the error shown, so saving again creates it instead
      * of failing forever.
@@ -922,21 +927,12 @@ internal class BibleReaderViewModel(
             if (editingNote != null && isEditingNoteGone) {
                 val references = editingNote.references.orEmpty().ifEmpty { draft.references }
                 _state.update { state ->
-                    val recovered = state.noteDraft?.forgetting(editingNote)
+                    val recovered =
+                        state.noteDraft
+                            ?.forgetting(editingNote)
+                            ?.listingSavedNotesOnPassage(references, state.noteReferenceTitle(references))
                     state.copy(
-                        noteDraft =
-                            recovered?.copy(
-                                savedNotes =
-                                    recovered.savedNotes.filter { saved ->
-                                        saved.references.orEmpty().any { attached ->
-                                            references.any(attached::overlaps)
-                                        }
-                                    },
-                                references = references,
-                                referenceTitle = state.noteReferenceTitle(references),
-                                isSaving = false,
-                                showsSaveError = true,
-                            ),
+                        noteDraft = recovered?.copy(isSaving = false, showsSaveError = true),
                     )
                 }
             } else {
@@ -947,9 +943,9 @@ internal class BibleReaderViewModel(
     }
 
     /**
-     * Deletes the open draft's saved note with [note]'s id, even when a refresh has since replaced it, keeping anything
-     * the reader typed, as [NoteDraft.deleting] does. Nothing happens when no listed note has that id. It needs the write
-     * permission as saving does, and a failure leaves the note listed. A note the server no longer has counts as
+     * Deletes the open draft's saved note with [note]'s id, even when a refresh has since replaced it, keeping only the
+     * fields the reader changed, as [NoteDraft.deleting] does. Nothing happens when no listed note has that id. It needs
+     * the write permission as saving does, and a failure leaves the note listed. A note the server no longer has counts as
      * deleted, so retrying a delete whose response was lost does not fail forever.
      */
     private fun deleteSavedNote(note: Note) {
@@ -967,7 +963,10 @@ internal class BibleReaderViewModel(
         }
         mutateNote(draft, draft.copy(isDeleting = true), "Failed to delete note", delete) {
             _state.update { state ->
-                state.copy(noteDraft = state.noteDraft?.deleting(listedNote)?.copy(isDeleting = false))
+                state.copy(
+                    noteDraft =
+                        state.noteDraft?.deleting(listedNote, state::noteReferenceTitle)?.copy(isDeleting = false),
+                )
             }
         }
     }

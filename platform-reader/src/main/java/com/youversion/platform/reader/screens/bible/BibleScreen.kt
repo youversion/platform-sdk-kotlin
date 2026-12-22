@@ -679,6 +679,7 @@ internal fun BibleScreen(
                         state.noteDraft?.let { draft ->
                             BibleReaderNoteComposerSheet(
                                 draft = draft,
+                                areSavedNotesInteractive = state.showsSaveAction,
                                 noteReferenceTitle = state::noteReferenceTitle,
                                 onUpdate = { content, isPublic, hexColor ->
                                     viewModel.onAction(
