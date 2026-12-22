@@ -103,6 +103,16 @@ class VerseOfTheDayTests {
         unmockkObject(YouVersionApi)
     }
 
+    private fun waitForBibleText() {
+        composeTestRule.waitForIdle()
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule
+                .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+                .fetchSemanticsNodes()
+                .isEmpty()
+        }
+    }
+
     // ----- VerseOfTheDay (public)
 
     @Test
@@ -149,7 +159,7 @@ class VerseOfTheDayTests {
                 onFullChapterClick = { fullChapterClicked = true },
             )
         }
-        composeTestRule.waitForIdle()
+        waitForBibleText()
         composeTestRule.onNodeWithText("Full Chapter").performClick()
         assertTrue(fullChapterClicked)
     }
@@ -171,14 +181,14 @@ class VerseOfTheDayTests {
     @Test
     fun `VerseOfTheDay displays bible version title`() {
         composeTestRule.setContent { VerseOfTheDay(bibleVersionId = 1) }
-        composeTestRule.waitForIdle()
+        waitForBibleText()
         composeTestRule.onNodeWithText("Genesis 3:16 KJV").assertIsDisplayed()
     }
 
     @Test
     fun `VerseOfTheDay displays the version copyright over its promotional content`() {
         composeTestRule.setContent { VerseOfTheDay(bibleVersionId = 1) }
-        composeTestRule.waitForIdle()
+        waitForBibleText()
         composeTestRule.onNodeWithText("Public Domain").assertIsDisplayed()
         composeTestRule.onNodeWithText("The King James Version").assertDoesNotExist()
     }
@@ -187,7 +197,7 @@ class VerseOfTheDayTests {
     fun `VerseOfTheDay falls back to promotional content when the version has no copyright`() {
         testBibleVersion = bibleVersion(copyright = null, promotionalContent = "The King James Version")
         composeTestRule.setContent { VerseOfTheDay(bibleVersionId = 1) }
-        composeTestRule.waitForIdle()
+        waitForBibleText()
         composeTestRule.onNodeWithText("The King James Version").assertIsDisplayed()
     }
 
@@ -195,7 +205,7 @@ class VerseOfTheDayTests {
     fun `VerseOfTheDay falls back to promotional content when the version's copyright is blank`() {
         testBibleVersion = bibleVersion(copyright = " ", promotionalContent = "The King James Version")
         composeTestRule.setContent { VerseOfTheDay(bibleVersionId = 1) }
-        composeTestRule.waitForIdle()
+        waitForBibleText()
         composeTestRule.onNodeWithText("The King James Version").assertIsDisplayed()
     }
 
@@ -203,7 +213,7 @@ class VerseOfTheDayTests {
     fun `VerseOfTheDay shows no empty attribution when the version has neither copyright nor promotional content`() {
         testBibleVersion = bibleVersion(copyright = null, promotionalContent = null)
         composeTestRule.setContent { VerseOfTheDay(bibleVersionId = 1) }
-        composeTestRule.waitForIdle()
+        waitForBibleText()
         composeTestRule.onNodeWithText("Genesis 3:16 KJV").assertIsDisplayed()
         composeTestRule
             .onAllNodes(
