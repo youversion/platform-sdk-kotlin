@@ -133,52 +133,6 @@ class BibleReaderNoteComposerSheetTest {
         return frames + measure()
     }
 
-    private fun renderComposer() {
-        composeTestRule.setContent {
-            BibleReaderMaterialTheme {
-                draft?.let { current ->
-                    BibleReaderNoteComposerSheet(
-                        draft = current,
-                        noteReferenceTitle = { references -> if (references.size == 1) "John 3:16-17" else "?" },
-                        onUpdate = { content, isPublic, hexColor ->
-                            draft = current.edited(content, isPublic, hexColor)
-                        },
-                        onSave = {},
-                        onEditSavedNote = { draft = current.editing(it) },
-                        onDeleteSavedNote = { deletedNotes += it },
-                        onBack = {
-                            draft =
-                                draft?.let { live ->
-                                    if (live.hasChanges) {
-                                        live.copy(
-                                            pendingDismissal = NoteDismissal.BACK,
-                                        )
-                                    } else {
-                                        live.leavingEdit()
-                                    }
-                                }
-                            backRequests++
-                        },
-                        onDismissRequest = {
-                            draft =
-                                draft?.let { live ->
-                                    live.copy(pendingDismissal = NoteDismissal.CLOSE).takeIf { live.hasChanges }
-                                }
-                        },
-                        onConfirmDiscard = {
-                            draft =
-                                draft?.let { live ->
-                                    live.leavingEdit().takeIf { live.pendingDismissal == NoteDismissal.BACK }
-                                }
-                        },
-                        onCancelDiscard = { draft = draft?.copy(pendingDismissal = null) },
-                        onDismissSaveError = {},
-                    )
-                }
-            }
-        }
-    }
-
     @Test
     fun `swiping away an edited note asks to discard and keeps the composer`() {
         renderComposer()
@@ -661,8 +615,108 @@ class BibleReaderNoteComposerSheetTest {
         draft = draft?.copy(savedNotes = emptyList())
 
         composeTestRule.onNodeWithTag("saved_notes_progress").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Loading").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Close").performClick()
         assertNull(draft)
+    }
+
+    @Test
+    fun `swiping away a dirty saved-note edit asks to discard, cancel keeps the edit and confirm closes the sheet`() {
+        editSavedNote()
+        renderComposer()
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput("!")
+        composeTestRule.onNodeWithTag("note_composer_sheet").performTouchInput { swipeDown() }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Discard note?").assertIsDisplayed()
+        composeTestRule.onNode(hasText("Cancel") and hasAnySibling(hasText("Discard"))).performClick()
+        composeTestRule.onNodeWithText("Discard note?").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("note_content_field").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("note_composer_sheet").performTouchInput { swipeDown() }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNode(hasText("Discard") and hasAnySibling(hasText("Cancel"))).performClick()
+        assertNull(draft)
+    }
+
+    @Test
+    fun `a list-only reader sees saved notes that cannot be opened, swiped or deleted`() {
+        draft = draft?.copy(isSavedNotesOnly = true)
+        renderComposer(areSavedNotesInteractive = false)
+
+        val card = composeTestRule.onNodeWithTag("saved_note_card")
+        card.assertIsDisplayed()
+        card.performClick()
+        assertEquals(NoteView.SAVED_NOTES, assertNotNull(draft).view)
+        card.performTouchInput { swipeLeft() }
+        composeTestRule.onNodeWithText("Delete saved note?").assertDoesNotExist()
+        assertTrue(
+            card
+                .fetchSemanticsNode()
+                .config
+                .getOrElse(SemanticsActions.CustomActions) { emptyList() }
+                .isEmpty(),
+        )
+    }
+
+    @Test
+    fun `a delete confirmation is not offered once the note is no longer listed`() {
+        renderComposer()
+        composeTestRule.onNodeWithTag("saved_note_card").performTouchInput { swipeLeft() }
+        composeTestRule.onNodeWithText("Delete saved note?").assertIsDisplayed()
+        draft = draft?.copy(savedNotes = emptyList())
+        composeTestRule.onNodeWithText("Delete saved note?").assertDoesNotExist()
+    }
+
+    private fun renderComposer(areSavedNotesInteractive: Boolean = true) {
+        composeTestRule.setContent {
+            BibleReaderMaterialTheme {
+                draft?.let { current ->
+                    BibleReaderNoteComposerSheet(
+                        draft = current,
+                        areSavedNotesInteractive = areSavedNotesInteractive,
+                        noteReferenceTitle = { references -> if (references.size == 1) "John 3:16-17" else "?" },
+                        onUpdate = { content, isPublic, hexColor ->
+                            draft = current.edited(content, isPublic, hexColor)
+                        },
+                        onSave = {},
+                        onEditSavedNote = { draft = current.editing(it) },
+                        onDeleteSavedNote = { deletedNotes += it },
+                        onBack = {
+                            draft =
+                                draft?.let { live ->
+                                    if (live.hasChanges) {
+                                        live.copy(
+                                            pendingDismissal = NoteDismissal.BACK,
+                                        )
+                                    } else {
+                                        live.leavingEdit()
+                                    }
+                                }
+                            backRequests++
+                        },
+                        onDismissRequest = {
+                            draft =
+                                draft?.let { live ->
+                                    live.copy(pendingDismissal = NoteDismissal.CLOSE).takeIf { live.hasChanges }
+                                }
+                        },
+                        onConfirmDiscard = {
+                            draft =
+                                draft?.let { live ->
+                                    if (live.pendingDismissal == NoteDismissal.CLOSE) {
+                                        null
+                                    } else {
+                                        live.leavingEdit()
+                                    }
+                                }
+                        },
+                        onCancelDiscard = { draft = draft?.copy(pendingDismissal = null) },
+                        onDismissSaveError = {},
+                    )
+                }
+            }
+        }
     }
 
     @Test

@@ -19,12 +19,13 @@ import java.util.UUID
  *
  * @property references The selected verses, sorted and merged into ranges with gaps kept.
  * @property selection The verses as the reader selected them, restored when composing is abandoned before it opens.
- * @property referenceTitle The passage shown at the top of the composer.
+ * @property referenceTitle The passage shown at the top of the composer and over the list of saved notes.
  * @property sessionId The session the draft belongs to, or `null` while signed out.
- * @property savedNotes The notes already attached to the passage, newest first, listed below the composer and kept in
- *     step with the notes the reader has loaded for it.
+ * @property savedNotes The notes already attached to the passage, newest first, listed below the composer and on the
+ *     list-only sheet, kept in step with the notes the reader has loaded for it.
  * @property isSavedNotesOnly Whether the sheet opened as the list of [savedNotes] with no composer, as it does for a
- *     reader who cannot write notes. Editing a note from the list returns to the list.
+ *     signed-in reader who can read notes but cannot write them or sign in to. Editing a note from the list returns to
+ *     the list.
  * @property forgottenNoteIds The ids of saved notes this draft learned are gone from the server, kept out of
  *     [savedNotes] even while the loaded notes still list them.
  * @property editingNote The saved note the sheet is editing, or `null` while composing a new one. Its text,
@@ -218,25 +219,58 @@ internal data class NoteDraft(
      * reader changed are kept for the new note and the rest are emptied, so the deleted note is not saved again. With
      * nothing kept, it returns to where the note was opened from, as [leavingEdit] does.
      */
-    fun deleting(note: Note): NoteDraft {
+    fun deleting(
+        note: Note,
+        referenceTitleFor: (List<BibleReference>) -> String,
+    ): NoteDraft {
         val remaining = forgetting(note)
         if (editingNote?.id != note.id) return remaining
-        return remaining
-            .copy(
-                content = if (hasTextChanges) content else "",
-                isPublic = hasVisibilityChanges && isPublic,
-                hexColor = if (hasColorChanges) hexColor else null,
-                isSavedNotesOnly = isSavedNotesOnly,
-            ).composingWhenChanged()
+        val withKept =
+            remaining
+                .copy(
+                    content = if (hasTextChanges) content else "",
+                    isPublic = hasVisibilityChanges && isPublic,
+                    hexColor = if (hasColorChanges) hexColor else null,
+                    isSavedNotesOnly = isSavedNotesOnly,
+                ).composingWhenChanged()
+        if (!withKept.hasChanges) return withKept
+        val passage = note.references.orEmpty()
+        return if (passage.isEmpty()) {
+            withKept
+        } else {
+            withKept.listingSavedNotesOnPassage(passage, referenceTitleFor(passage))
+        }
     }
 
     /** This draft listing [notes] below it, leaving out the ones it learned are gone from the server. */
     fun listing(notes: List<Note>): NoteDraft = copy(savedNotes = notes.filterNot { it.id in forgottenNoteIds })
 
     /**
+     * This draft on [passage] with [referenceTitle], listing only the saved notes attached to that passage.
+     */
+    fun listingSavedNotesOnPassage(
+        passage: List<BibleReference>,
+        referenceTitle: String,
+    ): NoteDraft {
+        if (passage.isEmpty()) return this
+        return copy(
+            references = passage,
+            referenceTitle = referenceTitle,
+            savedNotes =
+                savedNotes.filter { saved ->
+                    saved.references.orEmpty().any { attached -> passage.any(attached::overlaps) }
+                },
+        )
+    }
+
+    /** Whether a pending delete confirmation for [note] should still show: it is still among [savedNotes]. */
+    fun shouldConfirmDelete(note: Note): Boolean = savedNotes.any { it.id == note.id }
+
+    /**
      * This draft once [note] is gone from the server: gone from [savedNotes], and no longer edited. When it was being
-     * edited, every field is kept for a new note in the composer, under a new [requestId] so an earlier create that may
-     * have reached the server is not reused.
+     * edited, only the fields the reader changed are kept for a new note in the composer, under a new [requestId] so an
+     * earlier create that may have reached the server is not reused, and [isSavedNotesOnly] is cleared so a failure can
+     * surface in the composer.
      */
     fun forgetting(note: Note): NoteDraft {
         val remaining =
@@ -245,7 +279,9 @@ internal data class NoteDraft(
                 forgottenNoteIds = forgottenNoteIds + note.id,
             )
         if (editingNote?.id != note.id) return remaining
-        return remaining.copy(editingNote = null, requestId = UUID.randomUUID().toString()).composingWhenChanged()
+        return remaining
+            .copy(editingNote = null, requestId = UUID.randomUUID().toString(), isSavedNotesOnly = false)
+            .composingWhenChanged()
     }
 
     private fun composingWhenChanged(): NoteDraft = if (hasChanges) copy(isSavedNotesOnly = false) else this
@@ -256,7 +292,7 @@ internal enum class NoteView {
     /** A new note's fields, with the saved notes on its passage listed below. */
     COMPOSER,
 
-    /** Only the saved notes on the passage, for a reader who opened them without composing. */
+    /** Only the saved notes on the passage, for a signed-in reader who can read notes but cannot write them or sign in. */
     SAVED_NOTES,
 
     /** A saved note's fields, with Back, Close, Delete and Save. */

@@ -108,10 +108,10 @@ public final class com/youversion/platform/reader/sheets/ComposableSingletons$Bi
 	public static final field INSTANCE Lcom/youversion/platform/reader/sheets/ComposableSingletons$BibleReaderNoteComposerSheetKt;
 	public fun <init> ()V
 	public final fun getLambda$-2089078365$platform_reader_release ()Lkotlin/jvm/functions/Function3;
-	public final fun getLambda$-220679079$platform_reader_release ()Lkotlin/jvm/functions/Function2;
-	public final fun getLambda$-615082918$platform_reader_release ()Lkotlin/jvm/functions/Function2;
 	public final fun getLambda$-859315182$platform_reader_release ()Lkotlin/jvm/functions/Function3;
-	public final fun getLambda$1889544146$platform_reader_release ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$-909068875$platform_reader_release ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$1521681590$platform_reader_release ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$1657643054$platform_reader_release ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$1920135474$platform_reader_release ()Lkotlin/jvm/functions/Function2;
 	public final fun getLambda$2012624629$platform_reader_release ()Lkotlin/jvm/functions/Function3;
 	public final fun getLambda$576265738$platform_reader_release ()Lkotlin/jvm/functions/Function2;

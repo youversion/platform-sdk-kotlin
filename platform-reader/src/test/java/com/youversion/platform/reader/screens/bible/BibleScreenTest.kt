@@ -32,6 +32,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
@@ -1682,6 +1683,47 @@ class BibleScreenTest {
         } finally {
             cleanUpSignedInConfig()
         }
+    }
+
+    @Test
+    fun `a list-only reader with read notes and no sign-in sees saved notes that cannot be acted on`() {
+        val note =
+            Note("n1", null, "Saved", null, listOf(verseReference(1)), null, null, NoteStatus.PRIVATE, null, null)
+        stateFlow.value =
+            BibleReaderViewModel.State(
+                bibleReference = defaultReference,
+                bibleVersion = testVersion,
+                isSignedIn = true,
+                isSignInEnabled = false,
+                isWriteNotesGranted = false,
+                noteDraft =
+                    NoteDraft(
+                        references = listOf(verseReference(1)),
+                        selection = setOf(verseReference(1)),
+                        referenceTitle = "Genesis 1:1",
+                        sessionId = "session-a",
+                        savedNotes = listOf(note),
+                        isSavedNotesOnly = true,
+                    ),
+            )
+        stubSuccessfulTextLoad()
+        composeTestRule.setContent {
+            BibleScreen(
+                viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
+                onReferencesClick = {},
+                onVersionsClick = {},
+                onFontsClick = {},
+            )
+        }
+
+        val card = composeTestRule.onNodeWithTag("saved_note_card")
+        card.assertIsDisplayed()
+        card.performClick()
+        verify(exactly = 0) { mockViewModel.onAction(match { it is BibleReaderViewModel.Action.EditSavedNote }) }
+        card.performTouchInput { swipeLeft() }
+        composeTestRule.onNodeWithText("Delete saved note?").assertDoesNotExist()
     }
 
     @Test

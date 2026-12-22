@@ -130,6 +130,7 @@ private val noteTimeRegex =
 @Composable
 internal fun BibleReaderNoteComposerSheet(
     draft: NoteDraft,
+    areSavedNotesInteractive: Boolean,
     noteReferenceTitle: (List<BibleReference>) -> String,
     onUpdate: (content: String, isPublic: Boolean, hexColor: String?) -> Unit,
     onSave: () -> Unit,
@@ -217,11 +218,13 @@ internal fun BibleReaderNoteComposerSheet(
                     }
                 }
                 if (shown.showsSavedNotesProgress) {
+                    val loadingLabel = stringResource(UiR.string.loading)
                     CircularProgressIndicator(
                         color = MaterialTheme.colorScheme.onBackground,
                         modifier =
                             Modifier
                                 .align(Alignment.CenterHorizontally)
+                                .semantics { contentDescription = loadingLabel }
                                 .testTag("saved_notes_progress"),
                     )
                 }
@@ -240,6 +243,7 @@ internal fun BibleReaderNoteComposerSheet(
                                 note = note,
                                 referenceTitle = noteReferenceTitle(note.references.orEmpty()),
                                 isEnabled = isEnabled,
+                                isInteractive = areSavedNotesInteractive && isEnabled,
                                 onClick = {
                                     if (shown.hasChanges) noteToEdit = note else onEditSavedNote(note)
                                 },
@@ -265,7 +269,7 @@ internal fun BibleReaderNoteComposerSheet(
         )
     }
 
-    noteToDelete?.let { note ->
+    noteToDelete?.takeIf(draft::shouldConfirmDelete)?.let { note ->
         ConfirmationDialog(
             title = stringResource(UiR.string.notes_delete_title),
             message =
@@ -666,7 +670,7 @@ private fun NoteTextField(
                     Text(
                         text = label,
                         style = textStyle,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f),
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f),
                     )
                 }
                 innerTextField()
@@ -685,6 +689,7 @@ private fun SavedNoteCard(
     note: Note,
     referenceTitle: String,
     isEnabled: Boolean,
+    isInteractive: Boolean,
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -696,7 +701,7 @@ private fun SavedNoteCard(
     SwipeToDismissBox(
         state = swipeState,
         enableDismissFromStartToEnd = false,
-        gesturesEnabled = isEnabled,
+        gesturesEnabled = isInteractive,
         onDismiss = {
             onDelete()
             scope.launch { swipeState.reset() }
@@ -733,9 +738,9 @@ private fun SavedNoteCard(
                     .clip(shape)
                     .background(MaterialTheme.colorScheme.background)
                     .border(1.dp, MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f), shape)
-                    .clickable(enabled = isEnabled, role = Role.Button, onClick = onClick)
+                    .clickable(enabled = isInteractive, role = Role.Button, onClick = onClick)
                     .semantics {
-                        if (isEnabled) {
+                        if (isInteractive) {
                             customActions =
                                 listOf(
                                     CustomAccessibilityAction(deleteLabel) {
