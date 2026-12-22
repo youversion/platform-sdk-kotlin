@@ -23,8 +23,8 @@ import java.util.UUID
  * @property sessionId The session the draft belongs to, or `null` while signed out.
  * @property savedNotes The notes already attached to the passage, newest first, listed below the composer and on the
  *     list-only sheet, kept in step with the notes the reader has loaded for it.
- * @property isSavedNotesOnly Whether the sheet opened as the list of [savedNotes] with no composer, as it does for a
- *     reader without the notes permission. Editing a note from the list returns to the list.
+ * @property isSavedNotesOnly Whether the sheet opened as the list of [savedNotes] with no composer, as it does from a
+ *     tapped note marker. Editing a note from the list returns to the list.
  * @property hasSavedNotesLoadFailed Whether the refresh that was to fill the emptied list of [savedNotes] failed.
  * @property forgottenNoteIds The ids of saved notes this draft learned are gone from the server, kept out of
  *     [savedNotes] even while the loaded notes still list them.
@@ -83,9 +83,18 @@ internal data class NoteDraft(
     val isTextKeptOnDelete: Boolean
         get() = content.isNotEmpty() && hasTextChanges
 
-    /** Whether the saved notes are listed: in the composer or the list, while there are any. */
+    /**
+     * Whether the saved notes are listed, while there are any: always in the list, and in the composer only until the
+     * reader types.
+     */
     val showsSavedNotes: Boolean
-        get() = view != NoteView.EDIT && savedNotes.isNotEmpty()
+        get() =
+            savedNotes.isNotEmpty() &&
+                when (view) {
+                    NoteView.COMPOSER -> content.isEmpty()
+                    NoteView.SAVED_NOTES -> true
+                    NoteView.EDIT -> false
+                }
 
     /** The edited note's passage, or `null` when no note is edited or its passage cannot be read. */
     val editingReferences: List<BibleReference>?
@@ -272,6 +281,9 @@ internal data class NoteDraft(
     /** Whether [note] is still among [savedNotes], so it can be deleted. */
     fun isListed(note: Note): Boolean = savedNotes.any { it.id == note.id }
 
+    /** Whether this draft learned [note] is gone from the server, as it does once the reader deletes it. */
+    fun hasForgotten(note: Note): Boolean = note.id in forgottenNoteIds
+
     /**
      * This draft once [note] is gone from the server: gone from [savedNotes], and no longer edited. When it was being
      * edited, every field is kept for a new note in the composer, even one opened from the list alone, under a new
@@ -294,10 +306,10 @@ internal data class NoteDraft(
 
 /** What the notes sheet shows for a [NoteDraft]. */
 internal enum class NoteView {
-    /** A new note's fields, with the saved notes on its passage listed below. */
+    /** A new note's fields, with the saved notes on its passage listed below until the reader types. */
     COMPOSER,
 
-    /** Only the saved notes on the passage, for a reader without the notes permission. */
+    /** Only the saved notes on the passage, as a tapped note marker opens them. */
     SAVED_NOTES,
 
     /** A saved note's fields, with Back, Close, Delete and Save. */

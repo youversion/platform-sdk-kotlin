@@ -860,8 +860,8 @@ internal class BibleReaderViewModel(
     /**
      * Opens the sheet for [reference] with the loaded notes attached to it listed, unless there are none, they were
      * loaded for another session, nobody is signed in, or a draft is open or held with changes while the reader grants
-     * the notes permission. A reader who can write notes gets the composer above the list; one who cannot gets the list
-     * alone. Opening leaves the verse selection as it is; closing or saving clears it, as in the Swift SDK.
+     * the notes permission. The list opens alone, whether or not the reader can write notes. Opening leaves the verse
+     * selection as it is; closing or saving clears it, as in the Swift SDK.
      */
     private fun showSavedNotes(reference: BibleReference) {
         val sessionId = currentSessionId()
@@ -881,7 +881,7 @@ internal class BibleReaderViewModel(
                 referenceTitle = _state.value.noteReferenceTitle(references),
                 sessionId = sessionId,
                 savedNotes = notes,
-                isSavedNotesOnly = !hasWriteNotesPermission(),
+                isSavedNotesOnly = true,
             )
         _state.update { it.copy(noteDraft = draft, showsVerseActionSheet = false) }
     }
@@ -1532,8 +1532,8 @@ internal class BibleReaderViewModel(
         data object StartNote : Action
 
         /**
-         * Open the sheet for [reference] with the saved notes attached to it, from a tapped note indicator: below the
-         * composer for a reader who can write notes, otherwise alone.
+         * Open the sheet for [reference] with only the saved notes attached to it, from a tapped note indicator, for
+         * every reader.
          */
         data class ShowSavedNotes(
             val reference: BibleReference,

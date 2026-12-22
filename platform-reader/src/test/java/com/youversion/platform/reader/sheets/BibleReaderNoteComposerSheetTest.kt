@@ -1,12 +1,24 @@
 package com.youversion.platform.reader.sheets
 
+import android.provider.Settings
 import androidx.activity.ComponentDialog
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -23,6 +35,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnySibling
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -33,11 +46,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.di.PlatformInternalApi
@@ -105,6 +122,14 @@ class BibleReaderNoteComposerSheetTest {
         return layoutResults.single()
     }
 
+    private fun cardLeft(): Float =
+        composeTestRule
+            .onNodeWithTag("saved_note_card")
+            .fetchSemanticsNode()
+            .positionInRoot.x
+
+    private fun swipeActionWidthPx(): Float = with(composeTestRule.density) { SWIPE_ACTION_WIDTH.dp.toPx() }
+
     private fun sevenLineNoteText(): SemanticsNodeInteraction =
         composeTestRule.onNodeWithText("Line 7", substring = true, useUnmergedTree = true)
 
@@ -137,52 +162,58 @@ class BibleReaderNoteComposerSheetTest {
     private fun renderComposer(hasSavedNoteActions: Boolean = true) {
         composeTestRule.setContent {
             BibleReaderMaterialTheme {
-                draft?.let { current ->
-                    BibleReaderNoteComposerSheet(
-                        draft = current,
-                        hasSavedNoteActions = hasSavedNoteActions,
-                        noteReferenceTitle = { references -> if (references.size == 1) "John 3:16-17" else "?" },
-                        onUpdate = { content, isPublic, hexColor ->
-                            draft = current.edited(content, isPublic, hexColor)
-                        },
-                        onSave = {},
-                        onEditSavedNote = { draft = current.editing(it) },
-                        onDeleteSavedNote = { deletedNotes += it },
-                        onBack = {
-                            draft =
-                                draft?.let { live ->
-                                    if (live.hasChanges) {
-                                        live.copy(
-                                            pendingDismissal = NoteDismissal.BACK,
-                                        )
-                                    } else {
-                                        live.leavingEdit()
-                                    }
-                                }
-                            backRequests++
-                        },
-                        onDismissRequest = {
-                            draft =
-                                draft?.let { live ->
-                                    live.copy(pendingDismissal = NoteDismissal.CLOSE).takeIf { live.hasChanges }
-                                }
-                        },
-                        onConfirmDiscard = {
-                            draft =
-                                draft?.let { live ->
-                                    if (live.pendingDismissal == NoteDismissal.CLOSE) {
-                                        null
-                                    } else {
-                                        live.leavingEdit()
-                                    }
-                                }
-                        },
-                        onCancelDiscard = { draft = draft?.copy(pendingDismissal = null) },
-                        onDismissSaveError = {},
-                    )
-                }
+                draft?.let { current -> SheetUnderTest(current, hasSavedNoteActions) }
             }
         }
+    }
+
+    @Composable
+    private fun SheetUnderTest(
+        current: NoteDraft,
+        hasSavedNoteActions: Boolean,
+    ) {
+        BibleReaderNoteComposerSheet(
+            draft = current,
+            hasSavedNoteActions = hasSavedNoteActions,
+            noteReferenceTitle = { references -> if (references.size == 1) "John 3:16-17" else "?" },
+            onUpdate = { content, isPublic, hexColor ->
+                draft = current.edited(content, isPublic, hexColor)
+            },
+            onSave = {},
+            onEditSavedNote = { draft = current.editing(it) },
+            onDeleteSavedNote = { deletedNotes += it },
+            onBack = {
+                draft =
+                    draft?.let { live ->
+                        if (live.hasChanges) {
+                            live.copy(
+                                pendingDismissal = NoteDismissal.BACK,
+                            )
+                        } else {
+                            live.leavingEdit()
+                        }
+                    }
+                backRequests++
+            },
+            onDismissRequest = {
+                draft =
+                    draft?.let { live ->
+                        live.copy(pendingDismissal = NoteDismissal.CLOSE).takeIf { live.hasChanges }
+                    }
+            },
+            onConfirmDiscard = {
+                draft =
+                    draft?.let { live ->
+                        if (live.pendingDismissal == NoteDismissal.CLOSE) {
+                            null
+                        } else {
+                            live.leavingEdit()
+                        }
+                    }
+            },
+            onCancelDiscard = { draft = draft?.copy(pendingDismissal = null) },
+            onDismissSaveError = {},
+        )
     }
 
     @Test
@@ -256,9 +287,9 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     @Test
-    fun `tapping a saved note over unsaved text asks before replacing it`() {
+    fun `tapping a saved note over unsaved changes asks before replacing them`() {
         renderComposer()
-        composeTestRule.onNodeWithTag("note_content_field").performTextInput("Unsaved")
+        composeTestRule.onNodeWithContentDescription("green").performClick()
 
         composeTestRule.onNodeWithTag("saved_note_card").performClick()
         composeTestRule.onNodeWithText("Replace unsaved changes?").assertIsDisplayed()
@@ -306,19 +337,93 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     @Test
-    fun `swiping a saved note deletes it only once the reader confirms`() {
+    fun `swiping a saved note reveals Delete, which deletes it only once the reader confirms`() {
         renderComposer()
+        val restingLeft = cardLeft()
 
         composeTestRule.onNodeWithTag("saved_note_card").performTouchInput { swipeLeft() }
+        composeTestRule.onNodeWithText("Delete saved note?").assertDoesNotExist()
+        assertEquals(restingLeft - swipeActionWidthPx(), cardLeft(), absoluteTolerance = 1f)
+        composeTestRule.onNodeWithTag("saved_note_delete_action").performClick()
         composeTestRule.onNodeWithText("Delete saved note?").assertIsDisplayed()
         composeTestRule.onNode(hasText("Cancel") and hasAnySibling(hasText("Delete"))).performClick()
         assertTrue(deletedNotes.isEmpty())
-        composeTestRule.onNodeWithTag("saved_note_card").assertIsDisplayed()
+        assertEquals(restingLeft, cardLeft(), absoluteTolerance = 1f)
 
         composeTestRule.onNodeWithTag("saved_note_card").performTouchInput { swipeLeft() }
+        composeTestRule.onNodeWithTag("saved_note_delete_action").performClick()
         composeTestRule.onNode(hasText("Delete") and hasAnySibling(hasText("Cancel"))).performClick()
 
         assertEquals(listOf(savedNote), deletedNotes)
+    }
+
+    @Test
+    fun `tapping a swiped-open saved note closes it without opening the editor`() {
+        renderComposer()
+        val restingLeft = cardLeft()
+        composeTestRule.onNodeWithTag("saved_note_card").performTouchInput { swipeLeft() }
+
+        composeTestRule.onNodeWithTag("saved_note_card").performClick()
+
+        assertEquals(restingLeft, cardLeft(), absoluteTolerance = 1f)
+        assertNull(assertNotNull(draft).editingNote)
+        composeTestRule.onNodeWithTag("saved_note_card").performClick()
+        assertEquals(savedNote, assertNotNull(draft).editingNote)
+    }
+
+    @Test
+    fun `swiping another saved note closes the one already open`() {
+        val secondNote =
+            Note("n2", null, "Second", null, savedNote.references, null, null, NoteStatus.PRIVATE, null, null)
+        draft = draft?.copy(savedNotes = listOf(savedNote, secondNote), isSavedNotesOnly = true)
+        renderComposer()
+        val cards = { composeTestRule.onAllNodesWithTag("saved_note_card") }
+        val restingLeft = cards()[0].fetchSemanticsNode().positionInRoot.x
+
+        cards()[0].performTouchInput { swipeLeft() }
+        cards()[1].performTouchInput { swipeLeft() }
+        composeTestRule.waitForIdle()
+
+        assertEquals(restingLeft, cards()[0].fetchSemanticsNode().positionInRoot.x, absoluteTolerance = 1f)
+        assertEquals(
+            restingLeft - swipeActionWidthPx(),
+            cards()[1].fetchSemanticsNode().positionInRoot.x,
+            absoluteTolerance = 1f,
+        )
+    }
+
+    @Test
+    fun `in a right-to-left layout a row swipes right to reveal Delete`() {
+        var deletes = 0
+        composeTestRule.setContent {
+            BibleReaderMaterialTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    SwipeToDeleteRow(
+                        label = "Delete",
+                        isEnabled = true,
+                        isKeptOpen = true,
+                        onSwipeStart = {},
+                        onDelete = { deletes++ },
+                    ) {
+                        Box(Modifier.fillMaxWidth().height(100.dp).testTag("row"))
+                    }
+                }
+            }
+        }
+        val rowLeft = {
+            composeTestRule
+                .onNodeWithTag("row")
+                .fetchSemanticsNode()
+                .positionInRoot.x
+        }
+
+        composeTestRule.onNodeWithTag("row").performTouchInput { swipeLeft() }
+        assertEquals(0f, rowLeft(), absoluteTolerance = 1f)
+        composeTestRule.onNodeWithTag("row").performTouchInput { swipeRight() }
+
+        assertEquals(swipeActionWidthPx(), rowLeft(), absoluteTolerance = 1f)
+        composeTestRule.onNodeWithTag("saved_note_delete_action").performClick()
+        assertEquals(1, deletes)
     }
 
     @Test
@@ -329,10 +434,10 @@ class BibleReaderNoteComposerSheetTest {
         composeTestRule.onNodeWithText("Line 7", substring = true, useUnmergedTree = true).assertTextLayoutLineCount(6)
         val moreButton = composeTestRule.onNodeWithText("More").performScrollTo()
         moreButton.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
-        val buttonSize = moreButton.fetchSemanticsNode().size
-        val minimumTouchPx = with(composeTestRule.density) { 48.dp.roundToPx() }
-        assertTrue(buttonSize.width >= minimumTouchPx, "button width ${buttonSize.width}")
-        assertTrue(buttonSize.height >= minimumTouchPx, "button height ${buttonSize.height}")
+        val touchBounds = moreButton.fetchSemanticsNode().touchBoundsInRoot
+        val minimumTouchPx = with(composeTestRule.density) { 48.dp.toPx() }
+        assertTrue(touchBounds.width >= minimumTouchPx - 1f, "touch width ${touchBounds.width}")
+        assertTrue(touchBounds.height >= minimumTouchPx - 1f, "touch height ${touchBounds.height}")
 
         moreButton.performClick()
         composeTestRule.onNodeWithText("Line 7", substring = true, useUnmergedTree = true).assertTextLayoutLineCount(7)
@@ -642,15 +747,16 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     @Test
-    fun `deleting a listed note under typed text says the text is kept`() {
+    fun `the composer lists saved notes only until the reader types`() {
         renderComposer()
+        composeTestRule.onNodeWithText("Previously Saved").assertIsDisplayed()
+
         composeTestRule.onNodeWithTag("note_content_field").performTextInput("Typed")
+        composeTestRule.onNodeWithText("Previously Saved").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("saved_note_card").assertDoesNotExist()
 
-        composeTestRule.onNodeWithTag("saved_note_card").performTouchInput { swipeLeft() }
-
-        composeTestRule
-            .onNodeWithText("This note will be permanently deleted. Your unsaved note text will be kept.")
-            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("note_content_field").performTextClearance()
+        composeTestRule.onNodeWithTag("saved_note_card").assertIsDisplayed()
     }
 
     @Test
@@ -661,6 +767,9 @@ class BibleReaderNoteComposerSheetTest {
         composeTestRule.onNodeWithText("John 3:16").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeTestRule.onNodeWithContentDescription("Close").assertIsDisplayed()
         composeTestRule.onNodeWithTag("saved_note_card").assertIsDisplayed()
+        composeTestRule
+            .onNodeWithText("Previously Saved")
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         composeTestRule.onNodeWithTag("note_content_field").assertDoesNotExist()
         composeTestRule.onNodeWithTag("saved_notes_progress").assertDoesNotExist()
 
@@ -703,6 +812,7 @@ class BibleReaderNoteComposerSheetTest {
         card.performClick()
         assertEquals(NoteView.SAVED_NOTES, assertNotNull(draft).view)
         card.performTouchInput { swipeLeft() }
+        composeTestRule.onNodeWithTag("saved_note_delete_action").assertDoesNotExist()
         composeTestRule.onNodeWithText("Delete saved note?").assertDoesNotExist()
         assertTrue(
             card
@@ -717,6 +827,7 @@ class BibleReaderNoteComposerSheetTest {
     fun `a delete confirmation is not offered once the note is no longer listed`() {
         renderComposer()
         composeTestRule.onNodeWithTag("saved_note_card").performTouchInput { swipeLeft() }
+        composeTestRule.onNodeWithTag("saved_note_delete_action").performClick()
         composeTestRule.onNodeWithText("Delete saved note?").assertIsDisplayed()
         val savedNotes = assertNotNull(draft).savedNotes
         draft = draft?.copy(savedNotes = emptyList())
@@ -728,30 +839,104 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     @Test
-    fun `the composer fades out showing its own text while the edit fades in`() {
+    fun `the composer leaves at once while the edit fades in`() {
+        val transform = noteSheetViewTransform()
+
+        assertEquals(fadeOut(snap()), transform.initialContentExit)
+        assertEquals(fadeIn(tween(200, easing = CubicBezierEasing(0.23f, 1f, 0.32f, 1f))), transform.targetContentEnter)
+    }
+
+    @Test
+    fun `the composer is disabled while the edit replaces it`() {
         renderComposer()
-        composeTestRule.onNodeWithTag("note_content_field").performTextInput("Unsaved")
+        composeTestRule.onNodeWithContentDescription("green").performClick()
         composeTestRule.onNodeWithTag("saved_note_card").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.mainClock.autoAdvance = false
 
         composeTestRule.onNodeWithText("Replace").performClick()
-        repeat(3) {
+        repeat(2) {
             composeTestRule.mainClock.advanceTimeByFrame()
             composeTestRule.waitForIdle()
         }
 
         val fields = composeTestRule.onAllNodesWithTag("note_content_field").fetchSemanticsNodes()
-        assertEquals(
-            listOf("Unsaved", "Loved the world"),
-            fields.map { it.config[SemanticsProperties.EditableText].text },
-        )
         assertEquals(listOf(true, false), fields.map { SemanticsProperties.Disabled in it.config })
-        val saveButtons = composeTestRule.onAllNodesWithTag("note_save_button").fetchSemanticsNodes()
-        assertEquals(listOf(true, true), saveButtons.map { SemanticsProperties.Disabled in it.config })
         composeTestRule.mainClock.autoAdvance = true
         composeTestRule.waitForIdle()
         composeTestRule.onAllNodesWithTag("note_content_field").assertCountEquals(1)
+    }
+
+    @Test
+    fun `the edit's fields rise into place beneath its header`() {
+        renderComposer()
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+        val top = { tag: String ->
+            composeTestRule
+                .onAllNodesWithTag(tag)
+                .fetchSemanticsNodes()
+                .last()
+                .positionInRoot.y
+        }
+
+        composeTestRule.onNodeWithTag("saved_note_card").performClick()
+        composeTestRule.mainClock.advanceTimeByFrame()
+        composeTestRule.mainClock.advanceTimeByFrame()
+        composeTestRule.waitForIdle()
+        val risingGap = top("note_content_field") - top("note_back_button")
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        val settledGap = top("note_content_field") - top("note_back_button")
+        assertTrue(risingGap > settledGap + 1f, "$risingGap $settledGap")
+    }
+
+    @Test
+    fun `the edit's text field takes focus only once the edit is in place`() {
+        renderComposer()
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+
+        composeTestRule.onNodeWithTag("saved_note_card").performClick()
+        composeTestRule.mainClock.advanceTimeByFrame()
+        composeTestRule.mainClock.advanceTimeByFrame()
+        composeTestRule.waitForIdle()
+        composeTestRule
+            .onNode(hasTestTag("note_content_field") and hasText("Loved the world"))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Focused, false))
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("note_content_field").assertIsFocused()
+    }
+
+    @Test
+    fun `changing views eases the sheet's height rather than jumping`() {
+        editSavedNote()
+        renderComposer()
+        val sheet = {
+            composeTestRule
+                .onNodeWithTag("note_composer_sheet")
+                .fetchSemanticsNode()
+                .boundsInRoot.height
+        }
+        val editHeight = sheet()
+        composeTestRule.mainClock.autoAdvance = false
+
+        composeTestRule.onNodeWithContentDescription("Back").performClick()
+        val heights =
+            List(15) {
+                composeTestRule.mainClock.advanceTimeByFrame()
+                composeTestRule.waitForIdle()
+                sheet()
+            }
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+        val composerHeight = sheet()
+
+        assertTrue(composerHeight > editHeight, "$editHeight $composerHeight")
+        assertTrue(heights.any { it > editHeight + 1f && it < composerHeight - 1f }, "$editHeight $heights")
     }
 
     @Test
@@ -809,5 +994,91 @@ class BibleReaderNoteComposerSheetTest {
         }
         composeTestRule.onNodeWithText("Edit").assertIsDisplayed()
         composeTestRule.onNodeWithTag("note_save_button").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `a deleted saved note slides toward the start and fades before it leaves`() {
+        renderComposer()
+        val restingLeft = cardLeft()
+        composeTestRule.mainClock.autoAdvance = false
+
+        draft = draft?.deleting(savedNote) { "John 3:16-17" }
+        composeTestRule.waitForIdle()
+        val lefts =
+            List(6) {
+                composeTestRule.mainClock.advanceTimeByFrame()
+                composeTestRule.waitForIdle()
+                cardLeft()
+            }
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        assertTrue(
+            lefts.last() < restingLeft - 1f && lefts.zipWithNext().all { (a, b) -> b <= a },
+            "$restingLeft $lefts",
+        )
+        composeTestRule.onNodeWithTag("saved_note_card").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a saved note gone for another reason leaves at once`() {
+        renderComposer()
+        composeTestRule.mainClock.autoAdvance = false
+
+        draft = draft?.copy(savedNotes = emptyList())
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.advanceTimeByFrame()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("saved_note_card").assertDoesNotExist()
+        composeTestRule.mainClock.autoAdvance = true
+    }
+
+    @Test
+    fun `a saved note's title sets only the passage in bold`() {
+        renderComposer()
+
+        val title =
+            composeTestRule
+                .onNodeWithTag("saved_note_title", useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.Text]
+                .single()
+
+        assertEquals("You added a note on John 3:16-17", title.text)
+        val bold = title.spanStyles.filter { it.item.fontWeight == FontWeight.Bold }
+        assertEquals(listOf("John 3:16-17"), bold.map { title.text.substring(it.start, it.end) })
+    }
+
+    @Test
+    fun `pressing a saved note shrinks it slightly`() {
+        val ratio = pressedCardWidthRatio()
+
+        assertTrue(ratio < 0.99f, "pressed width ratio $ratio")
+    }
+
+    @Test
+    fun `with animations off pressing a saved note keeps its size`() {
+        Settings.Global.putFloat(
+            RuntimeEnvironment.getApplication().contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            0f,
+        )
+
+        assertEquals(1f, pressedCardWidthRatio(), absoluteTolerance = 0.001f)
+    }
+
+    private fun pressedCardWidthRatio(): Float {
+        renderComposer()
+        val card = composeTestRule.onNodeWithTag("saved_note_card")
+        val restingWidth = card.fetchSemanticsNode().boundsInRoot.width
+        composeTestRule.mainClock.autoAdvance = false
+        card.performTouchInput { down(center) }
+        composeTestRule.mainClock.advanceTimeBy(500)
+        composeTestRule.waitForIdle()
+        val pressedWidth = card.fetchSemanticsNode().boundsInRoot.width
+        card.performTouchInput { cancel() }
+        composeTestRule.mainClock.autoAdvance = true
+        return pressedWidth / restingWidth
     }
 }
