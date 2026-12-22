@@ -87,9 +87,10 @@ private val noteTimeRegex =
 
 /**
  * A saved note on its passage [referenceTitle]: its title with the passage in bold, its visibility, its text, and its
- * color and age. When [isInteractive], tapping it calls [onClick] to edit it, shrinking slightly while pressed, or only
- * dimming when animations are off, and its accessibility action calls [onDelete]; otherwise it can only be read.
- * [isEnabled] is false while the sheet is busy or changing views.
+ * color and age, a footer left out when it has neither a color nor a readable time. When [isInteractive], tapping it
+ * calls [onClick] to edit it, shrinking slightly while pressed, or only dimming when animations are off, and its
+ * accessibility action calls [onDelete]; otherwise it can only be read. [isEnabled] is false while the sheet is busy,
+ * while the view the card is in is being left, and while the card leaves the list.
  */
 @Composable
 internal fun SavedNoteCard(
@@ -181,22 +182,26 @@ internal fun SavedNoteCard(
         if (note.content.isNotEmpty()) {
             SavedNoteText(text = note.content, isEnabled = isEnabled)
         }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            note.color?.let(::highlightRgbOrNull)?.let { rgb ->
-                Box(
-                    modifier =
-                        Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(readerColorScheme.mixedHighlightColor(Color(0xFF000000L or rgb)))
-                            .testTag("saved_note_color"),
-                )
+        val colorRgb = note.color?.let(::highlightRgbOrNull)
+        val createdMillis = note.createdTime?.let(::noteTimeMillis)
+        if (colorRgb != null || createdMillis != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                colorRgb?.let { rgb ->
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(readerColorScheme.mixedHighlightColor(Color(0xFF000000L or rgb)))
+                                .testTag("saved_note_color"),
+                    )
+                }
+                createdMillis?.let { NoteAge(it) }
             }
-            note.createdTime?.let(::noteTimeMillis)?.let { createdMillis -> NoteAge(createdMillis) }
         }
     }
 }

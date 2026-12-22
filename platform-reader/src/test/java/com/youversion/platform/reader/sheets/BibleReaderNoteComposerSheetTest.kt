@@ -1,5 +1,8 @@
 package com.youversion.platform.reader.sheets
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.provider.Settings
 import androidx.activity.ComponentDialog
 import androidx.compose.animation.core.CubicBezierEasing
@@ -17,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -52,10 +56,12 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.di.PlatformInternalApi
 import com.youversion.platform.core.notes.models.Note
@@ -69,6 +75,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 import kotlin.math.abs
@@ -130,6 +137,43 @@ class BibleReaderNoteComposerSheetTest {
             .positionInRoot.x
 
     private fun swipeActionWidthPx(): Float = with(composeTestRule.density) { SWIPE_ACTION_WIDTH.dp.toPx() }
+
+    private fun dp(value: Float): Float = with(composeTestRule.density) { value.dp.toPx() }
+
+    private fun sheetBitmap(): Bitmap {
+        val view = assertNotNull(ShadowDialog.getLatestDialog().window).decorView
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        composeTestRule.runOnUiThread { view.draw(Canvas(bitmap)) }
+        return bitmap
+    }
+
+    private fun Bitmap.darkestShadeIn(bounds: Rect): Float {
+        val left = bounds.left.toInt().coerceIn(0, width)
+        val right = bounds.right.toInt().coerceIn(0, width)
+        val top = bounds.top.toInt().coerceIn(0, height)
+        val bottom = bounds.bottom.toInt().coerceIn(0, height)
+        var darkest = 1f
+        for (x in left until right) {
+            for (y in top until bottom) {
+                val pixel = getPixel(x, y)
+                darkest = minOf(darkest, (Color.red(pixel) + Color.green(pixel) + Color.blue(pixel)) / (3f * 255f))
+            }
+        }
+        return darkest
+    }
+
+    private fun titleBounds(): Rect =
+        composeTestRule
+            .onNodeWithTag("saved_note_title", useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .boundsInWindow
+
+    private fun advanceFrames(count: Int) {
+        repeat(count) {
+            composeTestRule.mainClock.advanceTimeByFrame()
+            composeTestRule.waitForIdle()
+        }
+    }
 
     private fun sevenLineNoteText(): SemanticsNodeInteraction =
         composeTestRule.onNodeWithText("Line 7", substring = true, useUnmergedTree = true)
@@ -998,26 +1042,30 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `a deleted saved note slides toward the start and fades before it leaves`() {
         renderComposer()
         val restingLeft = cardLeft()
+        val restingShade = sheetBitmap().darkestShadeIn(titleBounds())
         composeTestRule.mainClock.autoAdvance = false
 
         draft = draft?.deleting(savedNote) { "John 3:16-17" }
         composeTestRule.waitForIdle()
-        val lefts =
+        val frames =
             List(6) {
-                composeTestRule.mainClock.advanceTimeByFrame()
-                composeTestRule.waitForIdle()
-                cardLeft()
+                advanceFrames(1)
+                cardLeft() to sheetBitmap().darkestShadeIn(titleBounds())
             }
         composeTestRule.mainClock.autoAdvance = true
         composeTestRule.waitForIdle()
 
+        val lefts = frames.map { it.first }
+        val shadesWhileOnScreen = frames.filter { (left, shade) -> left < restingLeft - 1f && shade < 0.99f }
         assertTrue(
             lefts.last() < restingLeft - 1f && lefts.zipWithNext().all { (a, b) -> b <= a },
             "$restingLeft $lefts",
         )
+        assertTrue(shadesWhileOnScreen.any { (_, shade) -> shade > restingShade + 0.2f }, "$restingShade $frames")
         composeTestRule.onNodeWithTag("saved_note_card").assertDoesNotExist()
     }
 
@@ -1093,24 +1141,30 @@ class BibleReaderNoteComposerSheetTest {
 
     @Test
     fun `pressing a saved note shrinks it slightly`() {
+        renderComposer()
+
         val ratio = pressedCardWidthRatio()
 
         assertTrue(ratio < 0.99f, "pressed width ratio $ratio")
     }
 
     @Test
-    fun `with animations off pressing a saved note keeps its size`() {
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `with animations off pressing a saved note dims it rather than shrinking it`() {
         Settings.Global.putFloat(
             RuntimeEnvironment.getApplication().contentResolver,
             Settings.Global.ANIMATOR_DURATION_SCALE,
             0f,
         )
+        renderComposer()
+        val restingShade = sheetBitmap().darkestShadeIn(titleBounds())
 
-        assertEquals(1f, pressedCardWidthRatio(), absoluteTolerance = 0.001f)
+        val ratio = pressedCardWidthRatio { sheetBitmap().darkestShadeIn(titleBounds()) > restingShade + 0.1f }
+
+        assertEquals(1f, ratio, absoluteTolerance = 0.001f)
     }
 
-    private fun pressedCardWidthRatio(): Float {
-        renderComposer()
+    private fun pressedCardWidthRatio(isDimmedWhilePressed: () -> Boolean = { true }): Float {
         val card = composeTestRule.onNodeWithTag("saved_note_card")
         val restingWidth = card.fetchSemanticsNode().boundsInRoot.width
         composeTestRule.mainClock.autoAdvance = false
@@ -1118,8 +1172,195 @@ class BibleReaderNoteComposerSheetTest {
         composeTestRule.mainClock.advanceTimeBy(500)
         composeTestRule.waitForIdle()
         val pressedWidth = card.fetchSemanticsNode().boundsInRoot.width
+        assertTrue(isDimmedWhilePressed(), "not dimmed while pressed")
         card.performTouchInput { cancel() }
         composeTestRule.mainClock.autoAdvance = true
         return pressedWidth / restingWidth
+    }
+
+    @Test
+    fun `two edits before the field redraws both reach the note`() {
+        renderComposer()
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+        val field = composeTestRule.onNodeWithTag("note_content_field")
+
+        field.performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("a")) }
+        field.performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("")) }
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        assertEquals("", assertNotNull(draft).content)
+    }
+
+    @Test
+    fun `a note opened just after leaving another edit starts with its own cursor at the end`() {
+        val shortNote = savedNote.withContent("Hi")
+        val longNote =
+            Note("n2", null, "Second note", null, savedNote.references, null, null, NoteStatus.PRIVATE, null, null)
+        draft = draft?.copy(savedNotes = listOf(shortNote, longNote))?.editing(shortNote)
+        renderComposer()
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+
+        composeTestRule.onNodeWithContentDescription("Back").performSemanticsAction(SemanticsActions.OnClick)
+        advanceFrames(3)
+        composeTestRule
+            .onNode(hasTestTag("saved_note_card") and hasText("Second note", substring = true))
+            .performSemanticsAction(SemanticsActions.OnClick)
+        advanceFrames(3)
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        assertEquals(longNote, assertNotNull(draft).editingNote)
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput("!")
+        assertEquals("Second note!", assertNotNull(draft).content)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `Back part way into an edit hides the edit at once`() {
+        renderComposer()
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.onNodeWithTag("saved_note_card").performSemanticsAction(SemanticsActions.OnClick)
+        advanceFrames(6)
+        val editTitle = composeTestRule.onNodeWithText("Edit").fetchSemanticsNode().boundsInWindow
+        assertTrue(sheetBitmap().darkestShadeIn(editTitle) < 0.5f, "the edit is not showing yet")
+
+        composeTestRule.onNodeWithContentDescription("Back").performSemanticsAction(SemanticsActions.OnClick)
+        advanceFrames(1)
+        val shade = sheetBitmap().darkestShadeIn(editTitle)
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        assertTrue(shade > 0.5f, "Edit still shows at shade $shade")
+        assertEquals(NoteView.COMPOSER, assertNotNull(draft).view)
+        composeTestRule.onNodeWithText("Edit").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the list's progress indicator waits until its last deleted note has left`() {
+        draft = draft?.copy(isSavedNotesOnly = true)
+        renderComposer()
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+
+        draft = draft?.deleting(savedNote) { "John 3:16-17" }
+        composeTestRule.waitForIdle()
+        advanceFrames(3)
+        composeTestRule.onNodeWithTag("saved_note_card").assertExists()
+        composeTestRule.onNodeWithTag("saved_notes_progress").assertDoesNotExist()
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("saved_note_card").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("saved_notes_progress").assertIsDisplayed()
+    }
+
+    @Test
+    fun `typing in the composer drops a saved note that is still leaving`() {
+        renderComposer()
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+        draft = draft?.deleting(savedNote) { "John 3:16-17" }
+        composeTestRule.waitForIdle()
+        advanceFrames(2)
+        composeTestRule.onNodeWithTag("saved_note_card").assertExists()
+
+        draft = draft?.edited(content = "Typed")
+        advanceFrames(1)
+
+        composeTestRule.onNodeWithText("Previously Saved").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("saved_note_card").assertDoesNotExist()
+        composeTestRule.mainClock.autoAdvance = true
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w320dp-h400dp")
+    fun `the composer's header scrolls with its field and Save at a large font on a short screen`() {
+        RuntimeEnvironment.setFontScale(2f)
+        draft = draft?.copy(referenceTitle = List(30) { "John 3:${it + 1}" }.joinToString(", "))
+        renderComposer()
+
+        composeTestRule.onNodeWithTag("note_content_field").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("note_save_button").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `Delete's label stays within the gap below the last saved note`() {
+        assertDeleteLabelFitsBelowLastCard()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `Delete's label stays within the gap below the last saved note at a large font scale`() {
+        RuntimeEnvironment.setFontScale(2f)
+
+        assertDeleteLabelFitsBelowLastCard()
+    }
+
+    private fun unclippedBounds(node: SemanticsNodeInteraction): Rect =
+        node.fetchSemanticsNode().let { Rect(it.positionInRoot, it.size.toSize()) }
+
+    private fun assertDeleteLabelFitsBelowLastCard() {
+        val note =
+            Note("n1", null, "Loved the world", null, savedNote.references, null, null, NoteStatus.PRIVATE, null, null)
+        draft = draft?.copy(savedNotes = listOf(note), isSavedNotesOnly = true)
+        renderComposer()
+        composeTestRule.onNodeWithTag("saved_note_card").performTouchInput { swipeLeft() }
+
+        val card = unclippedBounds(composeTestRule.onNodeWithTag("saved_note_card"))
+        val button = unclippedBounds(composeTestRule.onNodeWithTag("saved_note_delete_action"))
+        val label = unclippedBounds(composeTestRule.onNodeWithText("Delete", useUnmergedTree = true))
+        assertEquals(card.center.y, button.center.y, absoluteTolerance = 1f)
+        assertTrue(label.top >= button.bottom && label.bottom <= card.bottom + dp(16f), "$card $button $label")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a saved note without a color or a readable time has no footer`() {
+        val time = "2026-11-27T13:08:52Z"
+        draft =
+            draft?.copy(
+                isSavedNotesOnly = true,
+                savedNotes =
+                    listOf(
+                        Note("a", null, "None", null, savedNote.references, null, null, NoteStatus.PRIVATE, null, null),
+                        Note("b", null, "Bad", "zz", savedNote.references, null, null, NoteStatus.PRIVATE, "?", null),
+                        Note(
+                            "c",
+                            null,
+                            "Timed",
+                            null,
+                            savedNote.references,
+                            null,
+                            null,
+                            NoteStatus.PRIVATE,
+                            time,
+                            null,
+                        ),
+                    ),
+            )
+        renderComposer()
+        val gapBelowText = { text: String ->
+            val card =
+                composeTestRule
+                    .onNode(hasTestTag("saved_note_card") and hasText(text, substring = true))
+                    .performScrollTo()
+                    .fetchSemanticsNode()
+                    .boundsInRoot
+            card.bottom -
+                composeTestRule
+                    .onNodeWithText(text, useUnmergedTree = true)
+                    .fetchSemanticsNode()
+                    .boundsInRoot.bottom
+        }
+
+        assertEquals(dp(28f), gapBelowText("None"), absoluteTolerance = 1f)
+        assertEquals(dp(28f), gapBelowText("Bad"), absoluteTolerance = 1f)
+        assertTrue(gapBelowText("Timed") > dp(28f) + dp(12f), "a readable time keeps its footer")
     }
 }

@@ -480,6 +480,8 @@ class BibleReaderViewModelNotesTests {
         viewModel.onAction(Action.ConfirmDiscardNote)
         viewModel.onAction(Action.ShowSavedNotes(verse1))
         assertTrue(assertNotNull(state.noteDraft).showsSavedNotes)
+        viewModel.onAction(Action.EditSavedNote(savedNote))
+        assertFalse(assertNotNull(state.noteDraft).showsSavedNotes)
     }
 
     @Test
@@ -595,12 +597,13 @@ class BibleReaderViewModelNotesTests {
     }
 
     @Test
-    fun `tapping a note indicator opens the composer for that verse with its saved notes`() {
+    fun `tapping a note indicator opens the list of that verse's saved notes`() {
         load(savedNote, otherNote)
 
         viewModel.onAction(Action.ShowSavedNotes(verse7))
 
         val draft = assertNotNull(state.noteDraft)
+        assertEquals(NoteView.SAVED_NOTES, draft.view)
         assertEquals(listOf(verse7), draft.references)
         assertEquals(listOf(otherNote), draft.savedNotes)
         assertEquals("user:a", draft.sessionId)

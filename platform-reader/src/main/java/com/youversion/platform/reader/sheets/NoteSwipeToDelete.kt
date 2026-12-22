@@ -1,11 +1,8 @@
 package com.youversion.platform.reader.sheets
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -13,10 +10,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -34,12 +30,14 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -47,11 +45,14 @@ import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.youversion.platform.ui.theme.readerColorScheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
@@ -63,18 +64,11 @@ private const val SWIPE_FLING_VELOCITY = 500f
 private const val RUBBER_BAND_LIMIT = 50f
 private const val RUBBER_BAND_STIFFNESS = 0.55f
 private const val OVERDRAG_SCALE_PER_DP = 1f / 180f
-private const val NOTE_SHEET_MOTION_MILLIS = 200
-
-/** The notes sheet's ease-out, for what enters or answers a touch. */
-internal val NoteSheetEasing = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
 
 private val RowSpring = spring<Float>(dampingRatio = 0.859f, stiffness = 247f)
 private val ButtonSpring = spring<Float>(dampingRatio = 0.7f, stiffness = 400f)
 private val DeleteButtonSize = 50.dp
-
-/** The notes sheet's 200ms ease-out, for view changes and saved notes leaving the list. */
-internal fun <T> noteSheetTween(): FiniteAnimationSpec<T> =
-    tween(durationMillis = NOTE_SHEET_MOTION_MILLIS, easing = NoteSheetEasing)
+private val DeleteLabelGap = 4.dp
 
 /**
  * The row's offset in dp while dragging, from the offset [start] where the drag began and the drag's [translation].
@@ -132,11 +126,14 @@ internal fun swipeActionScale(travel: Float): Float {
 internal fun swipeActionShift(travel: Float): Float = max(0f, (travel - SWIPE_ACTION_WIDTH) / 2f)
 
 /**
- * [content] that slides toward the reading start when swiped, revealing a round Delete button over [label] in the
- * space it leaves. Released, it settles open or closed as [swipeRestOffset] decides, and stays open until its button
- * is tapped, the row is tapped, which only closes it, or [isKeptOpen] turns false, as it does when another row is
- * swiped or the list scrolls. [onSwipeStart] reports each new swipe, and the button calls [onDelete]. Both work only
- * while [isEnabled]. The button is hidden from accessibility services, which delete through the row's own action.
+ * [content] that slides toward the reading start when swiped, revealing a round Delete button, centered on the row,
+ * over [label] in the space it leaves; the label hangs below the button without adding to the row's height. Released,
+ * it settles open or closed as [swipeRestOffset] decides, and stays open, through the delete confirmation, until the
+ * row is tapped, which only closes it, or [isKeptOpen] turns false, as it does when another row is swiped, the list
+ * scrolls or the confirmation is cancelled. A drag during which [isKeptOpen] or [isEnabled] turns false settles
+ * closed, and a change of layout direction closes the row at once. [onSwipeStart] reports each new swipe, and the
+ * button calls [onDelete]. Both work only while [isEnabled]. The button is hidden from accessibility services, which
+ * delete through the row's own action.
  */
 @Composable
 internal fun SwipeToDeleteRow(
@@ -150,107 +147,164 @@ internal fun SwipeToDeleteRow(
 ) {
     val density = LocalDensity.current.density
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else -1f
-    val offset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    var dragStart by remember { mutableFloatStateOf(0f) }
-    var translation by remember { mutableFloatStateOf(0f) }
-    var isOpen by remember { mutableStateOf(false) }
-    val close = {
-        isOpen = false
-        scope.launch { offset.animateTo(0f, RowSpring) }
+    val row = remember(direction) { SwipeRow(scope, direction) }
+    val isCurrentlyEnabled by rememberUpdatedState(isEnabled)
+    LaunchedEffect(row, isKeptOpen) {
+        if (!isKeptOpen) row.close()
     }
-    LaunchedEffect(isKeptOpen) {
-        if (!isKeptOpen) close()
-    }
-    val targetScale by remember(direction) { derivedStateOf { swipeActionScale(offset.value * direction) } }
+    val targetScale by remember(row) { derivedStateOf { swipeActionScale(row.offset * direction) } }
     val buttonScale by animateFloatAsState(targetScale, ButtonSpring, label = "swipe_delete_scale")
     val buttonAlpha by animateFloatAsState(min(targetScale, 1f), ButtonSpring, label = "swipe_delete_alpha")
-    val dragState =
-        rememberDraggableState { delta ->
-            translation += delta / density
-            scope.launch { offset.snapTo(swipeDragOffset(dragStart, translation, direction)) }
-        }
+    val dragState = rememberDraggableState { delta -> row.drag(delta / density) }
     Box(modifier = modifier) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier =
-                Modifier
-                    .align(Alignment.CenterEnd)
-                    .width(SWIPE_ACTION_WIDTH.dp)
-                    .graphicsLayer {
-                        scaleX = buttonScale
-                        scaleY = buttonScale
-                        alpha = buttonAlpha.coerceIn(0f, 1f)
-                        translationX = direction * swipeActionShift(offset.value * direction) * density
-                    },
-        ) {
+        Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.matchParentSize()) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier =
                     Modifier
-                        .size(DeleteButtonSize)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.error)
-                        .clickable(enabled = isEnabled && isOpen, onClick = onDelete)
-                        .semantics { hideFromAccessibility() }
-                        .testTag("saved_note_delete_action"),
+                        .width(SWIPE_ACTION_WIDTH.dp)
+                        .graphicsLayer {
+                            scaleX = buttonScale
+                            scaleY = buttonScale
+                            alpha = buttonAlpha.coerceIn(0f, 1f)
+                            translationX = direction * swipeActionShift(row.offset * direction) * density
+                        },
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Delete,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onError,
-                    modifier = Modifier.size(24.dp),
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier =
+                        Modifier
+                            .requiredSize(DeleteButtonSize)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.error)
+                            .clickable(enabled = isEnabled && row.isOpen, onClick = onDelete)
+                            .semantics { hideFromAccessibility() }
+                            .testTag("saved_note_delete_action"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Delete,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onError,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                BasicText(
+                    text = label,
+                    style =
+                        TextStyle(
+                            color = MaterialTheme.readerColorScheme.readerTextMutedColor,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            textAlign = TextAlign.Center,
+                        ),
+                    maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = 12.sp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .layout { measurable, constraints ->
+                                val placeable =
+                                    measurable.measure(
+                                        constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity),
+                                    )
+                                layout(placeable.width, 0) {
+                                    placeable.place(0, (DeleteButtonSize / 2 + DeleteLabelGap).roundToPx())
+                                }
+                            }.semantics { hideFromAccessibility() },
                 )
             }
-            BasicText(
-                text = label,
-                style =
-                    TextStyle(
-                        color = MaterialTheme.readerColorScheme.readerTextMutedColor,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        textAlign = TextAlign.Center,
-                    ),
-                maxLines = 1,
-                autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = 12.sp),
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                        .semantics { hideFromAccessibility() },
-            )
         }
         Box(
             modifier =
                 Modifier
-                    .absoluteOffset { IntOffset((offset.value * density).roundToInt(), 0) }
+                    .absoluteOffset { IntOffset((row.offset * density).roundToInt(), 0) }
                     .draggable(
                         state = dragState,
                         orientation = Orientation.Horizontal,
                         enabled = isEnabled,
                         onDragStarted = {
-                            offset.stop()
-                            dragStart = offset.value
-                            translation = 0f
+                            row.startDrag()
                             onSwipeStart()
                         },
-                        onDragStopped = { velocity ->
-                            val rest = swipeRestOffset(offset.value, velocity / density, direction)
-                            isOpen = rest != 0f
-                            offset.animateTo(rest, RowSpring, initialVelocity = velocity / density)
-                        },
+                        onDragStopped = { velocity -> row.release(velocity / density, isCurrentlyEnabled) },
                     ),
         ) {
             content()
-            if (isOpen) {
+            if (row.isOpen) {
                 Box(
                     modifier =
                         Modifier
                             .matchParentSize()
-                            .pointerInput(Unit) { detectTapGestures { close() } }
+                            .pointerInput(row) { detectTapGestures { row.close() } }
                             .testTag("saved_note_swipe_close"),
                 )
             }
         }
+    }
+}
+
+/**
+ * A row's swipe toward the reading start, the sign of [direction]: its [offset] in dp and whether it [isOpen]. A drag
+ * moves it at once by the drag's own math, so the release settles from where the finger left it; a release or a close
+ * then springs it to rest on [scope], and the next drag stops that spring before it moves the row again.
+ */
+private class SwipeRow(
+    private val scope: CoroutineScope,
+    private val direction: Float,
+) {
+    var offset by mutableFloatStateOf(0f)
+        private set
+    var isOpen by mutableStateOf(false)
+        private set
+    private var isDragging = false
+    private var isClosedOnRelease = false
+    private var dragStart = 0f
+    private var translation = 0f
+    private var settling: Job? = null
+
+    /** Starts a drag from where the row is, stopping any spring under way. */
+    fun startDrag() {
+        settling?.cancel()
+        isDragging = true
+        isClosedOnRelease = false
+        dragStart = offset
+        translation = 0f
+    }
+
+    /** Moves the row by [delta] dp of drag, as [swipeDragOffset] stretches it. */
+    fun drag(delta: Float) {
+        if (!isDragging) return
+        translation += delta
+        offset = swipeDragOffset(dragStart, translation, direction)
+    }
+
+    /**
+     * Ends the drag at [velocity] dp per second, settling as [swipeRestOffset] decides, or closed when the row was
+     * closed during the drag or is no longer [isEnabled].
+     */
+    fun release(
+        velocity: Float,
+        isEnabled: Boolean,
+    ) {
+        if (!isDragging) return
+        isDragging = false
+        val rest = if (isEnabled && !isClosedOnRelease) swipeRestOffset(offset, velocity, direction) else 0f
+        settle(rest, velocity)
+    }
+
+    /** Closes the row, or, during a drag, has it settle closed once released. */
+    fun close() {
+        isOpen = false
+        if (isDragging) isClosedOnRelease = true else settle(0f, 0f)
+    }
+
+    private fun settle(
+        target: Float,
+        velocity: Float,
+    ) {
+        settling?.cancel()
+        isOpen = target != 0f
+        settling = scope.launch { animate(offset, target, velocity, RowSpring) { value, _ -> offset = value } }
     }
 }
