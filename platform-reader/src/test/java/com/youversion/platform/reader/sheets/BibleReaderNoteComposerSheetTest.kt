@@ -21,6 +21,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.NativeKeyEvent
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -48,6 +50,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyPress
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
@@ -70,6 +73,8 @@ import com.youversion.platform.reader.domain.NoteDismissal
 import com.youversion.platform.reader.domain.NoteDraft
 import com.youversion.platform.reader.domain.NoteView
 import com.youversion.platform.ui.theme.BibleReaderMaterialTheme
+import io.mockk.every
+import io.mockk.spyk
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -1105,6 +1110,7 @@ class BibleReaderNoteComposerSheetTest {
         renderComposer()
 
         composeTestRule.onNodeWithTag("note_content_field").performTextInput("!")
+        composeTestRule.waitForIdle()
 
         assertEquals("Loved the world!", draft?.content)
     }
@@ -1194,6 +1200,35 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     @Test
+    fun `undoing an edit from a keyboard reaches the note`() {
+        editSavedNote()
+        renderComposer()
+        val field = composeTestRule.onNodeWithTag("note_content_field")
+        field.performTextInput("!")
+
+        composeTestRule.waitForIdle()
+        assertEquals("Loved the world!", draft?.content)
+        val undoKey =
+            spyk(
+                NativeKeyEvent(
+                    0,
+                    0,
+                    NativeKeyEvent.ACTION_DOWN,
+                    NativeKeyEvent.KEYCODE_Z,
+                    0,
+                    NativeKeyEvent.META_CTRL_ON,
+                ),
+            )
+        // Robolectric's key map types a "z" for Ctrl+Z; a device types nothing.
+        every { undoKey.unicodeChar } returns 0
+        field.performKeyPress(KeyEvent(undoKey))
+        composeTestRule.waitForIdle()
+
+        field.assert(hasText("Loved the world"))
+        assertEquals("Loved the world", draft?.content)
+    }
+
+    @Test
     fun `a note opened just after leaving another edit starts with its own cursor at the end`() {
         val shortNote = savedNote.withContent("Hi")
         val longNote =
@@ -1214,6 +1249,7 @@ class BibleReaderNoteComposerSheetTest {
 
         assertEquals(longNote, assertNotNull(draft).editingNote)
         composeTestRule.onNodeWithTag("note_content_field").performTextInput("!")
+        composeTestRule.waitForIdle()
         assertEquals("Second note!", assertNotNull(draft).content)
     }
 

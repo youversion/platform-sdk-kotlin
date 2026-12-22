@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
@@ -50,6 +49,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -661,9 +661,9 @@ private fun ConfirmationDialog(
 }
 
 /**
- * A note's text field, starting from [initialContent] with the cursor at its end and reporting each edit of its text
- * through [onContentChange] as it is made, however quickly the edits come. It is at most six lines tall before it scrolls, and
- * is labeled and shown empty with its placeholder.
+ * A note's text field, starting from [initialContent] with the cursor at its end and reporting its text through
+ * [onContentChange] whenever it changes, undo included. It is at most six lines tall before it scrolls, and is labeled
+ * and shown empty with its placeholder.
  */
 @Composable
 private fun NoteTextField(
@@ -684,10 +684,11 @@ private fun NoteTextField(
     val label = stringResource(UiR.string.notes_placeholder)
     val state = rememberTextFieldState(initialContent, TextRange(initialContent.length))
     val currentOnContentChange by rememberUpdatedState(onContentChange)
-    val reportsEdits = remember { InputTransformation { currentOnContentChange(asCharSequence().toString()) } }
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { currentOnContentChange(it) }
+    }
     BasicTextField(
         state = state,
-        inputTransformation = reportsEdits,
         enabled = isEnabled,
         textStyle = textStyle,
         cursorBrush = SolidColor(MaterialTheme.colorScheme.onBackground),
