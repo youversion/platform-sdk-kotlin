@@ -84,17 +84,16 @@ internal data class NoteDraft(
         get() = content.isNotEmpty() && hasTextChanges
 
     /**
-     * Whether the saved notes are listed, while there are any: always in the list, and in the composer only until the
-     * reader types.
+     * Whether the view shows the saved notes, even once none are left: always in the list, and in the composer only
+     * until the reader types.
      */
     val showsSavedNotes: Boolean
         get() =
-            savedNotes.isNotEmpty() &&
-                when (view) {
-                    NoteView.COMPOSER -> content.isEmpty()
-                    NoteView.SAVED_NOTES -> true
-                    NoteView.EDIT -> false
-                }
+            when (view) {
+                NoteView.COMPOSER -> content.isEmpty()
+                NoteView.SAVED_NOTES -> true
+                NoteView.EDIT -> false
+            }
 
     /** The edited note's passage, or `null` when no note is edited or its passage cannot be read. */
     val editingReferences: List<BibleReference>?

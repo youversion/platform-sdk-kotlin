@@ -17,11 +17,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.Stable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,10 +42,12 @@ import com.youversion.platform.reader.domain.NoteDraft
 import com.youversion.platform.ui.R as UiR
 
 /**
- * The notes saved on [draft]'s passage under a divider and the Previously Saved heading, while [isShown]. When
- * [isInteractive], each opens for editing through [onEdit] and swipes, one at a time as [swipedNoteId] and [onSwipe]
- * track, to reveal a Delete button that calls [onDelete]. A note the draft deleted slides toward the start and fades
- * as the rest close the gap, the last one under its heading; a note gone for any other reason leaves at once.
+ * The notes saved on [draft]'s passage under a divider and the Previously Saved heading, while [isShown], or
+ * [placeholder] once none are left to show. When [isInteractive], each opens for editing through [onEdit] and swipes,
+ * one at a time as [swipedNoteId] and [onSwipe] track, to reveal a Delete button that calls [onDelete]. A note the
+ * draft deleted slides toward the start and fades as the rest close the gap, the last one under its heading, and
+ * [placeholder] waits until it has left; a note gone for any other reason leaves at once, and so do all of them when
+ * [isShown] turns false.
  */
 @Composable
 internal fun SavedNotesSection(
@@ -57,14 +60,18 @@ internal fun SavedNotesSection(
     onSwipe: (String) -> Unit,
     onEdit: (Note) -> Unit,
     onDelete: (Note) -> Unit,
+    placeholder: @Composable () -> Unit,
 ) {
-    val rows = remember { SavedNoteRows(draft.savedNotes) }
-    rows.show(if (isShown) draft.savedNotes else emptyList(), draft::hasForgotten)
+    val rows = remember { SavedNoteRows(if (isShown) draft.savedNotes else emptyList()) }
+    val notes = if (isShown) rows.notes(draft.savedNotes, draft::hasForgotten) else emptyList()
+    SideEffect { rows.commit(notes) }
     val deleteLabel = stringResource(UiR.string.notes_delete)
     val exitDirection = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1 else -1
-    if (rows.hasNotes) {
+    if (notes.isEmpty()) {
+        placeholder()
+    } else {
         SavedNoteRowsColumn(
-            rows = rows,
+            notes = notes,
             draft = draft,
             noteReferenceTitle = noteReferenceTitle,
             isEnabled = isEnabled,
@@ -75,13 +82,14 @@ internal fun SavedNotesSection(
             onSwipe = onSwipe,
             onEdit = onEdit,
             onDelete = onDelete,
+            onLeft = rows::leave,
         )
     }
 }
 
 @Composable
 private fun SavedNoteRowsColumn(
-    rows: SavedNoteRows,
+    notes: List<Note>,
     draft: NoteDraft,
     noteReferenceTitle: (List<BibleReference>) -> String,
     isEnabled: Boolean,
@@ -92,7 +100,9 @@ private fun SavedNoteRowsColumn(
     onSwipe: (String) -> Unit,
     onEdit: (Note) -> Unit,
     onDelete: (Note) -> Unit,
+    onLeft: (Note) -> Unit,
 ) {
+    val currentOnLeft by rememberUpdatedState(onLeft)
     Column {
         HorizontalDivider(thickness = Dp.Hairline, color = MaterialTheme.colorScheme.outline)
         Spacer(modifier = Modifier.height(12.dp))
@@ -104,7 +114,7 @@ private fun SavedNoteRowsColumn(
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(horizontal = NoteSheetInset).semantics { heading() },
         )
-        rows.notes.forEach { note ->
+        notes.forEach { note ->
             key(note.id) {
                 val isListed = draft.isListed(note)
                 AnimatedVisibility(
@@ -115,7 +125,8 @@ private fun SavedNoteRowsColumn(
                             fadeOut(noteSheetTween()) +
                             shrinkVertically(noteSheetTween(), shrinkTowards = Alignment.Top, clip = false),
                 ) {
-                    DisposableEffect(Unit) { onDispose { rows.remove(note) } }
+                    val hasLeft by rememberUpdatedState(!isListed)
+                    DisposableEffect(Unit) { onDispose { if (hasLeft) currentOnLeft(note) } }
                     Box(modifier = Modifier.padding(top = 16.dp)) {
                         val card =
                             @Composable {
@@ -149,30 +160,30 @@ private fun SavedNoteRowsColumn(
     }
 }
 
-/** The saved notes a list shows: the listed ones, and the ones on their way out until they finish leaving. */
-@Stable
+/**
+ * The saved notes a list showed, so a note no longer listed stays in place until it has left. The notes shown are
+ * derived in composition and committed once applied, and only a note that finishes leaving invalidates them.
+ */
 private class SavedNoteRows(
     initialNotes: List<Note>,
 ) {
-    var notes by mutableStateOf(initialNotes)
-        private set
+    private var shownNotes = initialNotes
+    private var leftNoteIds by mutableStateOf(emptySet<String>())
 
-    /** Whether any note is shown, listed or on its way out. */
-    val hasNotes: Boolean
-        get() = notes.isNotEmpty()
-
-    /** Shows [listed], keeping notes no longer listed that [isLeaving] in place so they can animate away. */
-    fun show(
+    /** [listed], with the notes last shown that are no longer listed, [isLeaving] and yet to leave kept in place. */
+    fun notes(
         listed: List<Note>,
         isLeaving: (Note) -> Boolean,
-    ) {
-        val shown = notesWithLeaving(notes, listed, isLeaving)
-        if (shown != notes) notes = shown
+    ): List<Note> = notesWithLeaving(shownNotes, listed) { isLeaving(it) && it.id !in leftNoteIds }
+
+    /** Records [notes] as shown, once the composition that showed them is applied. */
+    fun commit(notes: List<Note>) {
+        shownNotes = notes
     }
 
     /** Stops showing [note] once it has left. */
-    fun remove(note: Note) {
-        notes = notes.filterNot { it.id == note.id }
+    fun leave(note: Note) {
+        leftNoteIds = leftNoteIds + note.id
     }
 }
 

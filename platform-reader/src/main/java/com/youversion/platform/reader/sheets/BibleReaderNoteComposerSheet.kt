@@ -2,13 +2,8 @@ package com.youversion.platform.reader.sheets
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -27,6 +22,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -70,7 +68,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -93,15 +90,16 @@ private val EditEnterRise = 8.dp
  * into place.
  *
  * The composer shows the passage, a Private/Public control, a text field, the highlight colors in palette order, and
- * Cancel and Save, and lists the notes already saved on the passage until the reader types. The list of saved notes,
- * which a tapped note marker opens, shows the passage and Close over the same notes. Each note is titled with the
- * passage [noteReferenceTitle] gives for its attachment; while the list is empty, it alone shows a progress indicator,
- * or an error once the notes could not be refreshed. Tapping a saved note calls [onEditSavedNote] to edit it, after
+ * Cancel and Save, all scrolling together, and lists the notes already saved on the passage until the reader types,
+ * dropping them at once when the reader does. The list of saved notes, which a tapped note marker opens, shows the
+ * passage and Close, kept in place, over the same notes. Each note is titled with the passage [noteReferenceTitle]
+ * gives for its attachment; while the list is empty, once the last deleted note has slid away, it alone shows a
+ * progress indicator, or an error once the notes could not be refreshed. Tapping a saved note calls [onEditSavedNote] to edit it, after
  * the reader confirms replacing any unsaved changes. Swiping a saved note toward the start reveals its Delete button,
  * which, like its accessibility action, calls [onDeleteSavedNote] once the reader confirms; a deleted note slides
  * away and the rest close the gap. Without [hasSavedNoteActions], saved notes can only be read.
  *
- * The edit view shows Back, Close, the note's passage and Private/Public control, its text, the highlight colors, and
+ * The edit view shows Back and Close, kept in place, over the note's passage and Private/Public control, its text, the highlight colors, and
  * Delete and Save. Back and system Back call [onBack]; Delete, offered while the note is still listed, asks before it
  * calls [onDeleteSavedNote]. Save waits for a change. The delete confirmation says whether typed text is kept.
  *
@@ -162,7 +160,7 @@ internal fun BibleReaderNoteComposerSheet(
         BackHandler(enabled = draft.view == NoteView.EDIT, onBack = onBack)
         AnimatedContent(
             targetState = draft,
-            contentKey = { it.view },
+            contentKey = { it.view to it.editingNote?.id },
             transitionSpec = { noteSheetViewTransform() },
             label = "note_sheet_view",
         ) { shown ->
@@ -172,28 +170,15 @@ internal fun BibleReaderNoteComposerSheet(
             LaunchedEffect(scrollState.isScrollInProgress) {
                 if (scrollState.isScrollInProgress) swipedNoteId = null
             }
-            Column {
-                when (shown.view) {
-                    NoteView.COMPOSER -> {
-                        NoteComposerHeader(
-                            referenceTitle = shown.referenceTitle,
-                            isPublic = shown.isPublic,
-                            isEnabled = isEnabled,
-                            onToggleVisibility = { onUpdate(shown.content, !shown.isPublic, shown.hexColor) },
-                        )
-                    }
-
-                    NoteView.SAVED_NOTES -> {
-                        SavedNotesHeader(
-                            referenceTitle = shown.referenceTitle,
-                            isEnabled = isEnabled,
-                            onClose = onDismissRequest,
-                        )
-                    }
-
-                    NoteView.EDIT -> {
-                        NoteEditorHeader(isEnabled = isEnabled, onBack = onBack, onClose = onDismissRequest)
-                    }
+            Column(modifier = Modifier.hiddenOnceLeaving(this)) {
+                if (shown.view == NoteView.SAVED_NOTES) {
+                    SavedNotesHeader(
+                        referenceTitle = shown.referenceTitle,
+                        isEnabled = isEnabled,
+                        onClose = onDismissRequest,
+                    )
+                } else if (shown.view == NoteView.EDIT) {
+                    NoteEditorHeader(isEnabled = isEnabled, onBack = onBack, onClose = onDismissRequest)
                 }
                 Column(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -210,33 +195,54 @@ internal fun BibleReaderNoteComposerSheet(
                                     Modifier
                                 },
                             ).verticalScroll(scrollState)
-                            .padding(top = if (shown.view == NoteView.EDIT) 12.dp else 16.dp, bottom = 16.dp),
+                            .padding(
+                                top =
+                                    when (shown.view) {
+                                        NoteView.COMPOSER -> 0.dp
+                                        NoteView.SAVED_NOTES -> 16.dp
+                                        NoteView.EDIT -> 12.dp
+                                    },
+                                bottom = 16.dp,
+                            ),
                 ) {
-                    when (shown.view) {
-                        NoteView.COMPOSER -> {
-                            NoteComposer(
-                                draft = shown,
-                                isEnabled = isEnabled,
-                                onUpdate = onUpdate,
-                                onSave = onSave,
-                                onCancel = onDismissRequest,
-                            )
-                        }
-
-                        NoteView.EDIT -> {
-                            NoteEditor(
-                                draft = shown,
-                                referenceTitle =
-                                    shown.editingReferences?.let(noteReferenceTitle) ?: shown.referenceTitle,
-                                isEnabled = isEnabled,
-                                isSettled = transition.currentState == EnterExitState.Visible,
-                                onUpdate = onUpdate,
-                                onSave = onSave,
-                                onDelete = { noteToDelete = shown.editingNote },
-                            )
-                        }
-
-                        NoteView.SAVED_NOTES -> {
+                    if (shown.view == NoteView.COMPOSER) {
+                        NoteComposerHeader(
+                            referenceTitle = shown.referenceTitle,
+                            isPublic = shown.isPublic,
+                            isEnabled = isEnabled,
+                            onToggleVisibility = { onUpdate(shown.content, !shown.isPublic, shown.hexColor) },
+                        )
+                        NoteComposer(
+                            draft = shown,
+                            isEnabled = isEnabled,
+                            onUpdate = onUpdate,
+                            onSave = onSave,
+                            onCancel = onDismissRequest,
+                        )
+                    } else if (shown.view == NoteView.EDIT) {
+                        NoteEditor(
+                            draft = shown,
+                            referenceTitle =
+                                shown.editingReferences?.let(noteReferenceTitle) ?: shown.referenceTitle,
+                            isEnabled = isEnabled,
+                            isSettled = transition.currentState == EnterExitState.Visible,
+                            onUpdate = onUpdate,
+                            onSave = onSave,
+                            onDelete = { noteToDelete = shown.editingNote },
+                        )
+                    }
+                    if (shown.view != NoteView.EDIT) {
+                        SavedNotesSection(
+                            draft = shown,
+                            isShown = shown.showsSavedNotes,
+                            noteReferenceTitle = noteReferenceTitle,
+                            isEnabled = isEnabled,
+                            isInteractive = hasSavedNoteActions,
+                            swipedNoteId = swipedNoteId,
+                            onSwipe = { swipedNoteId = it },
+                            onEdit = { note -> if (shown.hasChanges) noteToEdit = note else onEditSavedNote(note) },
+                            onDelete = { noteToDelete = it },
+                        ) {
                             if (shown.showsSavedNotesProgress) {
                                 val loadingLabel = stringResource(UiR.string.loading)
                                 CircularProgressIndicator(
@@ -259,19 +265,6 @@ internal fun BibleReaderNoteComposerSheet(
                                 )
                             }
                         }
-                    }
-                    if (shown.view != NoteView.EDIT) {
-                        SavedNotesSection(
-                            draft = shown,
-                            isShown = shown.showsSavedNotes,
-                            noteReferenceTitle = noteReferenceTitle,
-                            isEnabled = isEnabled,
-                            isInteractive = hasSavedNoteActions,
-                            swipedNoteId = swipedNoteId,
-                            onSwipe = { swipedNoteId = it },
-                            onEdit = { note -> if (shown.hasChanges) noteToEdit = note else onEditSavedNote(note) },
-                            onDelete = { noteToDelete = it },
-                        )
                     }
                 }
             }
@@ -399,7 +392,7 @@ private fun NoteComposer(
         modifier = Modifier.padding(horizontal = NoteSheetInset),
     ) {
         NoteTextField(
-            content = draft.content,
+            initialContent = draft.content,
             isEnabled = isEnabled,
             fontSize = 13.sp,
             lineHeight = 16.sp,
@@ -512,7 +505,7 @@ private fun NoteEditor(
                 )
             }
             NoteTextField(
-                content = draft.content,
+                initialContent = draft.content,
                 isEnabled = isEnabled,
                 fontSize = 16.sp,
                 lineHeight = 20.sp,
@@ -573,17 +566,6 @@ private fun SavedNotesHeader(
         NoteCloseButton(isEnabled = isEnabled, onClose = onClose)
     }
 }
-
-/**
- * How the sheet changes views: the incoming view fades in as the outgoing one disappears at once, so the two never
- * show through each other, and the sheet's height eases to the incoming view's.
- */
-internal fun noteSheetViewTransform(): ContentTransform =
-    ContentTransform(
-        targetContentEnter = fadeIn(noteSheetTween()),
-        initialContentExit = fadeOut(snap()),
-        sizeTransform = SizeTransform { _, _ -> noteSheetTween() },
-    )
 
 @Composable
 private fun NoteCloseButton(
@@ -678,10 +660,14 @@ private fun ConfirmationDialog(
     )
 }
 
-/** A note's text field, at most six lines tall before it scrolls, labeled and shown empty with its placeholder. */
+/**
+ * A note's text field, starting from [initialContent] with the cursor at its end and reporting each edit of its text
+ * through [onContentChange] as it is made, however quickly the edits come. It is at most six lines tall before it scrolls, and
+ * is labeled and shown empty with its placeholder.
+ */
 @Composable
 private fun NoteTextField(
-    content: String,
+    initialContent: String,
     isEnabled: Boolean,
     fontSize: TextUnit,
     lineHeight: TextUnit,
@@ -696,23 +682,22 @@ private fun NoteTextField(
             color = MaterialTheme.colorScheme.onBackground,
         )
     val label = stringResource(UiR.string.notes_placeholder)
-    var editedValue by remember { mutableStateOf(TextFieldValue(content, TextRange(content.length))) }
+    val state = rememberTextFieldState(initialContent, TextRange(initialContent.length))
+    val currentOnContentChange by rememberUpdatedState(onContentChange)
+    val reportsEdits = remember { InputTransformation { currentOnContentChange(asCharSequence().toString()) } }
     BasicTextField(
-        value = editedValue.copy(text = content),
-        onValueChange = {
-            editedValue = it
-            if (it.text != content) onContentChange(it.text)
-        },
+        state = state,
+        inputTransformation = reportsEdits,
         enabled = isEnabled,
         textStyle = textStyle,
         cursorBrush = SolidColor(MaterialTheme.colorScheme.onBackground),
-        maxLines = NOTE_TEXT_MAX_LINES,
+        lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = NOTE_TEXT_MAX_LINES),
         modifier =
             modifier
                 .fillMaxWidth()
                 .semantics { contentDescription = label }
                 .testTag("note_content_field"),
-        decorationBox = { innerTextField ->
+        decorator = { innerTextField ->
             Box(
                 modifier =
                     Modifier
@@ -723,7 +708,7 @@ private fun NoteTextField(
                         .padding(16.dp),
                 contentAlignment = Alignment.TopStart,
             ) {
-                if (content.isEmpty()) {
+                if (state.text.isEmpty()) {
                     Text(
                         text = label,
                         style = textStyle,
