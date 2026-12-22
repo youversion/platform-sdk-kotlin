@@ -96,13 +96,13 @@ private val EditEnterRise = 8.dp
  * dropping them at once when the reader does. The list of saved notes, which a tapped note marker opens, shows the
  * passage and Close, kept in place, over the same notes. Each note is titled with the passage [noteReferenceTitle]
  * gives for its attachment; while the list is empty, once the last deleted note has slid away, it alone shows a
- * progress indicator, or an error once the notes could not be refreshed. Tapping a saved note calls [onEditSavedNote] to edit it, after
- * the reader confirms replacing any unsaved changes. Swiping a saved note toward the start reveals its Delete button,
- * which, like its accessibility action, calls [onDeleteSavedNote] once the reader confirms; a deleted note slides
- * away and the rest close the gap. Without [hasSavedNoteActions], saved notes can only be read.
+ * progress indicator, or an error once the notes could not be refreshed. Tapping a saved note calls [onEditSavedNote]
+ * to edit it, after the reader confirms replacing any unsaved changes. Swiping a saved note toward the start reveals its
+ * Delete button, which, like its accessibility action, calls [onDeleteSavedNote] once the reader confirms; a deleted
+ * note slides away and the rest close the gap. Without [hasSavedNoteActions], saved notes can only be read.
  *
- * The edit view shows Back and Close, kept in place, over the note's passage and Private/Public control, its text, the highlight colors, and
- * Delete and Save. Back and system Back call [onBack]; Delete, offered while the note is still listed, asks before it
+ * The edit view shows Back and Close, kept in place, over the note's passage and Private/Public control, its text, the
+ * highlight colors, and Delete and Save. Back and system Back call [onBack]; Delete, offered while the note is still listed, asks before it
  * calls [onDeleteSavedNote]. Save waits for a change. The delete confirmation says whether typed text is kept.
  *
  * Swiping the sheet away, system Back outside the edit view, Close, and Cancel call [onDismissRequest] rather than
@@ -112,8 +112,8 @@ private val EditEnterRise = 8.dp
  * through [onContentChange] as the reader types, the visibility the reader chose through [onVisibilityChange], and the
  * color through [onColorChange]. Each names the [NoteDraft.viewKey] of the view it was made in. Each opening of a saved
  * note, and the view the reader leaves it for, is a new view with its own text, so it never shows text from a view of
- * the same kind that is still leaving. Save, Back, system Back, Close and Cancel first report the enabled view's text,
- * so they see a change the field has yet to report, such as a keyboard's undo.
+ * the same kind that is still leaving. Save, Back, Close, Cancel and the edit view's system Back first report the enabled
+ * view's text, so they see a change the field has yet to report, such as a keyboard's undo.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
