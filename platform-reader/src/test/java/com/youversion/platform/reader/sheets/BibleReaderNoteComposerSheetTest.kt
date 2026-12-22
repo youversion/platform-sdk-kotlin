@@ -83,6 +83,7 @@ import com.youversion.platform.core.notes.models.NoteStatus
 import com.youversion.platform.reader.domain.NoteDismissal
 import com.youversion.platform.reader.domain.NoteDraft
 import com.youversion.platform.reader.domain.NoteView
+import com.youversion.platform.reader.domain.NoteViewKey
 import com.youversion.platform.ui.theme.BibleReaderMaterialTheme
 import io.mockk.every
 import io.mockk.spyk
@@ -125,6 +126,7 @@ class BibleReaderNoteComposerSheetTest {
     private val deletedNotes = mutableListOf<Note>()
     private var backRequests = 0
     private val contentFromClosedViews = mutableListOf<String>()
+    private val changedViewKeys = mutableListOf<NoteViewKey>()
     private var saveNote: () -> Unit = {}
     private var draft by mutableStateOf<NoteDraft?>(
         NoteDraft(
@@ -247,11 +249,18 @@ class BibleReaderNoteComposerSheetTest {
             hasSavedNoteActions = hasSavedNoteActions,
             noteReferenceTitle = { references -> if (references.size == 1) "John 3:16-17" else "?" },
             onContentChange = { viewKey, content ->
+                changedViewKeys += viewKey
                 if (viewKey != draft?.viewKey) contentFromClosedViews += content
                 updateDraft { it.edited(content = content) }
             },
-            onVisibilityChange = { _, isPublic -> updateDraft { it.edited(isPublic = isPublic) } },
-            onColorChange = { _, hexColor -> updateDraft { it.edited(hexColor = hexColor) } },
+            onVisibilityChange = { viewKey, isPublic ->
+                changedViewKeys += viewKey
+                updateDraft { it.edited(isPublic = isPublic) }
+            },
+            onColorChange = { viewKey, hexColor ->
+                changedViewKeys += viewKey
+                updateDraft { it.edited(hexColor = hexColor) }
+            },
             onSave = { saveNote() },
             onEditSavedNote = { note -> updateDraft { it.editing(note) } },
             onDeleteSavedNote = { deletedNotes += it },
@@ -1342,6 +1351,24 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     @Test
+    fun `a sheet shown during a save reports an undo once the save fails`() {
+        editSavedNote()
+        draft = draft?.copy(isSaving = true)
+        renderComposer()
+        composeTestRule.waitForIdle()
+        draft = draft?.copy(isSaving = false, showsSaveError = true)
+        composeTestRule.waitForIdle()
+        val field = composeTestRule.onNodeWithTag("note_content_field")
+        field.performTextInput("!")
+        assertEquals("Loved the world!", assertNotNull(draft).content)
+
+        field.performKeyPress(KeyEvent(undoKey()))
+        composeTestRule.waitForIdle()
+
+        assertEquals("Loved the world", assertNotNull(draft).content)
+    }
+
+    @Test
     fun `Save right after an undo saves the undone text`() {
         var savedContent: String? = null
         saveNote = { savedContent = draft?.content }
@@ -1356,21 +1383,68 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     @Test
-    fun `Save right after a redo saves the redone text`() {
-        var savedContent: String? = null
-        saveNote = { savedContent = draft?.content }
-        editSavedNote()
+    fun `Save right after an undo or a redo in the composer saves the text shown`() {
+        val savedContents = mutableListOf<String?>()
+        saveNote = { savedContents += draft?.content }
         renderComposer()
-        val field = composeTestRule.onNodeWithTag("note_content_field")
-        field.performTextInput("!")
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput("Born again")
         val save = clickAction("note_save_button")
-        field.performKeyPress(KeyEvent(undoKey()))
-        composeTestRule.waitForIdle()
-        assertEquals("Loved the world", assertNotNull(draft).content)
 
+        pressKeyThen(undoKey()) { save() }
+        composeTestRule.onNodeWithTag("note_save_button").assertIsEnabled()
         pressKeyThen(redoKey()) { save() }
 
-        assertEquals("Loved the world!", savedContent)
+        assertEquals(listOf<String?>("", "Born again"), savedContents)
+    }
+
+    @Test
+    fun `system Back in the composer right after a redo keeps the redone text and asks`() {
+        renderComposer()
+        val field = composeTestRule.onNodeWithTag("note_content_field")
+        field.performTextInput("Born again")
+        field.performKeyPress(KeyEvent(undoKey()))
+        composeTestRule.waitForIdle()
+        assertFalse(assertNotNull(draft).hasChanges)
+
+        pressKeyThen(redoKey()) { pressDialogBack() }
+
+        assertEquals("Born again", assertNotNull(draft).content)
+        assertEquals(NoteDismissal.CLOSE, assertNotNull(draft).pendingDismissal)
+        composeTestRule.onNodeWithText("Discard note?").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a change names the view it was made in, even once another is open`() {
+        editSavedNote()
+        renderComposer()
+        composeTestRule.waitForIdle()
+        val editKey = assertNotNull(draft).viewKey
+        val pickGreen =
+            assertNotNull(
+                composeTestRule
+                    .onNodeWithContentDescription("green")
+                    .fetchSemanticsNode()
+                    .config[SemanticsActions.OnClick]
+                    .action,
+            )
+        val toggleVisibility = clickAction("note_visibility_toggle")
+        val setText =
+            assertNotNull(
+                composeTestRule
+                    .onNodeWithTag("note_content_field")
+                    .fetchSemanticsNode()
+                    .config[SemanticsActions.SetText]
+                    .action,
+            )
+        changedViewKeys.clear()
+
+        composeTestRule.runOnUiThread {
+            draft = draft?.leavingEdit()
+            pickGreen()
+            toggleVisibility()
+            setText(AnnotatedString("Late"))
+            assertEquals(listOf(editKey, editKey, editKey), changedViewKeys)
+        }
     }
 
     @Test
