@@ -465,9 +465,28 @@ class BibleReaderViewModelNotesTests {
     }
 
     @Test
+    fun `the composer lists the saved notes until the reader types, and the list always does`() {
+        load(savedNote)
+        select(verse1)
+        viewModel.onAction(Action.StartNote)
+        assertTrue(assertNotNull(state.noteDraft).showsSavedNotes)
+
+        viewModel.onAction(Action.UpdateNote("typed", isPublic = false, hexColor = null))
+        assertFalse(assertNotNull(state.noteDraft).showsSavedNotes)
+        viewModel.onAction(Action.UpdateNote("", isPublic = true, hexColor = "ffec5b"))
+        assertTrue(assertNotNull(state.noteDraft).showsSavedNotes)
+
+        viewModel.onAction(Action.RequestDismissNote)
+        viewModel.onAction(Action.ConfirmDiscardNote)
+        viewModel.onAction(Action.ShowSavedNotes(verse1))
+        assertTrue(assertNotNull(state.noteDraft).showsSavedNotes)
+    }
+
+    @Test
     fun `editing a note that is no longer listed keeps what was typed`() {
         load(savedNote)
-        viewModel.onAction(Action.ShowSavedNotes(verse1))
+        select(verse1)
+        viewModel.onAction(Action.StartNote)
         viewModel.onAction(Action.UpdateNote("typed", isPublic = false, hexColor = null))
         load()
 
@@ -619,7 +638,7 @@ class BibleReaderViewModelNotesTests {
     }
 
     @Test
-    fun `a note indicator opens the list alone without write access and the composer with it`() {
+    fun `a note indicator opens the list alone with or without write access`() {
         hasWriteNotes = false
         load(savedNote, otherNote)
 
@@ -638,7 +657,11 @@ class BibleReaderViewModelNotesTests {
         hasWriteNotes = true
         viewModel.onAction(Action.ShowSavedNotes(verse7))
 
-        assertEquals(NoteView.COMPOSER, assertNotNull(state.noteDraft).view)
+        val writable = assertNotNull(state.noteDraft)
+        assertEquals(NoteView.SAVED_NOTES, writable.view)
+        assertFalse(writable.isSaveAllowed)
+        viewModel.onAction(Action.SaveNote)
+        assertTrue(createdRequests.isEmpty())
     }
 
     @Test
@@ -865,7 +888,8 @@ class BibleReaderViewModelNotesTests {
     fun `deleting the edited note starts a new note under a new request id`() {
         createNote = { throw YouVersionNetworkException(YouVersionNetworkException.Reason.SERVER_ERROR) }
         load(savedNote, otherNote)
-        viewModel.onAction(Action.ShowSavedNotes(verse1))
+        select(verse1)
+        viewModel.onAction(Action.StartNote)
         viewModel.onAction(Action.SaveNote)
         viewModel.onAction(Action.DismissNoteSaveError)
         viewModel.onAction(Action.EditSavedNote(savedNote))
