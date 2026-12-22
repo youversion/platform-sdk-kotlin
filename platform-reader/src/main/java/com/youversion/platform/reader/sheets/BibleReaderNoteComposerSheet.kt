@@ -348,7 +348,7 @@ private fun NoteComposer(
                 Text(stringResource(UiR.string.cancel))
             }
             Spacer(modifier = Modifier.weight(1f))
-            NoteSaveButton(draft = draft, onSave = onSave)
+            NoteSaveButton(draft = draft, isEnabled = isEnabled, onSave = onSave)
         }
     }
 }
@@ -436,7 +436,7 @@ private fun NoteEditor(
                 }
             }
             Spacer(modifier = Modifier.weight(1f))
-            NoteSaveButton(draft = draft, onSave = onSave)
+            NoteSaveButton(draft = draft, isEnabled = isEnabled, onSave = onSave)
         }
     }
 }
@@ -476,11 +476,12 @@ private fun NoteCloseButton(
 @Composable
 private fun NoteSaveButton(
     draft: NoteDraft,
+    isEnabled: Boolean,
     onSave: () -> Unit,
 ) {
     Button(
         onClick = onSave,
-        enabled = draft.isSaveAllowed,
+        enabled = isEnabled && draft.isSaveAllowed,
         colors =
             ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.onBackground,
