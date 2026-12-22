@@ -57,12 +57,14 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -94,6 +96,7 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 import kotlin.math.abs
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -121,6 +124,7 @@ class BibleReaderNoteComposerSheetTest {
         )
     private val deletedNotes = mutableListOf<Note>()
     private var backRequests = 0
+    private val contentFromClosedViews = mutableListOf<String>()
     private var saveNote: () -> Unit = {}
     private var draft by mutableStateOf<NoteDraft?>(
         NoteDraft(
@@ -242,9 +246,12 @@ class BibleReaderNoteComposerSheetTest {
             draft = current,
             hasSavedNoteActions = hasSavedNoteActions,
             noteReferenceTitle = { references -> if (references.size == 1) "John 3:16-17" else "?" },
-            onContentChange = { content -> updateDraft { it.edited(content = content) } },
-            onVisibilityChange = { isPublic -> updateDraft { it.edited(isPublic = isPublic) } },
-            onColorChange = { hexColor -> updateDraft { it.edited(hexColor = hexColor) } },
+            onContentChange = { viewKey, content ->
+                if (viewKey != draft?.viewKey) contentFromClosedViews += content
+                updateDraft { it.edited(content = content) }
+            },
+            onVisibilityChange = { _, isPublic -> updateDraft { it.edited(isPublic = isPublic) } },
+            onColorChange = { _, hexColor -> updateDraft { it.edited(hexColor = hexColor) } },
             onSave = { saveNote() },
             onEditSavedNote = { note -> updateDraft { it.editing(note) } },
             onDeleteSavedNote = { deletedNotes += it },
@@ -673,9 +680,7 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     private fun pressSystemBack() {
-        composeTestRule.runOnUiThread {
-            (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()
-        }
+        composeTestRule.runOnUiThread(::pressDialogBack)
         composeTestRule.waitForIdle()
     }
 
@@ -1217,7 +1222,11 @@ class BibleReaderNoteComposerSheetTest {
         assertEquals("ab", assertNotNull(draft).content)
     }
 
-    private fun undoKey(): NativeKeyEvent {
+    private fun undoKey(): NativeKeyEvent = zKey(NativeKeyEvent.META_CTRL_ON)
+
+    private fun redoKey(): NativeKeyEvent = zKey(NativeKeyEvent.META_CTRL_ON or NativeKeyEvent.META_SHIFT_ON)
+
+    private fun zKey(metaState: Int): NativeKeyEvent {
         val undoKey =
             spyk(
                 NativeKeyEvent(
@@ -1226,7 +1235,7 @@ class BibleReaderNoteComposerSheetTest {
                     NativeKeyEvent.ACTION_DOWN,
                     NativeKeyEvent.KEYCODE_Z,
                     0,
-                    NativeKeyEvent.META_CTRL_ON,
+                    metaState,
                 ),
             )
         // Robolectric's key map types a "z" for Ctrl+Z; a device types nothing.
@@ -1234,14 +1243,51 @@ class BibleReaderNoteComposerSheetTest {
         return undoKey
     }
 
-    private fun saveAction(): () -> Boolean =
+    private fun clickAction(tag: String): () -> Boolean =
         assertNotNull(
             composeTestRule
-                .onNodeWithTag("note_save_button")
+                .onNodeWithTag(tag)
                 .fetchSemanticsNode()
                 .config[SemanticsActions.OnClick]
                 .action,
         )
+
+    /** Presses [key] in the sheet and then runs [press] in the same turn, before the field reports the change. */
+    private fun pressKeyThen(
+        key: NativeKeyEvent,
+        press: () -> Unit,
+    ) {
+        val window = assertNotNull(ShadowDialog.getLatestDialog().window)
+        composeTestRule.runOnUiThread {
+            window.decorView.dispatchKeyEvent(key)
+            press()
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    /** Sets the field's text to [text] and then runs [press] in the same turn, before the sheet redraws. */
+    private fun typeThen(
+        text: String,
+        press: () -> Unit,
+    ) {
+        val setText =
+            assertNotNull(
+                composeTestRule
+                    .onNodeWithTag("note_content_field")
+                    .fetchSemanticsNode()
+                    .config[SemanticsActions.SetText]
+                    .action,
+            )
+        composeTestRule.runOnUiThread {
+            setText(AnnotatedString(text))
+            press()
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    private fun pressDialogBack() {
+        (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()
+    }
 
     private fun SemanticsNodeInteraction.assertEditableText(text: String): SemanticsNodeInteraction =
         assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(text)))
@@ -1262,7 +1308,7 @@ class BibleReaderNoteComposerSheetTest {
                     .config[SemanticsActions.SetText]
                     .action,
             )
-        val save = saveAction()
+        val save = clickAction("note_save_button")
 
         composeTestRule.runOnUiThread {
             setText(AnnotatedString("Born again"))
@@ -1279,7 +1325,7 @@ class BibleReaderNoteComposerSheetTest {
         editSavedNote()
         renderComposer()
         composeTestRule.onNodeWithTag("note_content_field").performTextInput("!")
-        val save = saveAction()
+        val save = clickAction("note_save_button")
         val window = assertNotNull(ShadowDialog.getLatestDialog().window)
 
         composeTestRule.runOnUiThread {
@@ -1293,6 +1339,135 @@ class BibleReaderNoteComposerSheetTest {
 
         composeTestRule.onNodeWithTag("note_content_field").assertIsEnabled().assertEditableText("Loved the world")
         assertEquals("Loved the world", assertNotNull(draft).content)
+    }
+
+    @Test
+    fun `Save right after an undo saves the undone text`() {
+        var savedContent: String? = null
+        saveNote = { savedContent = draft?.content }
+        editSavedNote()
+        renderComposer()
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput("!")
+        val save = clickAction("note_save_button")
+
+        pressKeyThen(undoKey()) { save() }
+
+        assertEquals("Loved the world", savedContent)
+    }
+
+    @Test
+    fun `Save right after a redo saves the redone text`() {
+        var savedContent: String? = null
+        saveNote = { savedContent = draft?.content }
+        editSavedNote()
+        renderComposer()
+        val field = composeTestRule.onNodeWithTag("note_content_field")
+        field.performTextInput("!")
+        val save = clickAction("note_save_button")
+        field.performKeyPress(KeyEvent(undoKey()))
+        composeTestRule.waitForIdle()
+        assertEquals("Loved the world", assertNotNull(draft).content)
+
+        pressKeyThen(redoKey()) { save() }
+
+        assertEquals("Loved the world!", savedContent)
+    }
+
+    @Test
+    fun `Back right after undoing the only change goes back without asking`() {
+        editSavedNote()
+        renderComposer()
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput("!")
+        val back = clickAction("note_back_button")
+
+        pressKeyThen(undoKey()) { back() }
+
+        assertNull(assertNotNull(draft).pendingDismissal)
+        assertEquals(NoteView.COMPOSER, assertNotNull(draft).view)
+    }
+
+    @Test
+    fun `system Back right after undoing the only change goes back without asking`() {
+        editSavedNote()
+        renderComposer()
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput("!")
+
+        pressKeyThen(undoKey()) { pressDialogBack() }
+
+        assertNull(assertNotNull(draft).pendingDismissal)
+        assertEquals(NoteView.COMPOSER, assertNotNull(draft).view)
+    }
+
+    @Test
+    fun `Close right after undoing the only change closes without asking`() {
+        editSavedNote()
+        renderComposer()
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput("!")
+        val close = clickAction("note_close_button")
+
+        pressKeyThen(undoKey()) { close() }
+
+        assertNull(draft)
+    }
+
+    @Test
+    fun `Cancel right after undoing the only change closes without asking`() {
+        renderComposer()
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput("Born again")
+        val cancel =
+            assertNotNull(
+                composeTestRule
+                    .onNodeWithText("Cancel")
+                    .fetchSemanticsNode()
+                    .config[SemanticsActions.OnClick]
+                    .action,
+            )
+
+        pressKeyThen(undoKey()) { cancel() }
+
+        assertNull(draft)
+    }
+
+    @Test
+    fun `Back right after typing asks before discarding the typed text`() {
+        editSavedNote()
+        renderComposer()
+        val back = clickAction("note_back_button")
+
+        typeThen("Loved the world!") { back() }
+
+        assertEquals(NoteDismissal.BACK, assertNotNull(draft).pendingDismissal)
+        assertEquals("Loved the world!", assertNotNull(draft).content)
+    }
+
+    @Test
+    fun `Close right after typing asks before discarding the typed text`() {
+        editSavedNote()
+        renderComposer()
+        val close = clickAction("note_close_button")
+
+        typeThen("Loved the world!") { close() }
+
+        assertEquals(NoteDismissal.CLOSE, assertNotNull(draft).pendingDismissal)
+        assertEquals("Loved the world!", assertNotNull(draft).content)
+    }
+
+    @Test
+    fun `selecting text in an edit and going Back leaves the composer empty`() {
+        editSavedNote()
+        renderComposer()
+        val field = composeTestRule.onNodeWithTag("note_content_field")
+        field.assertIsFocused()
+        field.performTextInputSelection(TextRange(0, 5))
+
+        composeTestRule.onNodeWithContentDescription("Back").performClick()
+        composeTestRule.waitForIdle()
+
+        val composer = assertNotNull(draft)
+        assertEquals(NoteView.COMPOSER, composer.view)
+        assertEquals("", composer.content)
+        assertFalse(composer.hasChanges)
+        assertEquals(emptyList(), contentFromClosedViews)
     }
 
     @Test
@@ -1348,7 +1523,10 @@ class BibleReaderNoteComposerSheetTest {
     private var savedStateHost = SavedStateHost(null)
     private var isHostShown by mutableStateOf(true)
 
-    /** Recreates the host from [savedState] with [restoredDraft], as the app returns after its process died. */
+    /**
+     * Recreates the host from [savedState] with [restoredDraft]: the open draft, as the ViewModel keeps it across a
+     * configuration change, or `null`, as when the app returns after its process died.
+     */
     private fun recreateHost(
         savedState: Bundle,
         restoredDraft: NoteDraft?,
@@ -1397,7 +1575,7 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     @Test
-    fun `an open draft's text survives recreation through the draft`() {
+    fun `an open draft's text survives a configuration change through the draft`() {
         renderComposerInSavedStateHost()
         composeTestRule.onNodeWithTag("note_content_field").performTextInput("Born again")
         val savedState = composeTestRule.runOnIdle { savedStateHost.save() }
