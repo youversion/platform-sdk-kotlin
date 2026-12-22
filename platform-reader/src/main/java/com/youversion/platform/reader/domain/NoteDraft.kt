@@ -24,8 +24,7 @@ import java.util.UUID
  * @property savedNotes The notes already attached to the passage, newest first, listed below the composer and on the
  *     list-only sheet, kept in step with the notes the reader has loaded for it.
  * @property isSavedNotesOnly Whether the sheet opened as the list of [savedNotes] with no composer, as it does for a
- *     signed-in reader who can read notes but cannot write them or sign in to. Editing a note from the list returns to
- *     the list.
+ *     reader without the notes permission. Editing a note from the list returns to the list.
  * @property forgottenNoteIds The ids of saved notes this draft learned are gone from the server, kept out of
  *     [savedNotes] even while the loaded notes still list them.
  * @property editingNote The saved note the sheet is editing, or `null` while composing a new one. Its text,
@@ -73,7 +72,7 @@ internal data class NoteDraft(
 
     /** Whether the edited note can be deleted: it is still among [savedNotes]. */
     val isEditingNoteDeletable: Boolean
-        get() = editingNote?.let { editing -> savedNotes.any { it.id == editing.id } } == true
+        get() = editingNote?.let(::isListed) == true
 
     /**
      * Whether deleting the note this view offers, the edited note while editing and a listed note otherwise, keeps
@@ -216,8 +215,9 @@ internal data class NoteDraft(
 
     /**
      * This draft once the reader deletes [note]: as [forgetting] it, but when it was being edited, only the fields the
-     * reader changed are kept for the new note and the rest are emptied, so the deleted note is not saved again. With
-     * nothing kept, it returns to where the note was opened from, as [leavingEdit] does.
+     * reader changed are kept for the new note and the rest are emptied, so the deleted note is not saved again. The
+     * new note is on the deleted note's passage, titled by [referenceTitleFor], when that can be read. With nothing
+     * kept, it returns to where the note was opened from, as [leavingEdit] does.
      */
     fun deleting(
         note: Note,
@@ -225,35 +225,29 @@ internal data class NoteDraft(
     ): NoteDraft {
         val remaining = forgetting(note)
         if (editingNote?.id != note.id) return remaining
-        val withKept =
-            remaining
-                .copy(
-                    content = if (hasTextChanges) content else "",
-                    isPublic = hasVisibilityChanges && isPublic,
-                    hexColor = if (hasColorChanges) hexColor else null,
-                    isSavedNotesOnly = isSavedNotesOnly,
-                ).composingWhenChanged()
-        if (!withKept.hasChanges) return withKept
+        val kept =
+            remaining.copy(
+                content = if (hasTextChanges) content else "",
+                isPublic = hasVisibilityChanges && isPublic,
+                hexColor = if (hasColorChanges) hexColor else null,
+            )
         val passage = note.references.orEmpty()
-        return if (passage.isEmpty()) {
-            withKept
-        } else {
-            withKept.listingSavedNotesOnPassage(passage, referenceTitleFor(passage))
+        return when {
+            !kept.hasChanges -> kept.copy(isSavedNotesOnly = isSavedNotesOnly)
+            passage.isEmpty() -> kept
+            else -> kept.listingSavedNotesOnPassage(passage, referenceTitleFor(passage))
         }
     }
 
     /** This draft listing [notes] below it, leaving out the ones it learned are gone from the server. */
     fun listing(notes: List<Note>): NoteDraft = copy(savedNotes = notes.filterNot { it.id in forgottenNoteIds })
 
-    /**
-     * This draft on [passage] with [referenceTitle], listing only the saved notes attached to that passage.
-     */
+    /** This draft on [passage] with [referenceTitle], listing only the saved notes attached to that passage. */
     fun listingSavedNotesOnPassage(
         passage: List<BibleReference>,
         referenceTitle: String,
-    ): NoteDraft {
-        if (passage.isEmpty()) return this
-        return copy(
+    ): NoteDraft =
+        copy(
             references = passage,
             referenceTitle = referenceTitle,
             savedNotes =
@@ -261,16 +255,14 @@ internal data class NoteDraft(
                     saved.references.orEmpty().any { attached -> passage.any(attached::overlaps) }
                 },
         )
-    }
 
-    /** Whether a pending delete confirmation for [note] should still show: it is still among [savedNotes]. */
-    fun shouldConfirmDelete(note: Note): Boolean = savedNotes.any { it.id == note.id }
+    /** Whether [note] is still among [savedNotes], so it can be deleted. */
+    fun isListed(note: Note): Boolean = savedNotes.any { it.id == note.id }
 
     /**
      * This draft once [note] is gone from the server: gone from [savedNotes], and no longer edited. When it was being
-     * edited, only the fields the reader changed are kept for a new note in the composer, under a new [requestId] so an
-     * earlier create that may have reached the server is not reused, and [isSavedNotesOnly] is cleared so a failure can
-     * surface in the composer.
+     * edited, every field is kept for a new note in the composer, even one opened from the list alone, under a new
+     * [requestId] so an earlier create that may have reached the server is not reused.
      */
     fun forgetting(note: Note): NoteDraft {
         val remaining =
@@ -279,12 +271,12 @@ internal data class NoteDraft(
                 forgottenNoteIds = forgottenNoteIds + note.id,
             )
         if (editingNote?.id != note.id) return remaining
-        return remaining
-            .copy(editingNote = null, requestId = UUID.randomUUID().toString(), isSavedNotesOnly = false)
-            .composingWhenChanged()
+        return remaining.copy(
+            editingNote = null,
+            isSavedNotesOnly = false,
+            requestId = UUID.randomUUID().toString(),
+        )
     }
-
-    private fun composingWhenChanged(): NoteDraft = if (hasChanges) copy(isSavedNotesOnly = false) else this
 }
 
 /** What the notes sheet shows for a [NoteDraft]. */
@@ -292,7 +284,7 @@ internal enum class NoteView {
     /** A new note's fields, with the saved notes on its passage listed below. */
     COMPOSER,
 
-    /** Only the saved notes on the passage, for a signed-in reader who can read notes but cannot write them or sign in. */
+    /** Only the saved notes on the passage, for a reader without the notes permission. */
     SAVED_NOTES,
 
     /** A saved note's fields, with Back, Close, Delete and Save. */

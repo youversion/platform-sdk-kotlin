@@ -117,7 +117,7 @@ private val noteTimeRegex =
  * passage, each titled with the passage [noteReferenceTitle] gives for its attachment; the list alone shows a progress
  * indicator while it is empty. Tapping a saved note calls [onEditSavedNote] to edit it, after the reader confirms
  * replacing any unsaved changes. Swiping a saved note toward the start, or its accessibility action, calls
- * [onDeleteSavedNote] once the reader confirms.
+ * [onDeleteSavedNote] once the reader confirms. Without [areSavedNotesInteractive], saved notes can only be read.
  *
  * The edit view shows Back, Close, the note's passage and Private/Public control, its text, the highlight colors, and
  * Delete and Save. Back and system Back call [onBack]; Delete, offered while the note is still listed, asks before it
@@ -243,7 +243,7 @@ internal fun BibleReaderNoteComposerSheet(
                                 note = note,
                                 referenceTitle = noteReferenceTitle(note.references.orEmpty()),
                                 isEnabled = isEnabled,
-                                isInteractive = areSavedNotesInteractive && isEnabled,
+                                isInteractive = areSavedNotesInteractive,
                                 onClick = {
                                     if (shown.hasChanges) noteToEdit = note else onEditSavedNote(note)
                                 },
@@ -269,7 +269,7 @@ internal fun BibleReaderNoteComposerSheet(
         )
     }
 
-    noteToDelete?.takeIf(draft::shouldConfirmDelete)?.let { note ->
+    noteToDelete?.takeIf(draft::isListed)?.let { note ->
         ConfirmationDialog(
             title = stringResource(UiR.string.notes_delete_title),
             message =
@@ -681,7 +681,8 @@ private fun NoteTextField(
 
 /**
  * A saved note that opens for editing when tapped, and asks to be deleted when swiped toward the start or through its
- * accessibility action. The swipe springs back, since the note stays until the deletion succeeds.
+ * accessibility action. The swipe springs back, since the note stays until the deletion succeeds. When it is not
+ * [isInteractive], it can only be read. [isEnabled] is false while the sheet is busy.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -701,7 +702,7 @@ private fun SavedNoteCard(
     SwipeToDismissBox(
         state = swipeState,
         enableDismissFromStartToEnd = false,
-        gesturesEnabled = isInteractive,
+        gesturesEnabled = isInteractive && isEnabled,
         onDismiss = {
             onDelete()
             scope.launch { swipeState.reset() }
@@ -738,9 +739,14 @@ private fun SavedNoteCard(
                     .clip(shape)
                     .background(MaterialTheme.colorScheme.background)
                     .border(1.dp, MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f), shape)
-                    .clickable(enabled = isInteractive, role = Role.Button, onClick = onClick)
-                    .semantics {
+                    .then(
                         if (isInteractive) {
+                            Modifier.clickable(enabled = isEnabled, role = Role.Button, onClick = onClick)
+                        } else {
+                            Modifier
+                        },
+                    ).semantics(mergeDescendants = true) {
+                        if (isInteractive && isEnabled) {
                             customActions =
                                 listOf(
                                     CustomAccessibilityAction(deleteLabel) {
