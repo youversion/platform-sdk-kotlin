@@ -535,7 +535,7 @@ internal class BibleReaderViewModel(
             }
 
             is Action.EditSavedNote -> {
-                if ((_state.value.isSignedIn && hasWriteNotesPermission()) || isSignInEnabled()) {
+                if (canChangeSavedNotes()) {
                     updateNoteDraft { draft ->
                         draft.savedNotes.find { it.id == action.note.id }?.let(draft::editing) ?: draft
                     }
@@ -543,7 +543,7 @@ internal class BibleReaderViewModel(
             }
 
             is Action.DeleteSavedNote -> {
-                if ((_state.value.isSignedIn && hasWriteNotesPermission()) || isSignInEnabled()) {
+                if (canChangeSavedNotes()) {
                     deleteSavedNote(action.note)
                 }
             }
@@ -971,6 +971,9 @@ internal class BibleReaderViewModel(
         }
     }
 
+    /** Whether the reader can write notes now or can sign in to, as [State.showsSaveAction] tells the sheet. */
+    private fun canChangeSavedNotes(): Boolean = (isSignedIn() && hasWriteNotesPermission()) || isSignInEnabled()
+
     /**
      * Whether the reader can write notes now. Otherwise the open [draft] is held while they sign in for the
      * permission, or, when sign-in is disabled, shows an error.
@@ -1359,7 +1362,10 @@ internal class BibleReaderViewModel(
         val showsHighlightColors: Boolean
             get() = isSignedIn || isSignInEnabled
 
-        /** Whether the verse action sheet offers Save: the reader can write notes now, or can sign in to. */
+        /**
+         * Whether the verse action sheet offers Save, and saved notes can be edited and deleted: the reader can write
+         * notes now, or can sign in to.
+         */
         val showsSaveAction: Boolean
             get() = (isSignedIn && isWriteNotesGranted) || isSignInEnabled
 
@@ -1548,13 +1554,17 @@ internal class BibleReaderViewModel(
         data object SaveNote : Action
 
         /**
-         * Switch the sheet to editing the saved [note], replacing any unsaved changes, unless it is no longer listed.
+         * Switch the sheet to editing the saved [note], replacing any unsaved changes, unless it is no longer listed or
+         * the reader can neither write notes nor sign in to.
          */
         data class EditSavedNote(
             val note: Note,
         ) : Action
 
-        /** Delete the listed saved [note], or the one being edited, which the reader has confirmed. */
+        /**
+         * Delete the listed saved [note], or the one being edited, which the reader has confirmed. Ignored when the
+         * reader can neither write notes nor sign in to.
+         */
         data class DeleteSavedNote(
             val note: Note,
         ) : Action
