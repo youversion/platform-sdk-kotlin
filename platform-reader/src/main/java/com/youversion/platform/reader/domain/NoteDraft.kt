@@ -25,6 +25,7 @@ import java.util.UUID
  *     list-only sheet, kept in step with the notes the reader has loaded for it.
  * @property isSavedNotesOnly Whether the sheet opened as the list of [savedNotes] with no composer, as it does for a
  *     reader without the notes permission. Editing a note from the list returns to the list.
+ * @property hasSavedNotesLoadFailed Whether the refresh that was to fill the emptied list of [savedNotes] failed.
  * @property forgottenNoteIds The ids of saved notes this draft learned are gone from the server, kept out of
  *     [savedNotes] even while the loaded notes still list them.
  * @property editingNote The saved note the sheet is editing, or `null` while composing a new one. Its text,
@@ -46,6 +47,7 @@ internal data class NoteDraft(
     val sessionId: String?,
     val savedNotes: List<Note> = emptyList(),
     val isSavedNotesOnly: Boolean = false,
+    val hasSavedNotesLoadFailed: Boolean = false,
     val forgottenNoteIds: Set<String> = emptySet(),
     val editingNote: Note? = null,
     val content: String = "",
@@ -89,9 +91,17 @@ internal data class NoteDraft(
     val editingReferences: List<BibleReference>?
         get() = editingNote?.references?.takeIf { it.isNotEmpty() }
 
+    /** Whether the list of saved notes is shown with none in it. */
+    val isSavedNotesListEmpty: Boolean
+        get() = view == NoteView.SAVED_NOTES && savedNotes.isEmpty()
+
     /** Whether the list of saved notes is shown empty, waiting for the notes to refresh. */
     val showsSavedNotesProgress: Boolean
-        get() = view == NoteView.SAVED_NOTES && savedNotes.isEmpty()
+        get() = isSavedNotesListEmpty && !hasSavedNotesLoadFailed
+
+    /** Whether the list of saved notes is shown empty because the notes could not be refreshed. */
+    val showsSavedNotesError: Boolean
+        get() = isSavedNotesListEmpty && hasSavedNotesLoadFailed
 
     /** Whether a save or deletion is in flight. */
     val isBusy: Boolean
@@ -216,8 +226,8 @@ internal data class NoteDraft(
     /**
      * This draft once the reader deletes [note]: as [forgetting] it, but when it was being edited, only the fields the
      * reader changed are kept for the new note and the rest are emptied, so the deleted note is not saved again. The
-     * new note is on the deleted note's passage, titled by [referenceTitleFor], when that can be read. With nothing
-     * kept, it returns to where the note was opened from, as [leavingEdit] does.
+     * new note is on the deleted note's passage, titled by [referenceTitleFor]. With nothing kept, it returns to where
+     * the note was opened from, as [leavingEdit] does.
      */
     fun deleting(
         note: Note,
@@ -231,12 +241,9 @@ internal data class NoteDraft(
                 isPublic = hasVisibilityChanges && isPublic,
                 hexColor = if (hasColorChanges) hexColor else null,
             )
+        if (!kept.hasChanges) return kept.copy(isSavedNotesOnly = isSavedNotesOnly)
         val passage = note.references.orEmpty()
-        return when {
-            !kept.hasChanges -> kept.copy(isSavedNotesOnly = isSavedNotesOnly)
-            passage.isEmpty() -> kept
-            else -> kept.listingSavedNotesOnPassage(passage, referenceTitleFor(passage))
-        }
+        return kept.listingSavedNotesOnPassage(passage, referenceTitleFor(passage))
     }
 
     /** This draft listing [notes] below it, leaving out the ones it learned are gone from the server. */

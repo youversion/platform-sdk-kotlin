@@ -34,6 +34,7 @@ private const val NOTES_PAGE_SIZE = 99
  * @property sessionId The session the notes were loaded for.
  * @property changeCount The [NoteChanges.changeCount] the latest load reflects, set whether that load succeeded or
  *     failed, so a view can tell whether the notes have caught up with the note changes made so far.
+ * @property hasLoadFailed Whether that load failed, leaving the notes an earlier one loaded.
  */
 @PlatformInternalApi
 public class BibleChapterNotes(
@@ -42,6 +43,7 @@ public class BibleChapterNotes(
     private val notes: List<Note>,
     private val highlights: List<BibleHighlight> = emptyList(),
     public val changeCount: Int,
+    public val hasLoadFailed: Boolean = false,
 ) {
     /** The notes attached to any verse [references] cover, each note once, newest first. */
     public fun notes(references: Collection<BibleReference>): List<Note> =
@@ -63,7 +65,8 @@ public class BibleChapterNotes(
             sessionId == other.sessionId &&
             notes == other.notes &&
             highlights == other.highlights &&
-            changeCount == other.changeCount
+            changeCount == other.changeCount &&
+            hasLoadFailed == other.hasLoadFailed
     }
 
     override fun hashCode(): Int {
@@ -72,6 +75,7 @@ public class BibleChapterNotes(
         result = 31 * result + notes.hashCode()
         result = 31 * result + highlights.hashCode()
         result = 31 * result + changeCount
+        result = 31 * result + hasLoadFailed.hashCode()
         return result
     }
 
@@ -114,10 +118,10 @@ public class BibleChapterNotesRepository internal constructor(
      * The notes in the chapter holding [reference], or `null` until every page of them has loaded for the current
      * session. Notes load only while a user is signed in and has granted
      * [READ_NOTES][YouVersionPermissions.READ_NOTES]. A refresh keeps the notes until it succeeds and a failed one
-     * leaves them as they were, marked with the change count it tried to catch up with; signing out, another account
-     * signing in, or the server refusing access makes them `null`. Returning to the chapter this repository last
-     * loaded starts from those notes, so a failed reload keeps them. A note change reported by [NoteChanges] reloads
-     * them and, with the highlights permission, the chapter's highlights, since a note's color can set them.
+     * leaves them as they were, marked as failed at the change count it tried to catch up with; signing out, another
+     * account signing in, or the server refusing access makes them `null`. Returning to the chapter this repository
+     * last loaded starts from those notes, so a failed reload keeps them. A note change reported by [NoteChanges]
+     * reloads them and, with the highlights permission, the chapter's highlights, since a note's color can set them.
      */
     public fun chapterNotes(reference: BibleReference): Flow<BibleChapterNotes?> {
         val chapter = BibleReference(reference.versionId, reference.bookUSFM, reference.chapter)
@@ -136,6 +140,7 @@ public class BibleChapterNotesRepository internal constructor(
                                 emptyList()
                             },
                         changeCount = it.changeCount,
+                        hasLoadFailed = it.hasLoadFailed,
                     )
                 }
         }.distinctUntilChanged()
@@ -185,7 +190,13 @@ public class BibleChapterNotesRepository internal constructor(
                         } else {
                             current =
                                 current?.let {
-                                    LoadedChapterNotes(it.chapter, it.sessionId, it.notes, request.changeCount)
+                                    LoadedChapterNotes(
+                                        it.chapter,
+                                        it.sessionId,
+                                        it.notes,
+                                        request.changeCount,
+                                        hasLoadFailed = true,
+                                    )
                                 }
                             current?.let { send(it) }
                         }
@@ -204,6 +215,7 @@ public class BibleChapterNotesRepository internal constructor(
         val sessionId: String?,
         val notes: List<Note>,
         val changeCount: Int,
+        val hasLoadFailed: Boolean = false,
     )
 }
 
