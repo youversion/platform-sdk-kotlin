@@ -30,6 +30,7 @@ import com.youversion.platform.reader.domain.HighlightRequest
 import com.youversion.platform.reader.domain.NoteDismissal
 import com.youversion.platform.reader.domain.NoteDraft
 import com.youversion.platform.reader.domain.NoteView
+import com.youversion.platform.reader.domain.NoteViewKey
 import com.youversion.platform.reader.domain.ShareManager
 import com.youversion.platform.reader.domain.UserSettingsRepository
 import com.youversion.platform.reader.sheets.HighlightColor
@@ -525,15 +526,15 @@ internal class BibleReaderViewModel(
             }
 
             is Action.UpdateNoteContent -> {
-                updateNoteDraft { it.edited(content = action.content) }
+                editNoteDraft(action.viewKey) { it.edited(content = action.content) }
             }
 
             is Action.UpdateNoteVisibility -> {
-                updateNoteDraft { it.edited(isPublic = action.isPublic) }
+                editNoteDraft(action.viewKey) { it.edited(isPublic = action.isPublic) }
             }
 
             is Action.UpdateNoteColor -> {
-                updateNoteDraft { it.edited(hexColor = action.hexColor) }
+                editNoteDraft(action.viewKey) { it.edited(hexColor = action.hexColor) }
             }
 
             is Action.SaveNote -> {
@@ -900,6 +901,14 @@ internal class BibleReaderViewModel(
             val draft = state.noteDraft
             if (draft == null || draft.isBusy) state else state.copy(noteDraft = change(draft))
         }
+    }
+
+    /** Applies [change] to the open draft's fields as [updateNoteDraft] does, unless [viewKey] is no longer shown. */
+    private fun editNoteDraft(
+        viewKey: NoteViewKey,
+        change: (NoteDraft) -> NoteDraft,
+    ) {
+        updateNoteDraft { draft -> if (draft.viewKey == viewKey) change(draft) else draft }
     }
 
     /**
@@ -1550,22 +1559,31 @@ internal class BibleReaderViewModel(
         /** The sign-in [State.shouldStartNoteSignIn] asked for finished, whether or not it succeeded. */
         data object NoteSignInCompleted : Action
 
-        /** The reader changed the open draft's text to [content], leaving its visibility and color as they are. */
+        /**
+         * The reader changed the open draft's text to [content] in the view [viewKey] names, leaving its visibility
+         * and color as they are. Like each field update, it is ignored once that view is no longer shown.
+         */
         data class UpdateNoteContent(
+            val viewKey: NoteViewKey,
             val content: String,
         ) : Action
 
         /**
-         * The reader set the open draft's visibility to [isPublic], leaving its text and color as they are. It names
-         * the visibility chosen rather than a toggle, so a tap delivered twice before the sheet redraws lands where
-         * the reader saw it would.
+         * The reader set the open draft's visibility to [isPublic] in the view [viewKey] names, leaving its text and
+         * color as they are. It names the visibility chosen rather than a toggle, so a tap delivered twice before the
+         * sheet redraws lands where the reader saw it would.
          */
         data class UpdateNoteVisibility(
+            val viewKey: NoteViewKey,
             val isPublic: Boolean,
         ) : Action
 
-        /** The reader set the open draft's color to [hexColor], or cleared it with `null`, leaving the rest as it is. */
+        /**
+         * The reader set the open draft's color to [hexColor], or cleared it with `null`, in the view [viewKey] names,
+         * leaving the rest as it is.
+         */
         data class UpdateNoteColor(
+            val viewKey: NoteViewKey,
             val hexColor: String?,
         ) : Action
 

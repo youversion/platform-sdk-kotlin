@@ -30,9 +30,7 @@ import java.util.UUID
  *     [savedNotes] even while the loaded notes still list them.
  * @property editingNote The saved note the sheet is editing, or `null` while composing a new one. Its text,
  *     visibility, and color are what [hasChanges] compares against.
- * @property editingCount How many times this draft opened a saved note for editing. The sheet keys its views on it
- *     with [view], so each opening, and the view the reader leaves it for, is shown afresh rather than in a view of
- *     the same kind that is still leaving, which would bring back the text that view held.
+ * @property editingCount How many times this draft opened a saved note for editing. With [view] it makes [viewKey].
  * @property content The note's text; empty saves the passage alone.
  * @property isPublic Whether anyone can see the note rather than only its author.
  * @property hexColor The note's color as six lowercase hexadecimal digits, or `null` for none.
@@ -71,6 +69,15 @@ internal data class NoteDraft(
                 isSavedNotesOnly -> NoteView.SAVED_NOTES
                 else -> NoteView.COMPOSER
             }
+
+    /**
+     * The view the sheet shows, told apart from an earlier view of the same kind: each opening of a saved note, and the
+     * view the reader leaves it for, has its own. The sheet shows each afresh rather than in a view that is still
+     * leaving, which would bring back the text that view held, and names it with each field change, so a change made
+     * in a view that is no longer open is not applied to the one that is.
+     */
+    val viewKey: NoteViewKey
+        get() = NoteViewKey(view, editingCount)
 
     /** Whether the reader is being asked to discard unsaved changes. */
     val showsDiscardConfirmation: Boolean
@@ -322,6 +329,12 @@ internal enum class NoteView {
     /** A saved note's fields, with Back, Close, Delete and Save. */
     EDIT,
 }
+
+/** One opening of a [NoteView], as [NoteDraft.viewKey] names it. */
+internal data class NoteViewKey(
+    val view: NoteView,
+    val editingCount: Int,
+)
 
 /** A way out of the notes sheet the reader asked for. */
 internal enum class NoteDismissal {

@@ -14,6 +14,7 @@ import com.youversion.platform.core.notes.models.NoteUpdate
 import com.youversion.platform.reader.BibleReaderViewModel.Action
 import com.youversion.platform.reader.domain.BibleReaderRepository
 import com.youversion.platform.reader.domain.NoteView
+import com.youversion.platform.reader.domain.NoteViewKey
 import com.youversion.platform.reader.domain.UserSettingsRepository
 import io.mockk.coEvery
 import io.mockk.every
@@ -76,6 +77,8 @@ class BibleReaderViewModelNotesTests {
     private lateinit var viewModel: BibleReaderViewModel
 
     private val state get() = viewModel.state.value
+    private val viewKey: NoteViewKey
+        get() = assertNotNull(state.noteDraft).viewKey
 
     @BeforeTest
     fun setup() {
@@ -154,14 +157,14 @@ class BibleReaderViewModelNotesTests {
         references.forEach { viewModel.onAction(Action.OnVerseTap(it)) }
     }
 
-    private fun updateNote(
+    private fun editFields(
         content: String,
         isPublic: Boolean,
         hexColor: String?,
     ) {
-        viewModel.onAction(Action.UpdateNoteContent(content))
-        viewModel.onAction(Action.UpdateNoteVisibility(isPublic))
-        viewModel.onAction(Action.UpdateNoteColor(hexColor))
+        viewModel.onAction(Action.UpdateNoteContent(viewKey, content))
+        viewModel.onAction(Action.UpdateNoteVisibility(viewKey, isPublic))
+        viewModel.onAction(Action.UpdateNoteColor(viewKey, hexColor))
     }
 
     @Test
@@ -169,20 +172,43 @@ class BibleReaderViewModelNotesTests {
         select(verse1)
         viewModel.onAction(Action.StartNote)
 
-        viewModel.onAction(Action.UpdateNoteContent("Born again"))
-        viewModel.onAction(Action.UpdateNoteVisibility(true))
-        viewModel.onAction(Action.UpdateNoteColor("ffec5b"))
+        viewModel.onAction(Action.UpdateNoteContent(viewKey, "Born again"))
+        viewModel.onAction(Action.UpdateNoteVisibility(viewKey, true))
+        viewModel.onAction(Action.UpdateNoteColor(viewKey, "ffec5b"))
         assertEquals("Born again", state.noteDraft?.content)
         assertEquals(true, state.noteDraft?.isPublic)
         assertEquals("ffec5b", state.noteDraft?.hexColor)
 
-        viewModel.onAction(Action.UpdateNoteColor(null))
-        viewModel.onAction(Action.UpdateNoteVisibility(false))
+        viewModel.onAction(Action.UpdateNoteColor(viewKey, null))
+        viewModel.onAction(Action.UpdateNoteVisibility(viewKey, false))
 
         val draft = assertNotNull(state.noteDraft)
         assertEquals("Born again", draft.content)
         assertFalse(draft.isPublic)
         assertNull(draft.hexColor)
+    }
+
+    @Test
+    fun `a field change from a view that is no longer open is ignored`() {
+        load(savedNote)
+        select(verse1)
+        viewModel.onAction(Action.StartNote)
+        val composerKey = viewKey
+        viewModel.onAction(Action.EditSavedNote(savedNote))
+        val editKey = viewKey
+
+        viewModel.onAction(Action.UpdateNoteContent(composerKey, "Typed"))
+        viewModel.onAction(Action.UpdateNoteVisibility(composerKey, false))
+        viewModel.onAction(Action.UpdateNoteColor(composerKey, "b4ffc1"))
+        assertFalse(assertNotNull(state.noteDraft).hasChanges)
+        viewModel.onAction(Action.RequestNoteBack)
+        viewModel.onAction(Action.UpdateNoteContent(editKey, "Edited"))
+        viewModel.onAction(Action.UpdateNoteVisibility(editKey, true))
+        viewModel.onAction(Action.UpdateNoteColor(editKey, "ffec5b"))
+
+        val draft = assertNotNull(state.noteDraft)
+        assertEquals(NoteView.COMPOSER, draft.view)
+        assertFalse(draft.hasChanges)
     }
 
     @Test
@@ -203,7 +229,7 @@ class BibleReaderViewModelNotesTests {
         createNote = { throw YouVersionNetworkException(YouVersionNetworkException.Reason.SERVER_ERROR) }
         select(verse1)
         viewModel.onAction(Action.StartNote)
-        updateNote(content = "Born again", isPublic = true, hexColor = "ffec5b")
+        editFields(content = "Born again", isPublic = true, hexColor = "ffec5b")
 
         viewModel.onAction(Action.SaveNote)
 
@@ -231,7 +257,7 @@ class BibleReaderViewModelNotesTests {
         viewModel.onAction(Action.StartNote)
         viewModel.onAction(Action.SaveNote)
 
-        updateNote(content = "text", isPublic = false, hexColor = null)
+        editFields(content = "text", isPublic = false, hexColor = null)
         viewModel.onAction(Action.SaveNote)
 
         assertEquals(2, createdRequests.size)
@@ -385,13 +411,13 @@ class BibleReaderViewModelNotesTests {
     fun `dismissing asks to discard only when the draft has changes`() {
         select(verse1)
         viewModel.onAction(Action.StartNote)
-        updateNote(content = "", isPublic = false, hexColor = "b4ffc1")
+        editFields(content = "", isPublic = false, hexColor = "b4ffc1")
 
         viewModel.onAction(Action.RequestDismissNote)
         assertTrue(assertNotNull(state.noteDraft).showsDiscardConfirmation)
 
         viewModel.onAction(Action.CancelDiscardNote)
-        updateNote(content = "", isPublic = false, hexColor = null)
+        editFields(content = "", isPublic = false, hexColor = null)
         viewModel.onAction(Action.RequestDismissNote)
 
         assertNull(state.noteDraft)
@@ -415,7 +441,7 @@ class BibleReaderViewModelNotesTests {
     fun `the open composer lists the notes loaded for its selection and keeps what was typed`() {
         select(verse1, verse2)
         viewModel.onAction(Action.StartNote)
-        updateNote("typed", isPublic = false, hexColor = null)
+        editFields("typed", isPublic = false, hexColor = null)
 
         load(savedNote)
 
@@ -481,7 +507,7 @@ class BibleReaderViewModelNotesTests {
             throw mockk<YouVersionNetworkException> { every { statusCode } returns 404 }
         }
         editSavedNote()
-        updateNote("Changed", isPublic = true, hexColor = "FFEC5B")
+        editFields("Changed", isPublic = true, hexColor = "FFEC5B")
         viewModel.onAction(Action.SaveNote)
 
         load(savedNote, otherNote, newNote)
@@ -502,9 +528,9 @@ class BibleReaderViewModelNotesTests {
         viewModel.onAction(Action.StartNote)
         assertTrue(assertNotNull(state.noteDraft).showsSavedNotes)
 
-        updateNote("typed", isPublic = false, hexColor = null)
+        editFields("typed", isPublic = false, hexColor = null)
         assertFalse(assertNotNull(state.noteDraft).showsSavedNotes)
-        updateNote("", isPublic = true, hexColor = "ffec5b")
+        editFields("", isPublic = true, hexColor = "ffec5b")
         assertTrue(assertNotNull(state.noteDraft).showsSavedNotes)
 
         viewModel.onAction(Action.RequestDismissNote)
@@ -520,7 +546,7 @@ class BibleReaderViewModelNotesTests {
         load(savedNote)
         select(verse1)
         viewModel.onAction(Action.StartNote)
-        updateNote("typed", isPublic = false, hexColor = null)
+        editFields("typed", isPublic = false, hexColor = null)
         load()
 
         viewModel.onAction(Action.EditSavedNote(savedNote))
@@ -535,7 +561,7 @@ class BibleReaderViewModelNotesTests {
         val verse2Note = Note("n4", null, "Two", null, listOf(verse2), null, null, NoteStatus.PRIVATE, null, null)
         updateNote = { throw mockk<YouVersionNetworkException> { every { statusCode } returns 404 } }
         editSavedNote()
-        updateNote("Changed", isPublic = false, hexColor = null)
+        editFields("Changed", isPublic = false, hexColor = null)
         viewModel.onAction(Action.SaveNote)
 
         load(savedNote, verse2Note)
@@ -575,7 +601,7 @@ class BibleReaderViewModelNotesTests {
         viewModel.onAction(Action.StartNote)
         load(savedNote, otherNote)
         viewModel.onAction(Action.EditSavedNote(savedNote))
-        updateNote("my text", isPublic = false, hexColor = null)
+        editFields("my text", isPublic = false, hexColor = null)
 
         viewModel.onAction(Action.SaveNote)
 
@@ -647,7 +673,7 @@ class BibleReaderViewModelNotesTests {
         viewModel.onAction(Action.ShowSavedNotes(verse1))
         assertEquals(NoteView.SAVED_NOTES, assertNotNull(state.noteDraft).view)
         viewModel.onAction(Action.EditSavedNote(savedNote))
-        updateNote("kept", isPublic = true, hexColor = "FFEC5B")
+        editFields("kept", isPublic = true, hexColor = "FFEC5B")
 
         viewModel.onAction(Action.SaveNote)
 
@@ -682,7 +708,7 @@ class BibleReaderViewModelNotesTests {
         assertEquals(NoteView.SAVED_NOTES, listed.view)
         assertEquals(listOf(otherNote), listed.savedNotes)
         assertFalse(listed.isSaveAllowed)
-        updateNote("ignored", isPublic = true, hexColor = "ffec5b")
+        editFields("ignored", isPublic = true, hexColor = "ffec5b")
         viewModel.onAction(Action.SaveNote)
         assertEquals(listed, state.noteDraft)
         assertTrue(createdRequests.isEmpty())
@@ -787,9 +813,9 @@ class BibleReaderViewModelNotesTests {
         assertEquals("FFEC5B", draft.hexColor)
         assertFalse(draft.isSaveAllowed)
 
-        updateNote("Born again!", isPublic = true, hexColor = "ffec5b")
+        editFields("Born again!", isPublic = true, hexColor = "ffec5b")
         assertTrue(assertNotNull(state.noteDraft).isSaveAllowed)
-        updateNote("Born again", isPublic = true, hexColor = "ffec5b")
+        editFields("Born again", isPublic = true, hexColor = "ffec5b")
         assertFalse(assertNotNull(state.noteDraft).hasChanges)
 
         viewModel.onAction(Action.SaveNote)
@@ -799,7 +825,7 @@ class BibleReaderViewModelNotesTests {
     @Test
     fun `saving an edited note patches only the changed fields of that note`() {
         editSavedNote()
-        updateNote("Born again", isPublic = false, hexColor = "b4ffc1")
+        editFields("Born again", isPublic = false, hexColor = "b4ffc1")
 
         viewModel.onAction(Action.SaveNote)
 
@@ -814,7 +840,7 @@ class BibleReaderViewModelNotesTests {
     @Test
     fun `removing an edited note's color clears it explicitly`() {
         editSavedNote()
-        updateNote("Born again", isPublic = true, hexColor = null)
+        editFields("Born again", isPublic = true, hexColor = null)
 
         viewModel.onAction(Action.SaveNote)
 
@@ -824,7 +850,7 @@ class BibleReaderViewModelNotesTests {
     @Test
     fun `an edited note cannot save with its text emptied`() {
         editSavedNote()
-        updateNote("", isPublic = false, hexColor = "FFEC5B")
+        editFields("", isPublic = false, hexColor = "FFEC5B")
 
         viewModel.onAction(Action.SaveNote)
 
@@ -836,7 +862,7 @@ class BibleReaderViewModelNotesTests {
     fun `a failed edit keeps the edited note in the composer for a retry`() {
         updateNote = { throw YouVersionNetworkException(YouVersionNetworkException.Reason.SERVER_ERROR) }
         editSavedNote()
-        updateNote("Born of the Spirit", isPublic = true, hexColor = "FFEC5B")
+        editFields("Born of the Spirit", isPublic = true, hexColor = "FFEC5B")
 
         viewModel.onAction(Action.SaveNote)
 
@@ -855,7 +881,7 @@ class BibleReaderViewModelNotesTests {
     @Test
     fun `deleting the note being edited keeps the reader's unsaved text as a new note`() {
         editSavedNote()
-        updateNote("Born again!", isPublic = true, hexColor = "FFEC5B")
+        editFields("Born again!", isPublic = true, hexColor = "FFEC5B")
 
         viewModel.onAction(Action.DeleteSavedNote(savedNote))
 
@@ -939,7 +965,7 @@ class BibleReaderViewModelNotesTests {
     @Test
     fun `deleting the edited note after only a color change keeps just that color`() {
         editSavedNote()
-        updateNote("Born again", isPublic = true, hexColor = "b4ffc1")
+        editFields("Born again", isPublic = true, hexColor = "b4ffc1")
 
         viewModel.onAction(Action.DeleteSavedNote(savedNote))
 
@@ -954,7 +980,7 @@ class BibleReaderViewModelNotesTests {
         val changesBefore = NoteChanges.changeCount.value
         updateNote = { throw mockk<YouVersionNetworkException> { every { statusCode } returns 404 } }
         editSavedNote()
-        updateNote("Born of the Spirit", isPublic = true, hexColor = "FFEC5B")
+        editFields("Born of the Spirit", isPublic = true, hexColor = "FFEC5B")
 
         viewModel.onAction(Action.SaveNote)
 
@@ -1027,7 +1053,7 @@ class BibleReaderViewModelNotesTests {
     @Test
     fun `Back from a changed edit asks first and goes back only once the reader discards`() {
         editSavedNote()
-        updateNote("Changed", isPublic = true, hexColor = "FFEC5B")
+        editFields("Changed", isPublic = true, hexColor = "FFEC5B")
 
         viewModel.onAction(Action.RequestNoteBack)
         assertTrue(assertNotNull(state.noteDraft).showsDiscardConfirmation)
@@ -1050,7 +1076,7 @@ class BibleReaderViewModelNotesTests {
     @Test
     fun `Back from a changed edit opened from the list returns to the list once discarded`() {
         editFromList()
-        updateNote("Changed", isPublic = true, hexColor = "FFEC5B")
+        editFields("Changed", isPublic = true, hexColor = "FFEC5B")
 
         viewModel.onAction(Action.RequestNoteBack)
         viewModel.onAction(Action.ConfirmDiscardNote)
@@ -1061,7 +1087,7 @@ class BibleReaderViewModelNotesTests {
     @Test
     fun `Close from an edit closes the sheet, asking first when it has changes`() {
         editSavedNote()
-        updateNote("Changed", isPublic = true, hexColor = "FFEC5B")
+        editFields("Changed", isPublic = true, hexColor = "FFEC5B")
 
         viewModel.onAction(Action.RequestDismissNote)
         assertTrue(assertNotNull(state.noteDraft).showsDiscardConfirmation)
@@ -1101,7 +1127,7 @@ class BibleReaderViewModelNotesTests {
         val response = CompletableDeferred<Unit>()
         updateNote = { response.await() }
         editSavedNote()
-        updateNote("Changed", isPublic = true, hexColor = "FFEC5B")
+        editFields("Changed", isPublic = true, hexColor = "FFEC5B")
         viewModel.onAction(Action.SaveNote)
 
         viewModel.onAction(Action.RequestNoteBack)
@@ -1135,7 +1161,7 @@ class BibleReaderViewModelNotesTests {
     fun `confirming discard does nothing while a delete is in flight`() {
         val response = CompletableDeferred<Unit>()
         editSavedNote()
-        updateNote("Changed", isPublic = true, hexColor = "FFEC5B")
+        editFields("Changed", isPublic = true, hexColor = "FFEC5B")
         viewModel.onAction(Action.RequestDismissNote)
         deleteNote = { response.await() }
         viewModel.onAction(Action.DeleteSavedNote(savedNote))
@@ -1153,20 +1179,20 @@ class BibleReaderViewModelNotesTests {
         editSavedNote()
         assertFalse(assertNotNull(state.noteDraft).isTextKeptOnDelete)
 
-        updateNote("Born again", isPublic = false, hexColor = null)
+        editFields("Born again", isPublic = false, hexColor = null)
         assertFalse(assertNotNull(state.noteDraft).isTextKeptOnDelete)
 
-        updateNote("", isPublic = false, hexColor = null)
+        editFields("", isPublic = false, hexColor = null)
         assertFalse(assertNotNull(state.noteDraft).isTextKeptOnDelete)
 
-        updateNote("Changed", isPublic = false, hexColor = null)
+        editFields("Changed", isPublic = false, hexColor = null)
         assertTrue(assertNotNull(state.noteDraft).isTextKeptOnDelete)
 
         viewModel.onAction(Action.RequestNoteBack)
         viewModel.onAction(Action.ConfirmDiscardNote)
         assertFalse(assertNotNull(state.noteDraft).isTextKeptOnDelete)
 
-        updateNote("Typed", isPublic = false, hexColor = null)
+        editFields("Typed", isPublic = false, hexColor = null)
         assertTrue(assertNotNull(state.noteDraft).isTextKeptOnDelete)
     }
 
@@ -1185,7 +1211,7 @@ class BibleReaderViewModelNotesTests {
     @Test
     fun `deleting an edit opened from the list keeps typed text in the composer`() {
         editFromList()
-        updateNote("Changed", isPublic = true, hexColor = "FFEC5B")
+        editFields("Changed", isPublic = true, hexColor = "FFEC5B")
 
         viewModel.onAction(Action.DeleteSavedNote(savedNote))
 
@@ -1327,7 +1353,7 @@ class BibleReaderViewModelNotesTests {
     fun `an edit from the list to a note deleted elsewhere becomes a new note in the composer`() {
         updateNote = { throw mockk<YouVersionNetworkException> { every { statusCode } returns 404 } }
         editFromList()
-        updateNote("Born of the Spirit", isPublic = true, hexColor = "FFEC5B")
+        editFields("Born of the Spirit", isPublic = true, hexColor = "FFEC5B")
 
         viewModel.onAction(Action.SaveNote)
 
@@ -1341,7 +1367,7 @@ class BibleReaderViewModelNotesTests {
         load(savedNote, otherNote)
         viewModel.onAction(Action.ShowSavedNotes(verse1))
         viewModel.onAction(Action.EditSavedNote(savedNote))
-        updateNote("Kept text", isPublic = true, hexColor = "FFEC5B")
+        editFields("Kept text", isPublic = true, hexColor = "FFEC5B")
 
         viewModel.onAction(Action.DeleteSavedNote(savedNote))
 
@@ -1365,7 +1391,7 @@ class BibleReaderViewModelNotesTests {
         viewModel.onAction(Action.ShowSavedNotes(verse1))
         hasWriteNotes = true
         viewModel.onAction(Action.EditSavedNote(emptyNote))
-        updateNote(content = "", isPublic = false, hexColor = null)
+        editFields(content = "", isPublic = false, hexColor = null)
 
         updateNote = { throw mockk<YouVersionNetworkException> { every { statusCode } returns 404 } }
         viewModel.onAction(Action.SaveNote)
