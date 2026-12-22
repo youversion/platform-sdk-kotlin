@@ -177,8 +177,8 @@ internal class BibleReaderViewModel(
     /**
      * Lists the loaded notes touching the open draft's passage below it whenever the notes load or the draft changes.
      * Notes loaded for another session or chapter, or not loaded at all, leave the list as it is, so a failed load or
-     * a version switch never empties it. A list of saved notes left empty closes once the notes have caught up with
-     * every note change, through [closingSettledEmptySavedNotes].
+     * a version switch never empties it. A list of saved notes left empty closes, or shows an error, once the notes
+     * have caught up with every note change, through [settlingEmptySavedNotes].
      */
     private fun observeNoteDraftSavedNotes() {
         _state
@@ -199,26 +199,24 @@ internal class BibleReaderViewModel(
                         } else {
                             state.copy(noteDraft = draft.listing(notes.notes(draft.references)))
                         }
-                    listed.closingSettledEmptySavedNotes()
+                    listed.settlingEmptySavedNotes()
                 }
             }.launchIn(viewModelScope)
     }
 
     /**
-     * This state with the sheet closed and the selection cleared when it lists saved notes, none are left, nothing is
-     * in flight, no save or delete error is showing, and the loaded notes reflect every note change, or are not loaded
-     * or are for another chapter, so no refresh will list more. Until then the empty list stays open; after the reader
-     * dismisses the error, an empty settled list closes.
+     * This state once its open sheet lists saved notes, none are left, nothing is in flight, no save or delete error is
+     * showing, and the notes have caught up with every note change. The sheet closes and the selection clears, unless
+     * the load that caught up failed: then it stays open with an error, since the server may still have notes to list.
+     * Notes that are not loaded or are for another chapter have nothing more to list, so the sheet closes too.
      */
-    private fun State.closingSettledEmptySavedNotes(): State {
+    private fun State.settlingEmptySavedNotes(): State {
         val draft = noteDraft
-        if (draft == null || !draft.showsSavedNotesProgress || draft.isBusy || draft.showsSaveError) return this
-        val notes = chapterNotes
-        val isSettled =
-            notes == null ||
-                !draft.references.all(notes.chapter::contains) ||
-                notes.changeCount == NoteChanges.changeCount.value
-        if (!isSettled) return this
+        if (draft == null || !draft.isSavedNotesListEmpty || draft.isBusy || draft.showsSaveError) return this
+        val notes = chapterNotes?.takeIf { draft.references.all(it.chapter::contains) }
+        val isSettled = notes == null || notes.changeCount == NoteChanges.changeCount.value
+        val hasLoadFailed = isSettled && notes?.hasLoadFailed == true
+        if (!isSettled || hasLoadFailed) return copy(noteDraft = draft.copy(hasSavedNotesLoadFailed = hasLoadFailed))
         return copy(noteDraft = null, selectedVerses = emptySet(), showsVerseActionSheet = false)
     }
 
@@ -971,7 +969,7 @@ internal class BibleReaderViewModel(
         }
     }
 
-    /** Whether the reader can write notes now or can sign in to, as [State.showsSaveAction] tells the sheet. */
+    /** Whether the reader can write notes now, or can sign in to, as [State.showsSaveAction] tells the sheet. */
     private fun canChangeSavedNotes(): Boolean = (isSignedIn() && hasWriteNotesPermission()) || isSignInEnabled()
 
     /**

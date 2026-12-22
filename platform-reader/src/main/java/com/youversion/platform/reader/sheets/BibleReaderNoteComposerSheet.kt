@@ -80,10 +80,12 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -114,10 +116,11 @@ private val noteTimeRegex =
  *
  * The composer shows the passage, a Private/Public control, a text field, the highlight colors in palette order, and
  * Cancel and Save. The list of saved notes shows the passage and Close. Both list the notes already saved on the
- * passage, each titled with the passage [noteReferenceTitle] gives for its attachment; the list alone shows a progress
- * indicator while it is empty. Tapping a saved note calls [onEditSavedNote] to edit it, after the reader confirms
- * replacing any unsaved changes. Swiping a saved note toward the start, or its accessibility action, calls
- * [onDeleteSavedNote] once the reader confirms. Without [areSavedNotesInteractive], saved notes can only be read.
+ * passage, each titled with the passage [noteReferenceTitle] gives for its attachment; while it is empty, the list
+ * alone shows a progress indicator, or an error once the notes could not be refreshed. Tapping a saved note calls
+ * [onEditSavedNote] to edit it, after the reader confirms replacing any unsaved changes. Swiping a saved note toward
+ * the start, or its accessibility action, calls [onDeleteSavedNote] once the reader confirms. Without
+ * [hasSavedNoteActions], saved notes can only be read.
  *
  * The edit view shows Back, Close, the note's passage and Private/Public control, its text, the highlight colors, and
  * Delete and Save. Back and system Back call [onBack]; Delete, offered while the note is still listed, asks before it
@@ -130,7 +133,7 @@ private val noteTimeRegex =
 @Composable
 internal fun BibleReaderNoteComposerSheet(
     draft: NoteDraft,
-    areSavedNotesInteractive: Boolean,
+    hasSavedNoteActions: Boolean,
     noteReferenceTitle: (List<BibleReference>) -> String,
     onUpdate: (content: String, isPublic: Boolean, hexColor: String?) -> Unit,
     onSave: () -> Unit,
@@ -158,6 +161,9 @@ internal fun BibleReaderNoteComposerSheet(
         )
     var noteToEdit by remember { mutableStateOf<Note?>(null) }
     var noteToDelete by remember { mutableStateOf<Note?>(null) }
+    LaunchedEffect(noteToDelete, draft.savedNotes) {
+        if (noteToDelete?.let(draft::isListed) == false) noteToDelete = null
+    }
     LaunchedEffect(draft.showsDiscardConfirmation) {
         if (!draft.showsDiscardConfirmation && !sheetState.isVisible) {
             sheetState.show()
@@ -228,6 +234,13 @@ internal fun BibleReaderNoteComposerSheet(
                                 .testTag("saved_notes_progress"),
                     )
                 }
+                if (shown.showsSavedNotesError) {
+                    Text(
+                        text = stringResource(UiR.string.generic_request_error_body),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+                    )
+                }
                 if (shown.showsSavedNotes) {
                     if (shown.view == NoteView.COMPOSER) {
                         Text(
@@ -243,7 +256,7 @@ internal fun BibleReaderNoteComposerSheet(
                                 note = note,
                                 referenceTitle = noteReferenceTitle(note.references.orEmpty()),
                                 isEnabled = isEnabled,
-                                isInteractive = areSavedNotesInteractive,
+                                isInteractive = hasSavedNoteActions,
                                 onClick = {
                                     if (shown.hasChanges) noteToEdit = note else onEditSavedNote(note)
                                 },
@@ -269,7 +282,7 @@ internal fun BibleReaderNoteComposerSheet(
         )
     }
 
-    noteToDelete?.takeIf(draft::isListed)?.let { note ->
+    noteToDelete?.let { note ->
         ConfirmationDialog(
             title = stringResource(UiR.string.notes_delete_title),
             message =
@@ -682,7 +695,7 @@ private fun NoteTextField(
 /**
  * A saved note that opens for editing when tapped, and asks to be deleted when swiped toward the start or through its
  * accessibility action. The swipe springs back, since the note stays until the deletion succeeds. When it is not
- * [isInteractive], it can only be read. [isEnabled] is false while the sheet is busy.
+ * [isInteractive], it can only be read. [isEnabled] is false while the sheet is busy or changing views.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

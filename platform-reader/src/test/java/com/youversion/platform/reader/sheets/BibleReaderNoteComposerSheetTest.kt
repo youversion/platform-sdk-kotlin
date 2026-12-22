@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -133,13 +134,13 @@ class BibleReaderNoteComposerSheetTest {
         return frames + measure()
     }
 
-    private fun renderComposer(areSavedNotesInteractive: Boolean = true) {
+    private fun renderComposer(hasSavedNoteActions: Boolean = true) {
         composeTestRule.setContent {
             BibleReaderMaterialTheme {
                 draft?.let { current ->
                     BibleReaderNoteComposerSheet(
                         draft = current,
-                        areSavedNotesInteractive = areSavedNotesInteractive,
+                        hasSavedNoteActions = hasSavedNoteActions,
                         noteReferenceTitle = { references -> if (references.size == 1) "John 3:16-17" else "?" },
                         onUpdate = { content, isPublic, hexColor ->
                             draft = current.edited(content, isPublic, hexColor)
@@ -693,7 +694,7 @@ class BibleReaderNoteComposerSheetTest {
     @Test
     fun `a list-only reader sees saved notes that cannot be opened, swiped or deleted`() {
         draft = draft?.copy(isSavedNotesOnly = true)
-        renderComposer(areSavedNotesInteractive = false)
+        renderComposer(hasSavedNoteActions = false)
 
         val card = composeTestRule.onNodeWithTag("saved_note_card")
         card.assertIsDisplayed()
@@ -717,7 +718,12 @@ class BibleReaderNoteComposerSheetTest {
         renderComposer()
         composeTestRule.onNodeWithTag("saved_note_card").performTouchInput { swipeLeft() }
         composeTestRule.onNodeWithText("Delete saved note?").assertIsDisplayed()
+        val savedNotes = assertNotNull(draft).savedNotes
         draft = draft?.copy(savedNotes = emptyList())
+        composeTestRule.onNodeWithText("Delete saved note?").assertDoesNotExist()
+
+        draft = draft?.copy(savedNotes = savedNotes)
+        composeTestRule.onNodeWithTag("saved_note_card").assertIsDisplayed()
         composeTestRule.onNodeWithText("Delete saved note?").assertDoesNotExist()
     }
 
@@ -749,17 +755,40 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     @Test
-    fun `an edit's colors wrap on a narrow screen`() {
+    fun `an emptied list that could not refresh shows an error instead of a progress indicator`() {
+        draft = draft?.copy(isSavedNotesOnly = true, savedNotes = emptyList(), hasSavedNotesLoadFailed = true)
+        renderComposer()
+
+        composeTestRule.onNodeWithTag("saved_notes_progress").assertDoesNotExist()
+        composeTestRule
+            .onNodeWithText("This request can’t be completed right now.")
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Assertive))
+        composeTestRule.onNodeWithContentDescription("Close").performClick()
+        assertNull(draft)
+    }
+
+    @Test
+    fun `an edit's colors wrap on a narrow screen with full-size touch targets that do not overlap`() {
         editSavedNote()
         renderComposer()
 
         val sheetBounds = composeTestRule.onNodeWithTag("note_composer_sheet").fetchSemanticsNode().boundsInRoot
-        val swatchPx = with(composeTestRule.density) { 36.dp.toPx() }
-        HighlightColor.entries.forEach { color ->
-            val swatchBounds =
-                composeTestRule.onNodeWithContentDescription(color.name.lowercase()).fetchSemanticsNode().boundsInRoot
-            assertTrue(swatchBounds.right <= sheetBounds.right, "${color.name} ends at ${swatchBounds.right}")
-            assertTrue(swatchBounds.width >= swatchPx - 1f, "${color.name} is ${swatchBounds.width} wide")
+        val minimumTouchPx = with(composeTestRule.density) { 48.dp.toPx() }
+        val touches =
+            HighlightColor.entries.map { color ->
+                val swatch =
+                    composeTestRule.onNodeWithContentDescription(color.name.lowercase()).fetchSemanticsNode()
+                val touch = swatch.touchBoundsInRoot
+                assertTrue(swatch.boundsInRoot.right <= sheetBounds.right, "${color.name} ${swatch.boundsInRoot}")
+                assertTrue(
+                    touch.width >= minimumTouchPx - 1f && touch.height >= minimumTouchPx - 1f,
+                    "${color.name} $touch",
+                )
+                touch.deflate(1f)
+            }
+        touches.forEachIndexed { index, touch ->
+            assertTrue(touches.drop(index + 1).none(touch::overlaps), "swatch $index overlaps another")
         }
     }
 

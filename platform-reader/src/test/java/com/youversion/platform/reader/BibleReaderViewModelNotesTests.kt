@@ -137,8 +137,16 @@ class BibleReaderViewModelNotesTests {
         sessionId: String? = "user:a",
         chapter: BibleReference = this.chapter,
         changeCount: Int = NoteChanges.changeCount.value,
+        hasLoadFailed: Boolean = false,
     ) {
-        loadedNotes.value = BibleChapterNotes(chapter, sessionId, notes.toList(), changeCount = changeCount)
+        loadedNotes.value =
+            BibleChapterNotes(
+                chapter,
+                sessionId,
+                notes.toList(),
+                changeCount = changeCount,
+                hasLoadFailed = hasLoadFailed,
+            )
     }
 
     private fun select(vararg references: BibleReference) {
@@ -1191,15 +1199,22 @@ class BibleReaderViewModelNotesTests {
     }
 
     @Test
-    fun `an emptied list closes once a refresh that failed reports the change it tried`() {
+    fun `an emptied list shows an error once its refresh fails, and recovers with the next one`() {
         deleteNote = { NoteChanges.notifyChanged() }
         editFromList(savedNote)
-        val changesBefore = NoteChanges.changeCount.value
         viewModel.onAction(Action.DeleteSavedNote(savedNote))
-        assertNotNull(state.noteDraft)
+        assertTrue(assertNotNull(state.noteDraft).showsSavedNotesProgress)
 
-        load(savedNote, changeCount = changesBefore + 1)
+        load(savedNote, hasLoadFailed = true)
 
+        val failed = assertNotNull(state.noteDraft)
+        assertTrue(failed.showsSavedNotesError)
+        assertFalse(failed.showsSavedNotesProgress)
+
+        load(savedNote, changeCount = NoteChanges.changeCount.value - 1, hasLoadFailed = true)
+        assertTrue(assertNotNull(state.noteDraft).showsSavedNotesProgress)
+
+        load(savedNote)
         assertNull(state.noteDraft)
     }
 
@@ -1312,6 +1327,19 @@ class BibleReaderViewModelNotesTests {
 
         viewModel.onAction(Action.DismissNoteSaveError)
         assertNull(state.noteDraft)
+    }
+
+    @Test
+    fun `a reader who can write notes edits and deletes saved notes with sign-in disabled`() {
+        isSignInEnabled = false
+        load(savedNote, otherNote)
+        viewModel.onAction(Action.ShowSavedNotes(verse1))
+
+        viewModel.onAction(Action.EditSavedNote(savedNote))
+        assertEquals(savedNote, assertNotNull(state.noteDraft).editingNote)
+
+        viewModel.onAction(Action.DeleteSavedNote(savedNote))
+        assertEquals(listOf("n1"), deletedIds)
     }
 
     @Test

@@ -269,12 +269,18 @@ class BibleChapterNotesRepositoryTests {
             assertEquals(4, assertNotNull(notes()).changeCount)
             reload.complete(PaginatedResponse(emptyList()))
             assertEquals(5, assertNotNull(notes()).changeCount)
+            assertFalse(assertNotNull(notes()).hasLoadFailed)
 
             api.page = { throw java.io.IOException("offline") }
             noteChangeCount.value++
             val failed = assertNotNull(notes())
             assertEquals(6, failed.changeCount)
+            assertTrue(failed.hasLoadFailed)
             assertTrue(failed.notes(verse(1)).isEmpty())
+
+            api.page = { PaginatedResponse(emptyList()) }
+            noteChangeCount.value++
+            assertFalse(assertNotNull(notes()).hasLoadFailed)
         }
 
     @Test
