@@ -685,6 +685,8 @@ class BibleReaderNoteComposerSheetTest {
             fields.map { it.config[SemanticsProperties.EditableText].text },
         )
         assertEquals(listOf(true, false), fields.map { SemanticsProperties.Disabled in it.config })
+        val saveButtons = composeTestRule.onAllNodesWithTag("note_save_button").fetchSemanticsNodes()
+        assertEquals(listOf(true, true), saveButtons.map { SemanticsProperties.Disabled in it.config })
         composeTestRule.mainClock.autoAdvance = true
         composeTestRule.waitForIdle()
         composeTestRule.onAllNodesWithTag("note_content_field").assertCountEquals(1)
