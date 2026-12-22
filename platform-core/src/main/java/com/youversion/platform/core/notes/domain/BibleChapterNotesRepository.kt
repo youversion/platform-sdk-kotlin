@@ -32,6 +32,8 @@ private const val NOTES_PAGE_SIZE = 99
  *
  * @property chapter The chapter the notes were loaded for.
  * @property sessionId The session the notes were loaded for.
+ * @property changeCount The [NoteChanges.changeCount] the latest load reflects, set whether that load succeeded or
+ *     failed, so a view can tell whether the notes have caught up with the note changes made so far.
  */
 @PlatformInternalApi
 public class BibleChapterNotes(
@@ -39,6 +41,7 @@ public class BibleChapterNotes(
     public val sessionId: String?,
     private val notes: List<Note>,
     private val highlights: List<BibleHighlight> = emptyList(),
+    public val changeCount: Int,
 ) {
     /** The notes attached to any verse [references] cover, each note once, newest first. */
     public fun notes(references: Collection<BibleReference>): List<Note> =
@@ -59,7 +62,8 @@ public class BibleChapterNotes(
         return chapter == other.chapter &&
             sessionId == other.sessionId &&
             notes == other.notes &&
-            highlights == other.highlights
+            highlights == other.highlights &&
+            changeCount == other.changeCount
     }
 
     override fun hashCode(): Int {
@@ -67,11 +71,13 @@ public class BibleChapterNotes(
         result = 31 * result + sessionId.hashCode()
         result = 31 * result + notes.hashCode()
         result = 31 * result + highlights.hashCode()
+        result = 31 * result + changeCount
         return result
     }
 
     override fun toString(): String =
-        "BibleChapterNotes(chapter=$chapter, sessionId=$sessionId, notes=$notes, highlights=$highlights)"
+        "BibleChapterNotes(chapter=$chapter, sessionId=$sessionId, notes=$notes, highlights=$highlights, " +
+            "changeCount=$changeCount)"
 }
 
 /**
@@ -108,8 +114,8 @@ public class BibleChapterNotesRepository internal constructor(
      * The notes in the chapter holding [reference], or `null` until every page of them has loaded for the current
      * session. Notes load only while a user is signed in and has granted
      * [READ_NOTES][YouVersionPermissions.READ_NOTES]. A refresh keeps the notes until it succeeds and a failed one
-     * leaves them as they were; signing out, another account signing in, or the server refusing access makes them
-     * `null`. Returning to the chapter this repository last loaded starts from those notes, so a failed reload keeps
+     * leaves them as they were, marked with the change count it tried to catch up with; signing out, another account
+     * signing in, or the server refusing access makes them `null`. Returning to the chapter this repository last loaded starts from those notes, so a failed reload keeps
      * them. A note change reported by [NoteChanges] reloads them and, with the highlights permission, the chapter's
      * highlights, since a note's color can set them.
      */
@@ -129,6 +135,7 @@ public class BibleChapterNotesRepository internal constructor(
                             } else {
                                 emptyList()
                             },
+                        changeCount = it.changeCount,
                     )
                 }
         }.distinctUntilChanged()
@@ -136,6 +143,7 @@ public class BibleChapterNotesRepository internal constructor(
 
     private fun loadedNotes(chapter: BibleReference): Flow<LoadedChapterNotes?> =
         channelFlow {
+            var current = lastLoaded?.takeIf { it.chapter == chapter }
             launch {
                 noteChangeCount.drop(1).collect {
                     if (configState.value.hasHighlightsAccess) reloadHighlights(chapter)
@@ -147,13 +155,21 @@ public class BibleChapterNotesRepository internal constructor(
                 .collectLatest { request ->
                     if (!request.hasReadAccess) {
                         lastLoaded = null
+                        current = null
                         send(null)
                         return@collectLatest
                     }
                     try {
                         hasValidToken()
-                        val loaded = LoadedChapterNotes(chapter, request.sessionId, notesApi.chapterNotes(chapter))
+                        val loaded =
+                            LoadedChapterNotes(
+                                chapter,
+                                request.sessionId,
+                                notesApi.chapterNotes(chapter),
+                                request.changeCount,
+                            )
                         lastLoaded = loaded
+                        current = loaded
                         send(loaded)
                     } catch (e: CancellationException) {
                         throw e
@@ -164,7 +180,14 @@ public class BibleChapterNotesRepository internal constructor(
                             reason == YouVersionNetworkException.Reason.MISSING_AUTHENTICATION
                         ) {
                             lastLoaded = null
+                            current = null
                             send(null)
+                        } else {
+                            current =
+                                current?.let {
+                                    LoadedChapterNotes(it.chapter, it.sessionId, it.notes, request.changeCount)
+                                }
+                            current?.let { send(it) }
                         }
                     }
                 }
@@ -180,6 +203,7 @@ public class BibleChapterNotesRepository internal constructor(
         val chapter: BibleReference,
         val sessionId: String?,
         val notes: List<Note>,
+        val changeCount: Int,
     )
 }
 

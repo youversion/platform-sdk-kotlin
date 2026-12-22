@@ -1,5 +1,6 @@
 package com.youversion.platform.reader.screens.bible
 
+import androidx.activity.ComponentDialog
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
@@ -88,6 +89,7 @@ import org.junit.runner.RunWith
 import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 import java.util.UUID
 import kotlin.math.absoluteValue
 import kotlin.test.assertEquals
@@ -1657,6 +1659,7 @@ class BibleScreenTest {
                         chapter = defaultReference,
                         sessionId = "session-a",
                         notes = listOf(note("first", 1), note("both", 1, 2), note("unrelated", 5)),
+                        changeCount = 0,
                     ),
             )
         }
@@ -1679,6 +1682,46 @@ class BibleScreenTest {
         } finally {
             cleanUpSignedInConfig()
         }
+    }
+
+    @Test
+    fun `an edited note's Back, system Back and Close reach the reader as Back and Close`() {
+        val note =
+            Note("n1", null, "Saved", null, listOf(verseReference(1)), null, null, NoteStatus.PRIVATE, null, null)
+        stateFlow.value =
+            BibleReaderViewModel.State(
+                bibleReference = defaultReference,
+                bibleVersion = testVersion,
+                noteDraft =
+                    NoteDraft(
+                        references = listOf(verseReference(1)),
+                        selection = setOf(verseReference(1)),
+                        referenceTitle = "Genesis 1:1",
+                        sessionId = "session-a",
+                        savedNotes = listOf(note),
+                    ).editing(note),
+            )
+        stubSuccessfulTextLoad()
+        composeTestRule.setContent {
+            BibleScreen(
+                viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
+                onReferencesClick = {},
+                onVersionsClick = {},
+                onFontsClick = {},
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Back").performClick()
+        composeTestRule.runOnUiThread {
+            (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Close").performClick()
+
+        verify(exactly = 2) { mockViewModel.onAction(BibleReaderViewModel.Action.RequestNoteBack) }
+        verify(exactly = 1) { mockViewModel.onAction(BibleReaderViewModel.Action.RequestDismissNote) }
     }
 
     @Test

@@ -23,9 +23,11 @@ import java.util.UUID
  * @property sessionId The session the draft belongs to, or `null` while signed out.
  * @property savedNotes The notes already attached to the passage, newest first, listed below the composer and kept in
  *     step with the notes the reader has loaded for it.
+ * @property isSavedNotesOnly Whether the sheet opened as the list of [savedNotes] with no composer, as it does for a
+ *     reader who cannot write notes. Editing a note from the list returns to the list.
  * @property forgottenNoteIds The ids of saved notes this draft learned are gone from the server, kept out of
  *     [savedNotes] even while the loaded notes still list them.
- * @property editingNote The saved note the composer is editing, or `null` while composing a new one. Its text,
+ * @property editingNote The saved note the sheet is editing, or `null` while composing a new one. Its text,
  *     visibility, and color are what [hasChanges] compares against.
  * @property content The note's text; empty saves the passage alone.
  * @property isPublic Whether anyone can see the note rather than only its author.
@@ -34,7 +36,8 @@ import java.util.UUID
  * @property isSaving Whether a save is in flight.
  * @property isDeleting Whether a saved note's deletion is in flight.
  * @property showsSaveError Whether the last save or deletion failed and the reader has yet to acknowledge it.
- * @property showsDiscardConfirmation Whether the reader is being asked to discard unsaved changes.
+ * @property pendingDismissal The way out of the sheet the reader asked for while they are asked to discard unsaved
+ *     changes, or `null` while they are not asked.
  */
 internal data class NoteDraft(
     val references: List<BibleReference>,
@@ -42,6 +45,7 @@ internal data class NoteDraft(
     val referenceTitle: String,
     val sessionId: String?,
     val savedNotes: List<Note> = emptyList(),
+    val isSavedNotesOnly: Boolean = false,
     val forgottenNoteIds: Set<String> = emptySet(),
     val editingNote: Note? = null,
     val content: String = "",
@@ -51,8 +55,44 @@ internal data class NoteDraft(
     val isSaving: Boolean = false,
     val isDeleting: Boolean = false,
     val showsSaveError: Boolean = false,
-    val showsDiscardConfirmation: Boolean = false,
+    val pendingDismissal: NoteDismissal? = null,
 ) {
+    /** What the sheet shows: [NoteView.EDIT] while a saved note is edited, otherwise the list or the composer. */
+    val view: NoteView
+        get() =
+            when {
+                editingNote != null -> NoteView.EDIT
+                isSavedNotesOnly -> NoteView.SAVED_NOTES
+                else -> NoteView.COMPOSER
+            }
+
+    /** Whether the reader is being asked to discard unsaved changes. */
+    val showsDiscardConfirmation: Boolean
+        get() = pendingDismissal != null
+
+    /** Whether the edited note can be deleted: it is still among [savedNotes]. */
+    val isEditingNoteDeletable: Boolean
+        get() = editingNote?.let { editing -> savedNotes.any { it.id == editing.id } } == true
+
+    /**
+     * Whether deleting the note this view offers, the edited note while editing and a listed note otherwise, keeps
+     * text the reader typed for a new note, as [deleting] does.
+     */
+    val isTextKeptOnDelete: Boolean
+        get() = content.isNotEmpty() && hasTextChanges
+
+    /** Whether the saved notes are listed: in the composer or the list, while there are any. */
+    val showsSavedNotes: Boolean
+        get() = view != NoteView.EDIT && savedNotes.isNotEmpty()
+
+    /** The edited note's passage, or `null` when no note is edited or its passage cannot be read. */
+    val editingReferences: List<BibleReference>?
+        get() = editingNote?.references?.takeIf { it.isNotEmpty() }
+
+    /** Whether the list of saved notes is shown empty, waiting for the notes to refresh. */
+    val showsSavedNotesProgress: Boolean
+        get() = view == NoteView.SAVED_NOTES && savedNotes.isEmpty()
+
     /** Whether a save or deletion is in flight. */
     val isBusy: Boolean
         get() = isSaving || isDeleting
@@ -74,18 +114,28 @@ internal data class NoteDraft(
         get() = hasTextChanges || hasVisibilityChanges || hasColorChanges
 
     /**
-     * Whether Save can run: always for a new note, which may save the passage alone, and for a saved note only once a
-     * field changed, without emptying text the server requires.
+     * Whether Save can run: always for a new note in the composer, which may save the passage alone, never for the
+     * list of saved notes, and for a saved note only once a field changed, without emptying text the server requires.
      */
     val isSaveAllowed: Boolean
-        get() = !isBusy && (editingNote == null || (hasChanges && (content.isNotEmpty() || !hasTextChanges)))
+        get() =
+            !isBusy &&
+                when (view) {
+                    NoteView.COMPOSER -> true
+                    NoteView.SAVED_NOTES -> false
+                    NoteView.EDIT -> hasChanges && (content.isNotEmpty() || !hasTextChanges)
+                }
 
     private val status: NoteStatus
         get() = if (isPublic) NoteStatus.PUBLIC else NoteStatus.PRIVATE
 
+    /** Whether the note's color is [hexColor], however either is spelled. */
+    fun hasColor(hexColor: String): Boolean = this.hexColor?.let(::highlightRgbOrNull) == highlightRgbOrNull(hexColor)
+
     /**
      * This draft with the given note fields, under a new [requestId] when any of them changed. A color that matches
-     * [editingNote]'s keeps its saved spelling, so choosing it again is not a change.
+     * [editingNote]'s keeps its saved spelling, so choosing it again is not a change. The list of saved notes has no
+     * fields, so it stays as it is.
      */
     fun edited(
         content: String = this.content,
@@ -101,7 +151,11 @@ internal data class NoteDraft(
             } else {
                 hexColor
             }
-        if (content == this.content && isPublic == this.isPublic && color == this.hexColor) return this
+        if (view == NoteView.SAVED_NOTES ||
+            (content == this.content && isPublic == this.isPublic && color == this.hexColor)
+        ) {
+            return this
+        }
         return copy(
             content = content,
             isPublic = isPublic,
@@ -136,6 +190,20 @@ internal data class NoteDraft(
             status = status.takeIf { hasVisibilityChanges },
         )
 
+    /**
+     * This draft back where [editingNote] was opened from: an empty new note on [references] in the composer, or the
+     * list of [savedNotes] when [isSavedNotesOnly].
+     */
+    fun leavingEdit(): NoteDraft =
+        copy(
+            editingNote = null,
+            content = "",
+            isPublic = false,
+            hexColor = null,
+            requestId = UUID.randomUUID().toString(),
+            pendingDismissal = null,
+        )
+
     /** This draft editing [note], with its text, visibility, and color loaded and any unsaved changes replaced. */
     fun editing(note: Note): NoteDraft =
         copy(
@@ -147,16 +215,19 @@ internal data class NoteDraft(
 
     /**
      * This draft once the reader deletes [note]: as [forgetting] it, but when it was being edited, only the fields the
-     * reader changed are kept for the new note and the rest are emptied, so the deleted note is not saved again.
+     * reader changed are kept for the new note and the rest are emptied, so the deleted note is not saved again. With
+     * nothing kept, it returns to where the note was opened from, as [leavingEdit] does.
      */
     fun deleting(note: Note): NoteDraft {
         val remaining = forgetting(note)
         if (editingNote?.id != note.id) return remaining
-        return remaining.copy(
-            content = if (hasTextChanges) content else "",
-            isPublic = hasVisibilityChanges && isPublic,
-            hexColor = if (hasColorChanges) hexColor else null,
-        )
+        return remaining
+            .copy(
+                content = if (hasTextChanges) content else "",
+                isPublic = hasVisibilityChanges && isPublic,
+                hexColor = if (hasColorChanges) hexColor else null,
+                isSavedNotesOnly = isSavedNotesOnly,
+            ).composingWhenChanged()
     }
 
     /** This draft listing [notes] below it, leaving out the ones it learned are gone from the server. */
@@ -164,8 +235,8 @@ internal data class NoteDraft(
 
     /**
      * This draft once [note] is gone from the server: gone from [savedNotes], and no longer edited. When it was being
-     * edited, every field is kept for a new note, under a new [requestId] so an earlier create that may have reached
-     * the server is not reused.
+     * edited, every field is kept for a new note in the composer, under a new [requestId] so an earlier create that may
+     * have reached the server is not reused.
      */
     fun forgetting(note: Note): NoteDraft {
         val remaining =
@@ -174,6 +245,29 @@ internal data class NoteDraft(
                 forgottenNoteIds = forgottenNoteIds + note.id,
             )
         if (editingNote?.id != note.id) return remaining
-        return remaining.copy(editingNote = null, requestId = UUID.randomUUID().toString())
+        return remaining.copy(editingNote = null, requestId = UUID.randomUUID().toString()).composingWhenChanged()
     }
+
+    private fun composingWhenChanged(): NoteDraft = if (hasChanges) copy(isSavedNotesOnly = false) else this
+}
+
+/** What the notes sheet shows for a [NoteDraft]. */
+internal enum class NoteView {
+    /** A new note's fields, with the saved notes on its passage listed below. */
+    COMPOSER,
+
+    /** Only the saved notes on the passage, for a reader who opened them without composing. */
+    SAVED_NOTES,
+
+    /** A saved note's fields, with Back, Close, Delete and Save. */
+    EDIT,
+}
+
+/** A way out of the notes sheet the reader asked for. */
+internal enum class NoteDismissal {
+    /** Back from editing a saved note to where it was opened from. */
+    BACK,
+
+    /** Close the sheet. */
+    CLOSE,
 }
