@@ -16,6 +16,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -78,10 +79,16 @@ class SwipeToDeleteRowTest {
     fun `a quick flick opens the row the whole way`() {
         renderRow()
 
+        val touchSlop =
+            composeTestRule
+                .onRoot()
+                .fetchSemanticsNode()
+                .layoutInfo.viewConfiguration.touchSlop
+        val travel = dp(SWIPE_ACTION_WIDTH / 2f - 10f)
         composeTestRule.onNodeWithTag("row").performTouchInput {
             down(center)
-            moveBy(Offset(-dp(20f), 0f))
-            moveBy(Offset(-dp(30f), 0f), delayMillis = 4)
+            moveBy(Offset(-touchSlop, 0f))
+            repeat(5) { moveBy(Offset(-travel / 5f, 0f), delayMillis = 4) }
             up()
         }
         composeTestRule.waitForIdle()

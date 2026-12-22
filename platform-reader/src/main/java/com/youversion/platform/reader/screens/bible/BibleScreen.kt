@@ -681,10 +681,14 @@ internal fun BibleScreen(
                                 draft = draft,
                                 hasSavedNoteActions = state.showsSaveAction,
                                 noteReferenceTitle = state::noteReferenceTitle,
-                                onUpdate = { content, isPublic, hexColor ->
-                                    viewModel.onAction(
-                                        BibleReaderViewModel.Action.UpdateNote(content, isPublic, hexColor),
-                                    )
+                                onContentChange = {
+                                    viewModel.onAction(BibleReaderViewModel.Action.UpdateNoteContent(it))
+                                },
+                                onVisibilityChange = {
+                                    viewModel.onAction(BibleReaderViewModel.Action.UpdateNoteVisibility(it))
+                                },
+                                onColorChange = {
+                                    viewModel.onAction(BibleReaderViewModel.Action.UpdateNoteColor(it))
                                 },
                                 onSave = { viewModel.onAction(BibleReaderViewModel.Action.SaveNote) },
                                 onEditSavedNote = { viewModel.onAction(BibleReaderViewModel.Action.EditSavedNote(it)) },

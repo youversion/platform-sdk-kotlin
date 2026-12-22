@@ -22,8 +22,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -105,6 +106,11 @@ private val EditEnterRise = 8.dp
  *
  * Swiping the sheet away, system Back outside the edit view, Close, and Cancel call [onDismissRequest] rather than
  * closing it, so the reader is asked before unsaved changes are lost; the sheet closes once the draft is gone.
+ *
+ * Each field reports only its own change, so changes made before the sheet redraws cannot undo one another: the text
+ * through [onContentChange] as the reader types, the visibility the reader chose through [onVisibilityChange], and the
+ * color through [onColorChange]. Each opening of a saved note, and the view the reader leaves it for, is a new view,
+ * as [NoteDraft.editingCount] counts them, so it never shows text from a view of the same kind that is still leaving.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -112,7 +118,9 @@ internal fun BibleReaderNoteComposerSheet(
     draft: NoteDraft,
     hasSavedNoteActions: Boolean,
     noteReferenceTitle: (List<BibleReference>) -> String,
-    onUpdate: (content: String, isPublic: Boolean, hexColor: String?) -> Unit,
+    onContentChange: (String) -> Unit,
+    onVisibilityChange: (isPublic: Boolean) -> Unit,
+    onColorChange: (hexColor: String?) -> Unit,
     onSave: () -> Unit,
     onEditSavedNote: (Note) -> Unit,
     onDeleteSavedNote: (Note) -> Unit,
@@ -160,7 +168,7 @@ internal fun BibleReaderNoteComposerSheet(
         BackHandler(enabled = draft.view == NoteView.EDIT, onBack = onBack)
         AnimatedContent(
             targetState = draft,
-            contentKey = { it.view to it.editingNote?.id },
+            contentKey = { it.view to it.editingCount },
             transitionSpec = { noteSheetViewTransform() },
             label = "note_sheet_view",
         ) { shown ->
@@ -185,6 +193,7 @@ internal fun BibleReaderNoteComposerSheet(
                     modifier =
                         Modifier
                             .weight(1f, fill = false)
+                            .fillMaxWidth()
                             .then(
                                 if (shown.view == NoteView.EDIT) {
                                     Modifier.animateEnterExit(
@@ -210,12 +219,13 @@ internal fun BibleReaderNoteComposerSheet(
                             referenceTitle = shown.referenceTitle,
                             isPublic = shown.isPublic,
                             isEnabled = isEnabled,
-                            onToggleVisibility = { onUpdate(shown.content, !shown.isPublic, shown.hexColor) },
+                            onToggleVisibility = { onVisibilityChange(!shown.isPublic) },
                         )
                         NoteComposer(
                             draft = shown,
                             isEnabled = isEnabled,
-                            onUpdate = onUpdate,
+                            onContentChange = onContentChange,
+                            onColorChange = onColorChange,
                             onSave = onSave,
                             onCancel = onDismissRequest,
                         )
@@ -226,7 +236,9 @@ internal fun BibleReaderNoteComposerSheet(
                                 shown.editingReferences?.let(noteReferenceTitle) ?: shown.referenceTitle,
                             isEnabled = isEnabled,
                             isSettled = transition.currentState == EnterExitState.Visible,
-                            onUpdate = onUpdate,
+                            onContentChange = onContentChange,
+                            onVisibilityChange = onVisibilityChange,
+                            onColorChange = onColorChange,
                             onSave = onSave,
                             onDelete = { noteToDelete = shown.editingNote },
                         )
@@ -383,7 +395,8 @@ private fun NoteComposerHeader(
 private fun NoteComposer(
     draft: NoteDraft,
     isEnabled: Boolean,
-    onUpdate: (content: String, isPublic: Boolean, hexColor: String?) -> Unit,
+    onContentChange: (String) -> Unit,
+    onColorChange: (hexColor: String?) -> Unit,
     onSave: () -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -396,13 +409,13 @@ private fun NoteComposer(
             isEnabled = isEnabled,
             fontSize = 13.sp,
             lineHeight = 16.sp,
-            onContentChange = { onUpdate(it, draft.isPublic, draft.hexColor) },
+            onContentChange = onContentChange,
         )
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()).alpha(if (isEnabled) 1f else 0.5f),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            NoteColorSwatches(draft = draft, isEnabled = isEnabled, onUpdate = onUpdate)
+            NoteColorSwatches(draft = draft, isEnabled = isEnabled, onColorChange = onColorChange)
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) {
             TextButton(
@@ -468,7 +481,9 @@ private fun NoteEditor(
     referenceTitle: String,
     isEnabled: Boolean,
     isSettled: Boolean,
-    onUpdate: (content: String, isPublic: Boolean, hexColor: String?) -> Unit,
+    onContentChange: (String) -> Unit,
+    onVisibilityChange: (isPublic: Boolean) -> Unit,
+    onColorChange: (hexColor: String?) -> Unit,
     onSave: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -501,7 +516,7 @@ private fun NoteEditor(
                 NoteVisibilityPill(
                     isPublic = draft.isPublic,
                     isEnabled = isEnabled,
-                    onToggle = { onUpdate(draft.content, !draft.isPublic, draft.hexColor) },
+                    onToggle = { onVisibilityChange(!draft.isPublic) },
                 )
             }
             NoteTextField(
@@ -509,7 +524,7 @@ private fun NoteEditor(
                 isEnabled = isEnabled,
                 fontSize = 16.sp,
                 lineHeight = 20.sp,
-                onContentChange = { onUpdate(it, draft.isPublic, draft.hexColor) },
+                onContentChange = onContentChange,
                 modifier = Modifier.focusRequester(focusRequester),
             )
             FlowRow(
@@ -517,7 +532,7 @@ private fun NoteEditor(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.alpha(if (isEnabled) 1f else 0.5f),
             ) {
-                NoteColorSwatches(draft = draft, isEnabled = isEnabled, onUpdate = onUpdate)
+                NoteColorSwatches(draft = draft, isEnabled = isEnabled, onColorChange = onColorChange)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -617,7 +632,7 @@ private fun NoteSaveButton(
 private fun NoteColorSwatches(
     draft: NoteDraft,
     isEnabled: Boolean,
-    onUpdate: (content: String, isPublic: Boolean, hexColor: String?) -> Unit,
+    onColorChange: (hexColor: String?) -> Unit,
 ) {
     HighlightColor.entries.forEach { highlightColor ->
         val isSelected = draft.hasColor(highlightColor.hexColor)
@@ -626,7 +641,7 @@ private fun NoteColorSwatches(
             contentDescription = stringResource(highlightColor.nameResId),
             onClick = {
                 if (isEnabled) {
-                    onUpdate(draft.content, draft.isPublic, highlightColor.hexColor.takeUnless { isSelected })
+                    onColorChange(highlightColor.hexColor.takeUnless { isSelected })
                 }
             },
         )
@@ -662,8 +677,14 @@ private fun ConfirmationDialog(
 
 /**
  * A note's text field, starting from [initialContent] with the cursor at its end and reporting its text through
- * [onContentChange] whenever it changes, undo included. It is at most six lines tall before it scrolls, and is labeled
- * and shown empty with its placeholder.
+ * [onContentChange]: at once as the reader types, so Save, Close or Back right after typing sees the new text, and,
+ * while [isEnabled], whenever the text changes in any other way, as a keyboard's undo does. Once enabled again, as
+ * after a failed save, it reports its text again. It is at most six lines tall before it scrolls, and is labeled and
+ * shown empty with its placeholder.
+ *
+ * The field does not save its own copy of the text: the draft that [initialContent] comes from already survives
+ * recreation, and a saved copy could be restored into a different draft, even another account's, once the draft it
+ * came from is gone.
  */
 @Composable
 private fun NoteTextField(
@@ -682,14 +703,16 @@ private fun NoteTextField(
             color = MaterialTheme.colorScheme.onBackground,
         )
     val label = stringResource(UiR.string.notes_placeholder)
-    val state = rememberTextFieldState(initialContent, TextRange(initialContent.length))
+    val state = remember { TextFieldState(initialContent, TextRange(initialContent.length)) }
     val currentOnContentChange by rememberUpdatedState(onContentChange)
-    LaunchedEffect(state) {
-        snapshotFlow { state.text.toString() }.collect { currentOnContentChange(it) }
+    val reportsTyping = remember { InputTransformation { currentOnContentChange(toString()) } }
+    LaunchedEffect(state, isEnabled) {
+        if (isEnabled) snapshotFlow { state.text.toString() }.collect { currentOnContentChange(it) }
     }
     BasicTextField(
         state = state,
         enabled = isEnabled,
+        inputTransformation = reportsTyping,
         textStyle = textStyle,
         cursorBrush = SolidColor(MaterialTheme.colorScheme.onBackground),
         lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = NOTE_TEXT_MAX_LINES),

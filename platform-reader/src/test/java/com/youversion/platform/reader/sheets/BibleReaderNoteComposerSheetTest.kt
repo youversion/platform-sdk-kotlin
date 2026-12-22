@@ -3,6 +3,7 @@ package com.youversion.platform.reader.sheets
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentDialog
 import androidx.compose.animation.core.CubicBezierEasing
@@ -23,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.NativeKeyEvent
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -65,6 +67,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleRegistry
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.di.PlatformInternalApi
 import com.youversion.platform.core.notes.models.Note
@@ -89,6 +98,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+private const val SAVED_STATE_HOST_ID = 4242
+
 @OptIn(PlatformInternalApi::class)
 @RunWith(RobolectricTestRunner::class)
 class BibleReaderNoteComposerSheetTest {
@@ -110,6 +121,7 @@ class BibleReaderNoteComposerSheetTest {
         )
     private val deletedNotes = mutableListOf<Note>()
     private var backRequests = 0
+    private var saveNote: () -> Unit = {}
     private var draft by mutableStateOf<NoteDraft?>(
         NoteDraft(
             listOf(BibleReference(111, "JHN", 3, 16)),
@@ -217,6 +229,10 @@ class BibleReaderNoteComposerSheetTest {
         }
     }
 
+    private fun updateDraft(change: (NoteDraft) -> NoteDraft) {
+        draft = draft?.let { live -> if (live.isBusy) live else change(live) }
+    }
+
     @Composable
     private fun SheetUnderTest(
         current: NoteDraft,
@@ -226,11 +242,11 @@ class BibleReaderNoteComposerSheetTest {
             draft = current,
             hasSavedNoteActions = hasSavedNoteActions,
             noteReferenceTitle = { references -> if (references.size == 1) "John 3:16-17" else "?" },
-            onUpdate = { content, isPublic, hexColor ->
-                draft = current.edited(content, isPublic, hexColor)
-            },
-            onSave = {},
-            onEditSavedNote = { draft = current.editing(it) },
+            onContentChange = { content -> updateDraft { it.edited(content = content) } },
+            onVisibilityChange = { isPublic -> updateDraft { it.edited(isPublic = isPublic) } },
+            onColorChange = { hexColor -> updateDraft { it.edited(hexColor = hexColor) } },
+            onSave = { saveNote() },
+            onEditSavedNote = { note -> updateDraft { it.editing(note) } },
             onDeleteSavedNote = { deletedNotes += it },
             onBack = {
                 draft =
@@ -1192,22 +1208,16 @@ class BibleReaderNoteComposerSheetTest {
         val field = composeTestRule.onNodeWithTag("note_content_field")
 
         field.performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("a")) }
-        field.performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("")) }
+        assertEquals("a", assertNotNull(draft).content)
+        field.performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("ab")) }
+        assertEquals("ab", assertNotNull(draft).content)
         composeTestRule.mainClock.autoAdvance = true
         composeTestRule.waitForIdle()
 
-        assertEquals("", assertNotNull(draft).content)
+        assertEquals("ab", assertNotNull(draft).content)
     }
 
-    @Test
-    fun `undoing an edit from a keyboard reaches the note`() {
-        editSavedNote()
-        renderComposer()
-        val field = composeTestRule.onNodeWithTag("note_content_field")
-        field.performTextInput("!")
-
-        composeTestRule.waitForIdle()
-        assertEquals("Loved the world!", draft?.content)
+    private fun undoKey(): NativeKeyEvent {
         val undoKey =
             spyk(
                 NativeKeyEvent(
@@ -1221,7 +1231,244 @@ class BibleReaderNoteComposerSheetTest {
             )
         // Robolectric's key map types a "z" for Ctrl+Z; a device types nothing.
         every { undoKey.unicodeChar } returns 0
-        field.performKeyPress(KeyEvent(undoKey))
+        return undoKey
+    }
+
+    private fun saveAction(): () -> Boolean =
+        assertNotNull(
+            composeTestRule
+                .onNodeWithTag("note_save_button")
+                .fetchSemanticsNode()
+                .config[SemanticsActions.OnClick]
+                .action,
+        )
+
+    private fun SemanticsNodeInteraction.assertEditableText(text: String): SemanticsNodeInteraction =
+        assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(text)))
+
+    @Test
+    fun `Save right after typing, before the sheet redraws, saves the typed text`() {
+        var savedContent: String? = null
+        saveNote = {
+            savedContent = draft?.content
+            draft = draft?.copy(isSaving = true)
+        }
+        renderComposer()
+        val setText =
+            assertNotNull(
+                composeTestRule
+                    .onNodeWithTag("note_content_field")
+                    .fetchSemanticsNode()
+                    .config[SemanticsActions.SetText]
+                    .action,
+            )
+        val save = saveAction()
+
+        composeTestRule.runOnUiThread {
+            setText(AnnotatedString("Born again"))
+            save()
+        }
+        composeTestRule.waitForIdle()
+
+        assertEquals("Born again", savedContent)
+    }
+
+    @Test
+    fun `a failed save re-enables the field in step with the draft`() {
+        saveNote = { draft = draft?.copy(isSaving = true) }
+        editSavedNote()
+        renderComposer()
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput("!")
+        val save = saveAction()
+        val window = assertNotNull(ShadowDialog.getLatestDialog().window)
+
+        composeTestRule.runOnUiThread {
+            window.decorView.dispatchKeyEvent(undoKey())
+            save()
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("note_content_field").assertIsNotEnabled()
+        draft = draft?.copy(isSaving = false, showsSaveError = true)
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("note_content_field").assertIsEnabled().assertEditableText("Loved the world")
+        assertEquals("Loved the world", assertNotNull(draft).content)
+    }
+
+    @Test
+    fun `the text field is disabled while a save is in flight`() {
+        draft = draft?.copy(isSaving = true)
+        renderComposer()
+
+        composeTestRule.onNodeWithTag("note_content_field").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `text, visibility and color changed before the sheet redraws all reach the note`() {
+        renderComposer()
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+
+        composeTestRule
+            .onNodeWithTag("note_content_field")
+            .performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("Born again")) }
+        composeTestRule.onNodeWithTag("note_visibility_toggle").performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.onNodeWithContentDescription("green").performSemanticsAction(SemanticsActions.OnClick)
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        val edited = assertNotNull(draft)
+        assertEquals("Born again", edited.content)
+        assertTrue(edited.isPublic)
+        assertEquals("b4ffc1", edited.hexColor)
+    }
+
+    /**
+     * The saved state of a host the sheet is shown from, saved and restored as an activity's is across process death.
+     * The sheet's dialog saves its fields here rather than in the composition's registry.
+     */
+    private class SavedStateHost(
+        restoredState: Bundle?,
+    ) : SavedStateRegistryOwner {
+        private val lifecycleRegistry = LifecycleRegistry.createUnsafe(this)
+        private val controller = SavedStateRegistryController.create(this)
+
+        init {
+            controller.performAttach()
+            controller.performRestore(restoredState)
+            lifecycleRegistry.currentState = Lifecycle.State.RESUMED
+        }
+
+        override val lifecycle: Lifecycle get() = lifecycleRegistry
+        override val savedStateRegistry: SavedStateRegistry get() = controller.savedStateRegistry
+
+        fun save(): Bundle = Bundle().also(controller::performSave)
+    }
+
+    private var savedStateHost = SavedStateHost(null)
+    private var isHostShown by mutableStateOf(true)
+
+    /** Recreates the host from [savedState] with [restoredDraft], as the app returns after its process died. */
+    private fun recreateHost(
+        savedState: Bundle,
+        restoredDraft: NoteDraft?,
+    ) {
+        isHostShown = false
+        composeTestRule.waitForIdle()
+        savedStateHost = SavedStateHost(savedState)
+        draft = restoredDraft
+        isHostShown = true
+        composeTestRule.waitForIdle()
+    }
+
+    private fun renderComposerInSavedStateHost() {
+        composeTestRule.setContent {
+            if (isHostShown) {
+                val host = savedStateHost
+                AndroidView(
+                    factory = { context ->
+                        ComposeView(context).apply {
+                            id = SAVED_STATE_HOST_ID
+                            setViewTreeSavedStateRegistryOwner(host)
+                            setContent {
+                                BibleReaderMaterialTheme {
+                                    draft?.let { current -> SheetUnderTest(current, hasSavedNoteActions = true) }
+                                }
+                            }
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `text the sheet saved before the process died does not return in a new draft`() {
+        renderComposerInSavedStateHost()
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput("Private thoughts")
+        val savedState = composeTestRule.runOnIdle { savedStateHost.save() }
+
+        recreateHost(savedState, restoredDraft = null)
+        draft = NoteDraft(listOf(BibleReference(111, "JHN", 3, 16)), emptySet(), "John 3:16", "user:b")
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("note_content_field").assertEditableText("")
+        assertEquals("", assertNotNull(draft).content)
+    }
+
+    @Test
+    fun `an open draft's text survives recreation through the draft`() {
+        renderComposerInSavedStateHost()
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput("Born again")
+        val savedState = composeTestRule.runOnIdle { savedStateHost.save() }
+
+        recreateHost(savedState, restoredDraft = draft)
+
+        composeTestRule.onNodeWithTag("note_content_field").assertEditableText("Born again")
+        assertEquals("Born again", assertNotNull(draft).content)
+    }
+
+    @Test
+    fun `reopening a note while its discarded edit is still leaving shows the note's saved text`() {
+        editSavedNote()
+        renderComposer()
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput("!")
+        composeTestRule.onNodeWithContentDescription("Back").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+
+        composeTestRule.onNode(hasText("Discard") and hasAnySibling(hasText("Cancel"))).performClick()
+        advanceFrames(3)
+        composeTestRule.onNodeWithTag("saved_note_card").performSemanticsAction(SemanticsActions.OnClick)
+        advanceFrames(3)
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("note_content_field").assertEditableText("Loved the world")
+        assertEquals("Loved the world", assertNotNull(draft).content)
+    }
+
+    @Test
+    fun `going back while the composer a note replaced is still leaving shows an empty composer`() {
+        renderComposer()
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+
+        composeTestRule
+            .onNodeWithTag("note_content_field")
+            .performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("Typed")) }
+        composeTestRule.onNodeWithTag("saved_note_card").performSemanticsAction(SemanticsActions.OnClick)
+        advanceFrames(1)
+        composeTestRule.onNodeWithContentDescription("Back").performSemanticsAction(SemanticsActions.OnClick)
+        advanceFrames(3)
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        assertEquals(NoteView.COMPOSER, assertNotNull(draft).view)
+        composeTestRule.onNodeWithTag("note_content_field").assertEditableText("")
+        assertEquals("", assertNotNull(draft).content)
+    }
+
+    @Test
+    fun `the list's progress indicator is centered in the sheet`() {
+        draft = draft?.copy(isSavedNotesOnly = true, savedNotes = emptyList())
+        renderComposer()
+
+        val sheet = composeTestRule.onNodeWithTag("note_composer_sheet").fetchSemanticsNode().boundsInRoot
+        val progress = composeTestRule.onNodeWithTag("saved_notes_progress").fetchSemanticsNode().boundsInRoot
+        assertEquals(sheet.center.x, progress.center.x, absoluteTolerance = 1f)
+    }
+
+    @Test
+    fun `undoing an edit from a keyboard reaches the note`() {
+        editSavedNote()
+        renderComposer()
+        val field = composeTestRule.onNodeWithTag("note_content_field")
+        field.performTextInput("!")
+
+        composeTestRule.waitForIdle()
+        assertEquals("Loved the world!", draft?.content)
+        field.performKeyPress(KeyEvent(undoKey()))
         composeTestRule.waitForIdle()
 
         field.assert(hasText("Loved the world"))
@@ -1320,8 +1567,18 @@ class BibleReaderNoteComposerSheetTest {
         draft = draft?.copy(referenceTitle = List(30) { "John 3:${it + 1}" }.joinToString(", "))
         renderComposer()
 
+        val title = assertNotNull(draft).referenceTitle
+        val titleTop = {
+            composeTestRule
+                .onNodeWithText(title)
+                .fetchSemanticsNode()
+                .positionInRoot.y
+        }
+        val restingTitleTop = titleTop()
+
         composeTestRule.onNodeWithTag("note_content_field").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("note_save_button").performScrollTo().assertIsDisplayed()
+        assertTrue(titleTop() < restingTitleTop - 1f, "the header stayed at $restingTitleTop")
     }
 
     @Test
