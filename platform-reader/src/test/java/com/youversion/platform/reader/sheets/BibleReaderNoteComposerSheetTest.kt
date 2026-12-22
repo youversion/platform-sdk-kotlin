@@ -71,6 +71,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
+import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -1018,6 +1019,46 @@ class BibleReaderNoteComposerSheetTest {
             "$restingLeft $lefts",
         )
         composeTestRule.onNodeWithTag("saved_note_card").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a deleted saved note stays below the heading as it leaves`() {
+        renderComposer()
+        val restingGap = cardGapBelowHeading()
+        composeTestRule.mainClock.autoAdvance = false
+
+        draft = draft?.deleting(savedNote) { "John 3:16-17" }
+        composeTestRule.waitForIdle()
+        val gaps =
+            List(6) {
+                composeTestRule.mainClock.advanceTimeByFrame()
+                composeTestRule.waitForIdle()
+                cardGapBelowHeading()
+            }
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        assertTrue(gaps.all { abs(it - restingGap) <= 1f }, "$restingGap $gaps")
+    }
+
+    private fun cardGapBelowHeading(): Float =
+        composeTestRule
+            .onNodeWithTag("saved_note_card")
+            .fetchSemanticsNode()
+            .positionInRoot.y -
+            composeTestRule
+                .onNodeWithText("Previously Saved")
+                .fetchSemanticsNode()
+                .positionInRoot.y
+
+    @Test
+    fun `an edit starts with the cursor after the note's text`() {
+        editSavedNote()
+        renderComposer()
+
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput("!")
+
+        assertEquals("Loved the world!", draft?.content)
     }
 
     @Test

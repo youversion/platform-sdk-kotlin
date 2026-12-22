@@ -67,8 +67,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -694,9 +696,13 @@ private fun NoteTextField(
             color = MaterialTheme.colorScheme.onBackground,
         )
     val label = stringResource(UiR.string.notes_placeholder)
+    var editedValue by remember { mutableStateOf(TextFieldValue(content, TextRange(content.length))) }
     BasicTextField(
-        value = content,
-        onValueChange = onContentChange,
+        value = editedValue.copy(text = content),
+        onValueChange = {
+            editedValue = it
+            if (it.text != content) onContentChange(it.text)
+        },
         enabled = isEnabled,
         textStyle = textStyle,
         cursorBrush = SolidColor(MaterialTheme.colorScheme.onBackground),
