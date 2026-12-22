@@ -81,7 +81,7 @@ public class BibleChapterNotes(
 
     override fun toString(): String =
         "BibleChapterNotes(chapter=$chapter, sessionId=$sessionId, notes=$notes, highlights=$highlights, " +
-            "changeCount=$changeCount)"
+            "changeCount=$changeCount, hasLoadFailed=$hasLoadFailed)"
 }
 
 /**
