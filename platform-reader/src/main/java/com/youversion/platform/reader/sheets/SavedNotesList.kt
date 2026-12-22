@@ -23,6 +23,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -112,7 +113,7 @@ private fun SavedNoteRowsColumn(
                     exit =
                         slideOutHorizontally(noteSheetTween()) { width -> exitDirection * width } +
                             fadeOut(noteSheetTween()) +
-                            shrinkVertically(noteSheetTween(), clip = false),
+                            shrinkVertically(noteSheetTween(), shrinkTowards = Alignment.Top, clip = false),
                 ) {
                     DisposableEffect(Unit) { onDispose { rows.remove(note) } }
                     Box(modifier = Modifier.padding(top = 16.dp)) {
