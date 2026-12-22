@@ -943,10 +943,10 @@ internal class BibleReaderViewModel(
     }
 
     /**
-     * Deletes the open draft's saved note with [note]'s id, even when a refresh has since replaced it, keeping only the
-     * fields the reader changed, as [NoteDraft.deleting] does. Nothing happens when no listed note has that id. It needs
-     * the write permission as saving does, and a failure leaves the note listed. A note the server no longer has counts as
-     * deleted, so retrying a delete whose response was lost does not fail forever.
+     * Deletes the open draft's saved note with [note]'s id, even when a refresh has since replaced it, keeping only
+     * the fields the reader changed, as [NoteDraft.deleting] does. Nothing happens when no listed note has that id. It
+     * needs the write permission as saving does, and a failure leaves the note listed. A note the server no longer has
+     * counts as deleted, so retrying a delete whose response was lost does not fail forever.
      */
     private fun deleteSavedNote(note: Note) {
         val draft = _state.value.noteDraft ?: return
