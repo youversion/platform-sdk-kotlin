@@ -27,7 +27,9 @@ import com.youversion.platform.core.users.model.YouVersionPermissions
 import com.youversion.platform.reader.domain.BibleReaderRepository
 import com.youversion.platform.reader.domain.CopyManager
 import com.youversion.platform.reader.domain.HighlightRequest
+import com.youversion.platform.reader.domain.NoteDismissal
 import com.youversion.platform.reader.domain.NoteDraft
+import com.youversion.platform.reader.domain.NoteView
 import com.youversion.platform.reader.domain.ShareManager
 import com.youversion.platform.reader.domain.UserSettingsRepository
 import com.youversion.platform.reader.sheets.HighlightColor
@@ -173,30 +175,50 @@ internal class BibleReaderViewModel(
     }
 
     /**
-     * Lists the loaded notes touching the open draft's passage below it whenever the notes load or the draft's passage
-     * or session changes. Notes loaded for another session or chapter, or not loaded at all, leave the list as it is,
-     * so a failed load or a version switch never empties it.
+     * Lists the loaded notes touching the open draft's passage below it whenever the notes load or the draft changes.
+     * Notes loaded for another session or chapter, or not loaded at all, leave the list as it is, so a failed load or
+     * a version switch never empties it. A list of saved notes left empty closes once the notes have caught up with
+     * every note change, through [closingSettledEmptySavedNotes].
      */
     private fun observeNoteDraftSavedNotes() {
         _state
-            .map { Triple(it.chapterNotes, it.noteDraft?.references, it.noteDraft?.sessionId) }
+            .map { it.chapterNotes to it.noteDraft }
             .distinctUntilChanged()
             .onEach {
                 _state.update { state ->
                     val draft = state.noteDraft
                     val notes = state.chapterNotes
-                    if (draft == null ||
-                        notes == null ||
-                        draft.sessionId == null ||
-                        draft.sessionId != notes.sessionId ||
-                        !draft.references.all(notes.chapter::contains)
-                    ) {
-                        state
-                    } else {
-                        state.copy(noteDraft = draft.listing(notes.notes(draft.references)))
-                    }
+                    val listed =
+                        if (draft == null ||
+                            notes == null ||
+                            draft.sessionId == null ||
+                            draft.sessionId != notes.sessionId ||
+                            !draft.references.all(notes.chapter::contains)
+                        ) {
+                            state
+                        } else {
+                            state.copy(noteDraft = draft.listing(notes.notes(draft.references)))
+                        }
+                    listed.closingSettledEmptySavedNotes()
                 }
             }.launchIn(viewModelScope)
+    }
+
+    /**
+     * This state with the sheet closed and the selection cleared when it lists saved notes, none are left, nothing is
+     * in flight, and the loaded notes reflect every note change, or are not loaded or are for another chapter, so no
+     * refresh will list more. Until then the empty list stays open.
+     */
+    private fun State.closingSettledEmptySavedNotes(): State {
+        val draft = noteDraft
+        if (draft == null || !draft.showsSavedNotesProgress || draft.isBusy) return this
+        val notes = chapterNotes
+        val isSettled =
+            notes == null ||
+                !draft.references.all(notes.chapter::contains) ||
+                notes.changeCount == NoteChanges.changeCount.value
+        if (!isSettled) return this
+        return copy(noteDraft = null, selectedVerses = emptySet(), showsVerseActionSheet = false)
     }
 
     /**
@@ -522,15 +544,21 @@ internal class BibleReaderViewModel(
             }
 
             is Action.RequestDismissNote -> {
-                requestDismissNote()
+                requestNoteDismissal(NoteDismissal.CLOSE)
+            }
+
+            is Action.RequestNoteBack -> {
+                requestNoteDismissal(NoteDismissal.BACK)
             }
 
             is Action.ConfirmDiscardNote -> {
-                discardNote()
+                _state.value.noteDraft
+                    ?.pendingDismissal
+                    ?.let(::dismissNote)
             }
 
             is Action.CancelDiscardNote -> {
-                updateNoteDraft { it.copy(showsDiscardConfirmation = false) }
+                updateNoteDraft { it.copy(pendingDismissal = null) }
             }
 
             is Action.DismissNoteSaveError -> {
@@ -748,7 +776,7 @@ internal class BibleReaderViewModel(
         val draft =
             pendingNoteDraft
                 ?.takeIf { it.references == references }
-                ?.let { it.copy(sessionId = it.sessionId ?: currentSessionId()) }
+                ?.let { it.copy(sessionId = it.sessionId ?: currentSessionId(), isSavedNotesOnly = false) }
                 ?: NoteDraft(
                     references = references,
                     selection = selection,
@@ -827,10 +855,10 @@ internal class BibleReaderViewModel(
     }
 
     /**
-     * Opens the composer for [reference] with the loaded notes attached to it listed below, unless there are none,
-     * they were loaded for another session, nobody is signed in, or a draft is open or held with changes while the
-     * reader grants the notes permission. Opening leaves the verse selection as it is; closing or saving the composer
-     * clears it, as in the Swift SDK.
+     * Opens the sheet for [reference] with the loaded notes attached to it listed, unless there are none, they were
+     * loaded for another session, nobody is signed in, or a draft is open or held with changes while the reader grants
+     * the notes permission. A reader who can write notes gets the composer above the list; one who cannot gets the list
+     * alone. Opening leaves the verse selection as it is; closing or saving clears it, as in the Swift SDK.
      */
     private fun showSavedNotes(reference: BibleReference) {
         val sessionId = currentSessionId()
@@ -850,6 +878,7 @@ internal class BibleReaderViewModel(
                 referenceTitle = _state.value.noteReferenceTitle(references),
                 sessionId = sessionId,
                 savedNotes = notes,
+                isSavedNotesOnly = !hasWriteNotesPermission(),
             )
         _state.update { it.copy(noteDraft = draft, showsVerseActionSheet = false) }
     }
@@ -918,8 +947,8 @@ internal class BibleReaderViewModel(
     }
 
     /**
-     * Deletes the open draft's saved note with [note]'s id, even when a refresh has since replaced it, keeping the
-     * composer and anything the reader typed. Nothing happens when no listed note has that id. It needs the write
+     * Deletes the open draft's saved note with [note]'s id, even when a refresh has since replaced it, keeping anything
+     * the reader typed, as [NoteDraft.deleting] does. Nothing happens when no listed note has that id. It needs the write
      * permission as saving does, and a failure leaves the note listed. A note the server no longer has counts as
      * deleted, so retrying a delete whose response was lost does not fail forever.
      */
@@ -1001,19 +1030,36 @@ internal class BibleReaderViewModel(
             }
     }
 
-    private fun requestDismissNote() {
+    /**
+     * Takes the reader out of the sheet the way [dismissal] names, asking first when the draft has unsaved changes.
+     * Back is only for leaving an edit. Nothing happens while a save or deletion is in flight.
+     */
+    private fun requestNoteDismissal(dismissal: NoteDismissal) {
         val draft = _state.value.noteDraft ?: return
         when {
             draft.isBusy -> Unit
-            draft.hasChanges -> updateNoteDraft { it.copy(showsDiscardConfirmation = true) }
-            else -> discardNote()
+            dismissal == NoteDismissal.BACK && draft.view != NoteView.EDIT -> Unit
+            draft.hasChanges -> updateNoteDraft { it.copy(pendingDismissal = dismissal) }
+            else -> dismissNote(dismissal)
         }
     }
 
-    private fun discardNote() {
+    /**
+     * Goes back from an edit to where it was opened, or closes the sheet and clears the selection, dropping unsaved
+     * changes either way. Nothing happens while a save or deletion is in flight.
+     */
+    private fun dismissNote(dismissal: NoteDismissal) {
         if (_state.value.noteDraft?.isBusy != false) return
-        _state.update { it.copy(noteDraft = null) }
-        clearVerseSelection()
+        when (dismissal) {
+            NoteDismissal.BACK -> {
+                updateNoteDraft(NoteDraft::leavingEdit)
+            }
+
+            NoteDismissal.CLOSE -> {
+                _state.update { it.copy(noteDraft = null) }
+                clearVerseSelection()
+            }
+        }
     }
 
     private fun applyHighlight(request: HighlightRequest) {
@@ -1281,7 +1327,7 @@ internal class BibleReaderViewModel(
         val showsDataExchangeConfirmation: Boolean = false,
         val shouldStartDataExchangeFlow: Boolean = false,
         val hasHighlightRequest: Boolean = false,
-        /** The note the composer is showing, or `null` when it is closed. */
+        /** The note the notes sheet is showing, or `null` when it is closed. */
         val noteDraft: NoteDraft? = null,
         /** Whether a signed-in reader is to be sent to sign in again for the notes permission. */
         val shouldStartNoteSignIn: Boolean = false,
@@ -1482,7 +1528,10 @@ internal class BibleReaderViewModel(
         /** Open the notes composer for the selection, signing in first when the reader cannot save notes yet. */
         data object StartNote : Action
 
-        /** Open the composer for [reference] with the saved notes attached to it, from a tapped note indicator. */
+        /**
+         * Open the sheet for [reference] with the saved notes attached to it, from a tapped note indicator: below the
+         * composer for a reader who can write notes, otherwise alone.
+         */
         data class ShowSavedNotes(
             val reference: BibleReference,
         ) : Action
@@ -1500,21 +1549,27 @@ internal class BibleReaderViewModel(
         data object SaveNote : Action
 
         /**
-         * Load the saved [note] into the composer for editing, replacing any unsaved changes, unless it is no longer
-         * listed below the composer.
+         * Switch the sheet to editing the saved [note], replacing any unsaved changes, unless it is no longer listed.
          */
         data class EditSavedNote(
             val note: Note,
         ) : Action
 
-        /** Delete the saved [note] listed below the composer, which the reader has confirmed. */
+        /** Delete the listed saved [note], or the one being edited, which the reader has confirmed. */
         data class DeleteSavedNote(
             val note: Note,
         ) : Action
 
-        /** The reader asked to close the composer; unsaved changes are confirmed first. */
+        /** The reader asked to close the sheet; unsaved changes are confirmed first. */
         data object RequestDismissNote : Action
 
+        /**
+         * The reader asked to go back from editing a saved note to the composer or list it was opened from; unsaved
+         * changes are confirmed first. Ignored unless a note is being edited.
+         */
+        data object RequestNoteBack : Action
+
+        /** The reader agreed to discard unsaved changes; finish the Back or Close they asked for. */
         data object ConfirmDiscardNote : Action
 
         data object CancelDiscardNote : Action

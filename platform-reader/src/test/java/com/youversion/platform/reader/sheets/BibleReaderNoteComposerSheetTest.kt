@@ -1,5 +1,6 @@
 package com.youversion.platform.reader.sheets
 
+import androidx.activity.ComponentDialog
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.getValue
@@ -12,8 +13,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -22,6 +25,7 @@ import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -38,13 +42,17 @@ import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.di.PlatformInternalApi
 import com.youversion.platform.core.notes.models.Note
 import com.youversion.platform.core.notes.models.NoteStatus
+import com.youversion.platform.reader.domain.NoteDismissal
 import com.youversion.platform.reader.domain.NoteDraft
+import com.youversion.platform.reader.domain.NoteView
 import com.youversion.platform.ui.theme.BibleReaderMaterialTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -70,6 +78,7 @@ class BibleReaderNoteComposerSheetTest {
             updatedTime = null,
         )
     private val deletedNotes = mutableListOf<Note>()
+    private var backRequests = 0
     private var draft by mutableStateOf<NoteDraft?>(
         NoteDraft(
             listOf(BibleReference(111, "JHN", 3, 16)),
@@ -137,11 +146,32 @@ class BibleReaderNoteComposerSheetTest {
                         onSave = {},
                         onEditSavedNote = { draft = current.editing(it) },
                         onDeleteSavedNote = { deletedNotes += it },
-                        onDismissRequest = {
-                            draft = if (current.hasChanges) current.copy(showsDiscardConfirmation = true) else null
+                        onBack = {
+                            draft =
+                                draft?.let { live ->
+                                    if (live.hasChanges) {
+                                        live.copy(
+                                            pendingDismissal = NoteDismissal.BACK,
+                                        )
+                                    } else {
+                                        live.leavingEdit()
+                                    }
+                                }
+                            backRequests++
                         },
-                        onConfirmDiscard = { draft = null },
-                        onCancelDiscard = { draft = current.copy(showsDiscardConfirmation = false) },
+                        onDismissRequest = {
+                            draft =
+                                draft?.let { live ->
+                                    live.copy(pendingDismissal = NoteDismissal.CLOSE).takeIf { live.hasChanges }
+                                }
+                        },
+                        onConfirmDiscard = {
+                            draft =
+                                draft?.let { live ->
+                                    live.leavingEdit().takeIf { live.pendingDismissal == NoteDismissal.BACK }
+                                }
+                        },
+                        onCancelDiscard = { draft = draft?.copy(pendingDismissal = null) },
                         onDismissSaveError = {},
                     )
                 }
@@ -463,5 +493,234 @@ class BibleReaderNoteComposerSheetTest {
         composeTestRule.runOnUiThread { action.action() }
 
         composeTestRule.onNodeWithText("Delete saved note?").assertIsDisplayed()
+    }
+
+    private fun pressSystemBack() {
+        composeTestRule.runOnUiThread {
+            (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    private fun editSavedNote() {
+        draft = draft?.editing(savedNote)
+    }
+
+    @Test
+    fun `an edit shows Back, its title, Close, Delete and Save in place of the list`() {
+        editSavedNote()
+        renderComposer()
+
+        composeTestRule.onNodeWithText("Edit").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        composeTestRule.onNodeWithContentDescription("Back").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Close").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("note_delete_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("note_save_button").assertIsDisplayed()
+        composeTestRule.onNodeWithText("John 3:16-17").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Previously Saved").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("saved_note_card").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("note_content_field").assertIsFocused()
+    }
+
+    @Test
+    fun `an edit whose note is no longer listed offers no Delete`() {
+        draft = draft?.editing(savedNote)?.copy(savedNotes = emptyList())
+        renderComposer()
+
+        composeTestRule.onNodeWithText("Edit").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("note_delete_button").assertDoesNotExist()
+    }
+
+    @Test
+    fun `Back returns from an unchanged edit to the composer`() {
+        renderComposer()
+        composeTestRule.onNodeWithTag("saved_note_card").performClick()
+
+        composeTestRule.onNodeWithContentDescription("Back").performClick()
+
+        assertEquals(1, backRequests)
+        assertEquals(NoteView.COMPOSER, assertNotNull(draft).view)
+        composeTestRule.onNodeWithText("Previously Saved").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Edit").assertDoesNotExist()
+    }
+
+    @Test
+    fun `Back from a changed edit asks first and goes back once discarded`() {
+        editSavedNote()
+        renderComposer()
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput("!")
+
+        composeTestRule.onNodeWithContentDescription("Back").performClick()
+        composeTestRule.onNodeWithText("Discard note?").assertIsDisplayed()
+        composeTestRule.onNode(hasText("Discard") and hasAnySibling(hasText("Cancel"))).performClick()
+
+        assertEquals(NoteView.COMPOSER, assertNotNull(draft).view)
+        assertEquals("", assertNotNull(draft).content)
+    }
+
+    @Test
+    fun `Close from a changed edit asks first and closes once discarded`() {
+        editSavedNote()
+        renderComposer()
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput("!")
+
+        composeTestRule.onNodeWithContentDescription("Close").performClick()
+        composeTestRule.onNodeWithText("Discard note?").assertIsDisplayed()
+        composeTestRule.onNode(hasText("Cancel") and hasAnySibling(hasText("Discard"))).performClick()
+        assertEquals(NoteView.EDIT, assertNotNull(draft).view)
+
+        composeTestRule.onNodeWithContentDescription("Close").performClick()
+        composeTestRule.onNode(hasText("Discard") and hasAnySibling(hasText("Cancel"))).performClick()
+
+        assertNull(draft)
+        assertEquals(0, backRequests)
+    }
+
+    @Test
+    fun `system Back in an edit goes back rather than closing the sheet`() {
+        editSavedNote()
+        renderComposer()
+
+        pressSystemBack()
+
+        assertEquals(1, backRequests)
+        assertEquals(NoteView.COMPOSER, assertNotNull(draft).view)
+        composeTestRule.onNodeWithTag("note_composer_sheet").assertIsDisplayed()
+    }
+
+    @Test
+    fun `system Back in the composer closes the sheet`() {
+        renderComposer()
+
+        pressSystemBack()
+
+        assertEquals(0, backRequests)
+        assertNull(draft)
+    }
+
+    @Test
+    fun `system Back in a changed composer asks before closing`() {
+        renderComposer()
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput("Unsaved")
+
+        pressSystemBack()
+
+        assertEquals(0, backRequests)
+        assertEquals(NoteDismissal.CLOSE, assertNotNull(draft).pendingDismissal)
+        composeTestRule.onNodeWithText("Discard note?").assertIsDisplayed()
+    }
+
+    @Test
+    fun `Delete in an unchanged edit warns the note is deleted for good`() {
+        editSavedNote()
+        renderComposer()
+
+        composeTestRule.onNodeWithTag("note_delete_button").performClick()
+
+        composeTestRule.onNodeWithText("This note will be permanently deleted.").assertIsDisplayed()
+        composeTestRule.onNode(hasText("Delete") and hasAnySibling(hasText("Cancel"))).performClick()
+        assertEquals(listOf(savedNote), deletedNotes)
+    }
+
+    @Test
+    fun `Delete in an edit with new text says the text is kept`() {
+        editSavedNote()
+        renderComposer()
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput("!")
+
+        composeTestRule.onNodeWithTag("note_delete_button").performClick()
+
+        composeTestRule
+            .onNodeWithText("This note will be permanently deleted. Your unsaved note text will be kept.")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `deleting a listed note under typed text says the text is kept`() {
+        renderComposer()
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput("Typed")
+
+        composeTestRule.onNodeWithTag("saved_note_card").performTouchInput { swipeLeft() }
+
+        composeTestRule
+            .onNodeWithText("This note will be permanently deleted. Your unsaved note text will be kept.")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `the list alone shows its passage and Close, then a progress indicator while it is empty`() {
+        draft = draft?.copy(isSavedNotesOnly = true)
+        renderComposer()
+
+        composeTestRule.onNodeWithText("John 3:16").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        composeTestRule.onNodeWithContentDescription("Close").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("saved_note_card").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("note_content_field").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("saved_notes_progress").assertDoesNotExist()
+
+        draft = draft?.copy(savedNotes = emptyList())
+
+        composeTestRule.onNodeWithTag("saved_notes_progress").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Close").performClick()
+        assertNull(draft)
+    }
+
+    @Test
+    fun `the composer fades out showing its own text while the edit fades in`() {
+        renderComposer()
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput("Unsaved")
+        composeTestRule.onNodeWithTag("saved_note_card").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+
+        composeTestRule.onNodeWithText("Replace").performClick()
+        repeat(3) {
+            composeTestRule.mainClock.advanceTimeByFrame()
+            composeTestRule.waitForIdle()
+        }
+
+        val fields = composeTestRule.onAllNodesWithTag("note_content_field").fetchSemanticsNodes()
+        assertEquals(
+            listOf("Unsaved", "Loved the world"),
+            fields.map { it.config[SemanticsProperties.EditableText].text },
+        )
+        assertEquals(listOf(true, false), fields.map { SemanticsProperties.Disabled in it.config })
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodesWithTag("note_content_field").assertCountEquals(1)
+    }
+
+    @Test
+    fun `an edit's colors wrap on a narrow screen`() {
+        editSavedNote()
+        renderComposer()
+
+        val sheetBounds = composeTestRule.onNodeWithTag("note_composer_sheet").fetchSemanticsNode().boundsInRoot
+        val swatchPx = with(composeTestRule.density) { 36.dp.toPx() }
+        HighlightColor.entries.forEach { color ->
+            val swatchBounds =
+                composeTestRule.onNodeWithContentDescription(color.name.lowercase()).fetchSemanticsNode().boundsInRoot
+            assertTrue(swatchBounds.right <= sheetBounds.right, "${color.name} ends at ${swatchBounds.right}")
+            assertTrue(swatchBounds.width >= swatchPx - 1f, "${color.name} is ${swatchBounds.width} wide")
+        }
+    }
+
+    @Test
+    fun `an edit keeps its title between full-size Back and Close buttons at a large font scale`() {
+        RuntimeEnvironment.setFontScale(2f)
+        editSavedNote()
+        renderComposer()
+
+        val back = composeTestRule.onNodeWithContentDescription("Back").fetchSemanticsNode().boundsInRoot
+        val title = composeTestRule.onNodeWithText("Edit").fetchSemanticsNode().boundsInRoot
+        val close = composeTestRule.onNodeWithContentDescription("Close").fetchSemanticsNode().boundsInRoot
+        val minimumTouchPx = with(composeTestRule.density) { 48.dp.toPx() }
+        assertTrue(back.right <= title.left && title.right <= close.left, "$back $title $close")
+        listOf("Back", "Close").forEach { label ->
+            val touch = composeTestRule.onNodeWithContentDescription(label).fetchSemanticsNode().touchBoundsInRoot
+            assertTrue(touch.height >= minimumTouchPx - 1f && touch.width >= minimumTouchPx - 1f, "$label $touch")
+        }
+        composeTestRule.onNodeWithText("Edit").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("note_save_button").performScrollTo().assertIsDisplayed()
     }
 }

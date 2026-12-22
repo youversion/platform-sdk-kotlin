@@ -186,7 +186,7 @@ class BibleChapterNotesRepositoryTests {
     fun `lists each note touching a selection once`() {
         val spread = note("spread", verse(1), verse(2), verse(4))
         val second = note("second", verse(2))
-        val notes = BibleChapterNotes(chapter, "user:a", listOf(spread, second))
+        val notes = BibleChapterNotes(chapter, "user:a", listOf(spread, second), changeCount = 0)
 
         fun savedIds(vararg verses: Int) = notes.notes(verses.map(::verse)).map { it.id }
 
@@ -251,6 +251,44 @@ class BibleChapterNotesRepositoryTests {
 
             api.page = { throw YouVersionNetworkException(YouVersionNetworkException.Reason.MISSING_AUTHENTICATION) }
             noteChangeCount.value++
+            assertNull(notes())
+        }
+
+    @Test
+    fun `the notes carry the note change count their latest load reflects, whether it succeeded or failed`() =
+        runTest {
+            signIn()
+            noteChangeCount.value = 4
+            val api = FakeNotesApi { PaginatedResponse(listOf(note("n", verse(1)))) }
+            val notes = collect(api)
+            assertEquals(4, assertNotNull(notes()).changeCount)
+
+            val reload = CompletableDeferred<PaginatedResponse<Note>>()
+            api.page = { reload.await() }
+            noteChangeCount.value++
+            assertEquals(4, assertNotNull(notes()).changeCount)
+            reload.complete(PaginatedResponse(emptyList()))
+            assertEquals(5, assertNotNull(notes()).changeCount)
+
+            api.page = { throw java.io.IOException("offline") }
+            noteChangeCount.value++
+            val failed = assertNotNull(notes())
+            assertEquals(6, failed.changeCount)
+            assertTrue(failed.notes(verse(1)).isEmpty())
+        }
+
+    @Test
+    fun `a failed load after another account signs in still lists none of the previous account's notes`() =
+        runTest {
+            signIn("user:a")
+            val api = FakeNotesApi { PaginatedResponse(listOf(note("a", verse(1)))) }
+            val notes = collect(api)
+            assertNotNull(notes())
+
+            api.page = { throw java.io.IOException("offline") }
+            signIn("user:b")
+            noteChangeCount.value++
+
             assertNull(notes())
         }
 

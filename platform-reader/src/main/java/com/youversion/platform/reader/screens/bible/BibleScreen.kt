@@ -690,6 +690,7 @@ internal fun BibleScreen(
                                 onDeleteSavedNote = {
                                     viewModel.onAction(BibleReaderViewModel.Action.DeleteSavedNote(it))
                                 },
+                                onBack = { viewModel.onAction(BibleReaderViewModel.Action.RequestNoteBack) },
                                 onDismissRequest = {
                                     viewModel.onAction(BibleReaderViewModel.Action.RequestDismissNote)
                                 },

@@ -159,7 +159,7 @@ class BibleTextNoteIndicatorsTests {
     @Test
     fun `marks every verse a range or gapped note covers`() {
         val gapped = note("gapped", BibleReference(111, "JHN", 3, 1, 2), verse(7))
-        val indicators = renderIndicators(BibleChapterNotes(chapter, "user:a", listOf(gapped)))
+        val indicators = renderIndicators(BibleChapterNotes(chapter, "user:a", listOf(gapped), changeCount = 0))
 
         assertNotNull(indicators.style(verse(1)))
         assertNotNull(indicators.style(verse(2)))
@@ -181,6 +181,7 @@ class BibleTextNoteIndicatorsTests {
                     sessionId = "user:a",
                     notes = listOf(note("n", verse(1), verse(2))),
                     highlights = listOf(BibleHighlight(verse(2), "#ffec5b")),
+                    changeCount = 0,
                 ),
             )
 
