@@ -30,6 +30,9 @@ import java.util.UUID
  *     [savedNotes] even while the loaded notes still list them.
  * @property editingNote The saved note the sheet is editing, or `null` while composing a new one. Its text,
  *     visibility, and color are what [hasChanges] compares against.
+ * @property editingCount How many times this draft opened a saved note for editing. The sheet keys its views on it
+ *     with [view], so each opening, and the view the reader leaves it for, is shown afresh rather than in a view of
+ *     the same kind that is still leaving, which would bring back the text that view held.
  * @property content The note's text; empty saves the passage alone.
  * @property isPublic Whether anyone can see the note rather than only its author.
  * @property hexColor The note's color as six lowercase hexadecimal digits, or `null` for none.
@@ -50,6 +53,7 @@ internal data class NoteDraft(
     val hasSavedNotesLoadFailed: Boolean = false,
     val forgottenNoteIds: Set<String> = emptySet(),
     val editingNote: Note? = null,
+    val editingCount: Int = 0,
     val content: String = "",
     val isPublic: Boolean = false,
     val hexColor: String? = null,
@@ -222,10 +226,14 @@ internal data class NoteDraft(
             pendingDismissal = null,
         )
 
-    /** This draft editing [note], with its text, visibility, and color loaded and any unsaved changes replaced. */
+    /**
+     * This draft editing [note], with its text, visibility, and color loaded and any unsaved changes replaced, counted
+     * in [editingCount] as a new opening.
+     */
     fun editing(note: Note): NoteDraft =
         copy(
             editingNote = note,
+            editingCount = editingCount + 1,
             content = note.content,
             isPublic = note.status == NoteStatus.PUBLIC,
             hexColor = note.color,

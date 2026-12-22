@@ -44,7 +44,6 @@ import androidx.core.app.ActivityOptionsCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.youversion.platform.core.Config
 import com.youversion.platform.core.YouVersionPlatformConfiguration
-import com.youversion.platform.core.api.PaginatedResponse
 import com.youversion.platform.core.api.YouVersionApi
 import com.youversion.platform.core.bibles.domain.BibleChapterRepository
 import com.youversion.platform.core.bibles.domain.BibleIntroRepository
@@ -54,12 +53,10 @@ import com.youversion.platform.core.bibles.models.BibleBook
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.core.di.PlatformKoinGraph
 import com.youversion.platform.core.highlights.domain.BibleHighlightsRepository
-import com.youversion.platform.core.notes.api.NotesApi
 import com.youversion.platform.core.notes.domain.BibleChapterNotes
 import com.youversion.platform.core.notes.models.Note
 import com.youversion.platform.core.notes.models.NoteStatus
 import com.youversion.platform.core.users.api.UsersApi
-import com.youversion.platform.core.users.model.YouVersionPermissions
 import com.youversion.platform.core.utilities.exceptions.BibleVersionApiException
 import com.youversion.platform.reader.BibleReaderVerseAction
 import com.youversion.platform.reader.BibleReaderViewModel

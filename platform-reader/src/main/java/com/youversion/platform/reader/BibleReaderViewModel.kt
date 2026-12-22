@@ -524,8 +524,16 @@ internal class BibleReaderViewModel(
                 continuePendingNote()
             }
 
-            is Action.UpdateNote -> {
-                updateNoteDraft { it.edited(action.content, action.isPublic, action.hexColor) }
+            is Action.UpdateNoteContent -> {
+                updateNoteDraft { it.edited(content = action.content) }
+            }
+
+            is Action.UpdateNoteVisibility -> {
+                updateNoteDraft { it.edited(isPublic = action.isPublic) }
+            }
+
+            is Action.UpdateNoteColor -> {
+                updateNoteDraft { it.edited(hexColor = action.hexColor) }
             }
 
             is Action.SaveNote -> {
@@ -1542,10 +1550,22 @@ internal class BibleReaderViewModel(
         /** The sign-in [State.shouldStartNoteSignIn] asked for finished, whether or not it succeeded. */
         data object NoteSignInCompleted : Action
 
-        /** The reader changed the open draft's text, visibility, or color. */
-        data class UpdateNote(
+        /** The reader changed the open draft's text to [content], leaving its visibility and color as they are. */
+        data class UpdateNoteContent(
             val content: String,
+        ) : Action
+
+        /**
+         * The reader set the open draft's visibility to [isPublic], leaving its text and color as they are. It names
+         * the visibility chosen rather than a toggle, so a tap delivered twice before the sheet redraws lands where
+         * the reader saw it would.
+         */
+        data class UpdateNoteVisibility(
             val isPublic: Boolean,
+        ) : Action
+
+        /** The reader set the open draft's color to [hexColor], or cleared it with `null`, leaving the rest as it is. */
+        data class UpdateNoteColor(
             val hexColor: String?,
         ) : Action
 
