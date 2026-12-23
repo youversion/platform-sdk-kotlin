@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -96,6 +97,7 @@ import com.youversion.platform.reader.domain.NoteViewKey
 import com.youversion.platform.ui.theme.BibleReaderMaterialTheme
 import io.mockk.every
 import io.mockk.spyk
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -137,6 +139,7 @@ class BibleReaderNoteComposerSheetTest {
     private val contentFromClosedViews = mutableListOf<String>()
     private val changedViewKeys = mutableListOf<NoteViewKey>()
     private var saveNote: () -> Unit = {}
+    private var requestDismissal: () -> Unit = ::askToDiscardOrClose
     private var draft by mutableStateOf<NoteDraft?>(
         NoteDraft(
             listOf(BibleReference(111, "JHN", 3, 16)),
@@ -248,6 +251,16 @@ class BibleReaderNoteComposerSheetTest {
         draft = draft?.let { live -> if (live.isBusy) live else change(live) }
     }
 
+    private fun askToDiscardOrClose() {
+        draft =
+            draft?.let { live ->
+                live
+                    .copy(
+                        pendingQuestion = NoteQuestion.Discard(NoteDismissal.CLOSE),
+                    ).takeIf { live.hasChanges }
+            }
+    }
+
     @Composable
     private fun SheetUnderTest(
         current: NoteDraft,
@@ -290,15 +303,7 @@ class BibleReaderNoteComposerSheetTest {
                     }
                 backRequests++
             },
-            onDismissRequest = {
-                draft =
-                    draft?.let { live ->
-                        live
-                            .copy(
-                                pendingQuestion = NoteQuestion.Discard(NoteDismissal.CLOSE),
-                            ).takeIf { live.hasChanges }
-                    }
-            },
+            onDismissRequest = { requestDismissal() },
             onConfirmDiscard = {
                 draft =
                     draft?.let { live ->
@@ -382,6 +387,35 @@ class BibleReaderNoteComposerSheetTest {
         composeTestRule.waitForIdle()
 
         assertNull(draft)
+    }
+
+    @Test
+    fun `an unedited note closed by a host that collects its state never shows its sheet again`() {
+        val drafts = MutableStateFlow(draft)
+        requestDismissal = { drafts.value = null }
+        composeTestRule.setContent {
+            BibleReaderMaterialTheme {
+                drafts.collectAsState().value?.let { current -> SheetUnderTest(current, hasSavedNoteActions = true) }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+
+        pressDialogBack()
+        val shownFrames =
+            List(60) {
+                advanceFrames(1)
+                composeTestRule
+                    .onAllNodesWithTag("note_content_field")
+                    .fetchSemanticsNodes()
+                    .any { !it.boundsInWindow.isEmpty }
+            }
+        composeTestRule.mainClock.autoAdvance = true
+
+        assertNull(drafts.value)
+        assertEquals(shownFrames.sortedDescending(), shownFrames)
+        assertTrue(shownFrames.first())
+        composeTestRule.onNodeWithTag("note_composer_sheet").assertDoesNotExist()
     }
 
     @Test
@@ -1665,6 +1699,57 @@ class BibleReaderNoteComposerSheetTest {
         assertEquals("Born again", assertNotNull(draft).content)
         assertEquals(NoteQuestion.Discard(NoteDismissal.CLOSE), assertNotNull(draft).pendingQuestion)
         composeTestRule.onNodeWithText("Discard note?").assertIsDisplayed()
+    }
+
+    private fun undoTypedText() {
+        renderComposer()
+        val field = composeTestRule.onNodeWithTag("note_content_field")
+        field.performTextInput("Born again")
+        field.performKeyPress(KeyEvent(undoKey()))
+        composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun `a sheet hidden right after a redo returns once the reader keeps the redone text`() {
+        undoTypedText()
+        pressKeyThen(redoKey()) { pressDialogBack() }
+
+        composeTestRule.onNode(hasText("Cancel") and hasAnySibling(hasText("Discard"))).performClick()
+
+        composeTestRule.onNodeWithTag("note_content_field").assertIsDisplayed().performTextInput("!")
+        assertEquals("Born again!", assertNotNull(draft).content)
+    }
+
+    @Test
+    fun `a sheet hidden right after a redo returns when Replace takes over the discard question`() {
+        undoTypedText()
+        requestDismissal = {
+            askToDiscardOrClose()
+            updateDraft { it.openingSavedNote(savedNote) }
+        }
+
+        pressKeyThen(redoKey()) { pressDialogBack() }
+
+        composeTestRule.onNodeWithText("Replace unsaved changes?").assertIsDisplayed()
+        composeTestRule.onNode(hasText("Cancel") and hasAnySibling(hasText("Replace"))).performClick()
+        composeTestRule.onNodeWithTag("note_content_field").assertIsDisplayed().performTextInput("!")
+        assertEquals("Born again!", assertNotNull(draft).content)
+    }
+
+    @Test
+    fun `a sheet hidden right after a redo returns when a save starts before it hides`() {
+        saveNote = { draft = draft?.copy(isSaving = true) }
+        requestDismissal = { if (draft?.isBusy == false) askToDiscardOrClose() }
+        undoTypedText()
+        val save = clickAction("note_save_button")
+
+        pressKeyThen(redoKey()) {
+            pressDialogBack()
+            save()
+        }
+
+        assertTrue(assertNotNull(draft).isSaving)
+        composeTestRule.onNodeWithTag("note_content_field").assertIsDisplayed().assertIsNotEnabled()
     }
 
     @Test

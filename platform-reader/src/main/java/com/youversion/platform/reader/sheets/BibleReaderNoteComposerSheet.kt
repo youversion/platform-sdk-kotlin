@@ -129,7 +129,8 @@ private val NoteViewPlaceSaver: Saver<NoteViewPlace, Any> =
  * note's text on that note's passage, opens at the top, so the kept text shows.
  *
  * Swiping the sheet away, system Back outside the edit view, Close, and Cancel call [onDismissRequest] rather than
- * closing it, so the reader is asked before unsaved changes are lost; the sheet closes once the draft is gone.
+ * closing it, so the reader is asked before unsaved changes are lost; the sheet closes once the draft is gone. A sheet
+ * that hides while the draft stays open shows again once no discard question is asked.
  *
  * Each field reports only its own change, so changes made before the sheet redraws cannot undo one another: the text
  * through [onContentChange] as the reader types, the visibility the reader chose through [onVisibilityChange], and the
@@ -174,6 +175,7 @@ internal fun BibleReaderNoteComposerSheet(
         )
     var noteToDelete by remember { mutableStateOf<Note?>(null) }
     var swipedNoteId by remember { mutableStateOf<String?>(null) }
+    var hiddenDismissalCount by remember { mutableIntStateOf(0) }
     var originScrollPosition by rememberSaveable { mutableIntStateOf(0) }
     var originPlace by rememberSaveable(stateSaver = NoteViewPlaceSaver) {
         mutableStateOf(NoteViewPlace(draft.view, draft.references))
@@ -184,15 +186,18 @@ internal fun BibleReaderNoteComposerSheet(
     LaunchedEffect(draft.isBusy) {
         if (!draft.isBusy) swipedNoteId = null
     }
-    LaunchedEffect(draft.showsDiscardConfirmation) {
-        if (!draft.showsDiscardConfirmation && !sheetState.isVisible) {
+    LaunchedEffect(draft.showsDiscardConfirmation, hiddenDismissalCount) {
+        if (!draft.showsDiscardConfirmation && sheetState.targetValue == SheetValue.Hidden) {
             sheetState.show()
         }
     }
 
     ModalBottomSheet(
         sheetState = sheetState,
-        onDismissRequest = onDismissRequest,
+        onDismissRequest = {
+            hiddenDismissalCount++
+            onDismissRequest()
+        },
         containerColor = MaterialTheme.colorScheme.background,
         modifier = Modifier.testTag("note_composer_sheet"),
     ) {
