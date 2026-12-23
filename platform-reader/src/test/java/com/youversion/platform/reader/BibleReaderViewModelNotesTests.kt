@@ -1499,6 +1499,21 @@ class BibleReaderViewModelNotesTests {
     }
 
     @Test
+    fun `a refused refresh while editing removes Delete but keeps the edit and its text`() {
+        editSavedNote()
+        editFields("Born again!", isPublic = true, hexColor = "FFEC5B")
+
+        load(hasLoadFailed = true)
+
+        val draft = assertNotNull(state.noteDraft)
+        assertEquals(NoteView.EDIT, draft.view)
+        assertEquals(savedNote, draft.editingNote)
+        assertEquals("Born again!", draft.content)
+        assertTrue(draft.savedNotes.isEmpty())
+        assertFalse(draft.isEditingNoteDeletable)
+    }
+
+    @Test
     fun `deleting an edit opened from the list keeps typed text in the composer`() {
         editFromList()
         editFields("Changed", isPublic = true, hexColor = "FFEC5B")
