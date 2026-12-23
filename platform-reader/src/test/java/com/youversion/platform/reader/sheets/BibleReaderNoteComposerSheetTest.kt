@@ -38,6 +38,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -387,6 +388,61 @@ class BibleReaderNoteComposerSheetTest {
         assertEquals(savedNote, edited.editingNote)
         assertEquals("Loved the world", edited.content)
         composeTestRule.onNodeWithText("John 3:16-17").assertIsDisplayed()
+    }
+
+    private fun manySavedNotes(): List<Note> =
+        (1..8).map { number ->
+            Note(
+                "n$number",
+                null,
+                "Note $number" + (2..6).joinToString("") { "\nLine $it" },
+                null,
+                savedNote.references,
+                null,
+                null,
+                NoteStatus.PRIVATE,
+                null,
+                null,
+            )
+        }
+
+    private fun lastSavedNote(): SemanticsNodeInteraction = composeTestRule.onNodeWithText("Note 8", substring = true)
+
+    private fun top(node: SemanticsNodeInteraction): Float = node.fetchSemanticsNode().positionInRoot.y
+
+    private fun assertBackKeepsScrolledPlace() {
+        renderComposer()
+        composeTestRule.onAllNodesWithTag("saved_note_card")[0].performScrollTo().performClick()
+        val editFieldTop = top(composeTestRule.onNodeWithTag("note_content_field"))
+        composeTestRule.onNodeWithTag("note_back_button").performClick()
+        composeTestRule.waitForIdle()
+        lastSavedNote().assertIsNotDisplayed().performScrollTo()
+        val openedTop = top(lastSavedNote())
+
+        lastSavedNote().performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(editFieldTop, top(composeTestRule.onNodeWithTag("note_content_field")), absoluteTolerance = 1f)
+        composeTestRule.onNodeWithTag("note_back_button").performClick()
+        composeTestRule.waitForIdle()
+
+        lastSavedNote().assertIsDisplayed()
+        assertEquals(openedTop, top(lastSavedNote()), absoluteTolerance = 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h400dp")
+    fun `Back from an edit returns the list to where its note was, and the edit opens at the top`() {
+        draft = draft?.copy(savedNotes = manySavedNotes(), isSavedNotesOnly = true)
+
+        assertBackKeepsScrolledPlace()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h400dp")
+    fun `Back from an edit returns the composer to where its note was, and the edit opens at the top`() {
+        draft = draft?.copy(savedNotes = manySavedNotes())
+
+        assertBackKeepsScrolledPlace()
     }
 
     @Test
