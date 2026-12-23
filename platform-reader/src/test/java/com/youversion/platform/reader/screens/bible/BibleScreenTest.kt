@@ -19,7 +19,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -1763,6 +1765,50 @@ class BibleScreenTest {
 
         verify(exactly = 2) { mockViewModel.onAction(BibleReaderViewModel.Action.RequestNoteBack) }
         verify(exactly = 1) { mockViewModel.onAction(BibleReaderViewModel.Action.RequestDismissNote) }
+    }
+
+    @Test
+    fun `a tapped saved note and the replace question reach the reader with the field's text`() {
+        val note =
+            Note("n1", null, "Saved", null, listOf(verseReference(1)), null, null, NoteStatus.PRIVATE, null, null)
+        val composing =
+            NoteDraft(
+                references = listOf(verseReference(1)),
+                selection = setOf(verseReference(1)),
+                referenceTitle = "Genesis 1:1",
+                sessionId = "session-a",
+                savedNotes = listOf(note),
+            )
+        stateFlow.value =
+            BibleReaderViewModel.State(
+                bibleReference = defaultReference,
+                bibleVersion = testVersion,
+                isSignedIn = true,
+                isWriteNotesGranted = true,
+                noteDraft = composing,
+            )
+        stubSuccessfulTextLoad()
+        composeTestRule.setContent {
+            BibleScreen(
+                viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
+                onReferencesClick = {},
+                onVersionsClick = {},
+                onFontsClick = {},
+            )
+        }
+
+        composeTestRule.onNodeWithTag("saved_note_card").performClick()
+        verify {
+            mockViewModel.onAction(BibleReaderViewModel.Action.EditSavedNote(composing.viewKey, "", note))
+        }
+        stateFlow.update { it.copy(noteDraft = composing.copy(content = "typed", pendingEditNoteId = note.id)) }
+        composeTestRule.onNodeWithText("Replace").performClick()
+        composeTestRule.onNode(hasText("Cancel") and hasAnySibling(hasText("Replace"))).performClick()
+
+        verify(exactly = 1) { mockViewModel.onAction(BibleReaderViewModel.Action.ConfirmReplaceNote) }
+        verify(exactly = 1) { mockViewModel.onAction(BibleReaderViewModel.Action.CancelReplaceNote) }
     }
 
     @Test
