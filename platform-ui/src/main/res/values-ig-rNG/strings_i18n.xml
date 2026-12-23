@@ -15,9 +15,9 @@
     <string name="yv_audio_next_verse">Amaokwu ná-esote</string>
     <string name="yv_audio_pause">Kwụsịtụ</string>
     <string name="yv_audio_play">Kpọọ</string>
-    <string name="yv_audio_playback_speed">Ọsọ nkpọ́ghachi</string>
-    <string name="yv_audio_previous_verse">Amaokwu gara aga</string>
-    <string name="yv_audio_progress">Ọganihu nkpọ́ghachi</string>
+    <string name="yv_audio_playback_speed">Ọsọ nkpọ́ghàchí</string>
+    <string name="yv_audio_previous_verse">Amaokwu nke ágáfèrè</string>
+    <string name="yv_audio_progress">Ọganihu nkpọ́ghàchí</string>
     <string name="yv_audio_sleep_timer">Ihe Ngụ́ Oge Ụra</string>
     <string name="yv_audio_sleep_timer_off">Gbanyụọ</string>
     <string name="yv_audio_switch_narrator">Gbanwee Onye Akụkọ</string>

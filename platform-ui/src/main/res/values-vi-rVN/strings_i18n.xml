@@ -80,7 +80,7 @@
     <string name="yv_notes_delete_message">Ghi chú này sẽ bị xóa vĩnh viễn. Nội dung ghi chú chưa lưu của bạn sẽ được giữ lại.</string>
     <string name="yv_notes_delete_permanent_message">Ghi chú này sẽ bị xóa vĩnh viễn.</string>
     <string name="yv_notes_delete_title">Xóa ghi chú đã lưu?</string>
-    <string name="yv_notes_discard">Hủy</string>
+    <string name="yv_notes_discard">Bỏ</string>
     <string name="yv_notes_discard_message">Ghi chú của bạn chưa được lưu. Hủy các thay đổi của bạn?</string>
     <string name="yv_notes_discard_title">Hủy ghi chú?</string>
     <string name="yv_notes_edit">Chỉnh sửa</string>
