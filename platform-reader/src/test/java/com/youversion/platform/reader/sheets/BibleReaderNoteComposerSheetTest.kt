@@ -1720,6 +1720,35 @@ class BibleReaderNoteComposerSheetTest {
         composeTestRule.waitForIdle()
     }
 
+    /** The note field's top in the sheet's window, which moves with the sheet as it slides. */
+    private fun fieldTop(): Float =
+        composeTestRule
+            .onNodeWithTag("note_content_field")
+            .fetchSemanticsNode()
+            .positionInWindow.y
+
+    private fun sheetWindowHeight(): Float =
+        assertNotNull(ShadowDialog.getShownDialogs().first().window)
+            .decorView.height
+            .toFloat()
+
+    @Test
+    fun `the sheet slides up when it opens`() {
+        composeTestRule.mainClock.autoAdvance = false
+        renderComposer()
+        advanceFrames(1)
+        val hiddenFieldTop = fieldTop()
+
+        val frames =
+            List(30) {
+                advanceFrames(1)
+                fieldTop()
+            }
+
+        assertTrue(hiddenFieldTop >= sheetWindowHeight(), "the sheet opened already up")
+        assertTrue(frames.any { it < hiddenFieldTop && it > frames.last() + 1f }, "the sheet jumped up")
+    }
+
     @Test
     fun `a sheet hidden right after a redo returns once the reader keeps the redone text`() {
         undoTypedText()

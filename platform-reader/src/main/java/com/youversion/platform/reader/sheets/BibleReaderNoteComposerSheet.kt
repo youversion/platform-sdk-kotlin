@@ -188,7 +188,9 @@ internal fun BibleReaderNoteComposerSheet(
         if (!draft.isBusy) swipedNoteId = null
     }
     LaunchedEffect(draft.showsDiscardConfirmation, hiddenDismissalCount) {
-        if (!draft.showsDiscardConfirmation && sheetState.targetValue == SheetValue.Hidden) {
+        if (!draft.showsDiscardConfirmation && sheetState.hasExpandedState &&
+            sheetState.targetValue == SheetValue.Hidden
+        ) {
             sheetState.show()
         }
     }
