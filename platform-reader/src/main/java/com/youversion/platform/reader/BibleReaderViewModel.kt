@@ -1050,8 +1050,8 @@ internal class BibleReaderViewModel(
     private fun canChangeSavedNotes(): Boolean = (isSignedIn() && hasWriteNotesPermission()) || isSignInEnabled()
 
     /**
-     * Whether the reader can write notes now. Otherwise the open [draft] is held, without the question it was asking,
-     * while they sign in for the permission, or, when sign-in is disabled, shows an error.
+     * Whether the reader can write notes now. Otherwise the open [draft] stops asking any question and is held while
+     * they sign in for the permission, or, when sign-in is disabled, shows an error.
      */
     private fun holdNoteDraftUnlessWritable(draft: NoteDraft): Boolean {
         if (hasWriteNotesPermission()) return true
@@ -1059,7 +1059,7 @@ internal class BibleReaderViewModel(
             pendingNoteDraft = draft.copy(pendingQuestion = null)
             _state.update { it.copy(noteDraft = null, shouldStartNoteSignIn = true) }
         } else {
-            updateNoteDraft { it.copy(showsSaveError = true) }
+            updateNoteDraft { it.copy(showsSaveError = true, pendingQuestion = null) }
         }
         return false
     }

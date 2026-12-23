@@ -42,7 +42,7 @@ import java.util.UUID
  *     Only one is asked at a time: when a card tap and a way out of the sheet both arrive before the sheet redraws, the
  *     later one's question replaces the earlier one's. It goes once it no longer applies, when no unsaved changes are
  *     left or its note is no longer listed, and when the reader opens a note, leaves an edit, or starts a save or
- *     deletion, or the draft is held while the reader signs in.
+ *     deletion, even one held while the reader signs in or refused for want of the notes permission.
  */
 internal data class NoteDraft(
     val references: List<BibleReference>,
