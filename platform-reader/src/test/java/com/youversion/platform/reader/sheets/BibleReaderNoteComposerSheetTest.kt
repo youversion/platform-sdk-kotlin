@@ -23,7 +23,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -1872,20 +1874,23 @@ class BibleReaderNoteComposerSheetTest {
         composeTestRule.onNodeWithTag("note_content_field").assertIsNotEnabled()
     }
 
+    /** The sheet's accessibility dismiss action, which dismisses it the way a tap outside it does. */
+    private fun sheetDismissAction(): () -> Boolean =
+        assertNotNull(
+            composeTestRule
+                .onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))
+                .fetchSemanticsNode()
+                .config[SemanticsActions.Dismiss]
+                .action,
+        )
+
     @Test
     fun `a sheet dismissed outside Back right after a redo returns when a save starts before it hides`() {
         saveNote = { draft = draft?.copy(isSaving = true) }
         requestDismissal = { if (draft?.isBusy == false) askToDiscardOrClose() }
         undoTypedText()
         val save = clickAction("note_save_button")
-        val dismiss =
-            assertNotNull(
-                composeTestRule
-                    .onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))
-                    .fetchSemanticsNode()
-                    .config[SemanticsActions.Dismiss]
-                    .action,
-            )
+        val dismiss = sheetDismissAction()
         composeTestRule.mainClock.autoAdvance = false
 
         pressKeyThen(redoKey()) {
@@ -1956,6 +1961,21 @@ class BibleReaderNoteComposerSheetTest {
 
     private fun noteField(): SemanticsNodeInteraction = composeTestRule.onNodeWithTag("note_content_field")
 
+    /**
+     * Drags the sheet by its note field most of the way down and lets go on the paused clock, so Material settles it
+     * from part way, and returns the note field's top before the drag.
+     */
+    private fun swipeSheetPartWay(): Float {
+        val shownFieldTop = fieldTop()
+        noteField().performTouchInput {
+            down(center)
+            moveBy(Offset(0f, sheetHeight() * 0.7f))
+        }
+        composeTestRule.mainClock.autoAdvance = false
+        noteField().performTouchInput { up() }
+        return shownFieldTop
+    }
+
     /** Advances the paused clock two seconds and checks the note field's top rests at [shownFieldTop]. */
     private fun assertSheetRestsAt(shownFieldTop: Float) {
         advanceFrames(120)
@@ -1999,6 +2019,100 @@ class BibleReaderNoteComposerSheetTest {
         assertSheetRestsAt(shownFieldTop)
         composeTestRule.onNodeWithText("Discard note?").assertDoesNotExist()
         assertNull(assertNotNull(draft).pendingQuestion)
+    }
+
+    @Test
+    fun `swiping away a returned sheet once its save fails asks to discard`() {
+        startBusyDraft { it.copy(isSaving = true) }
+        assertSheetRestsAt(swipeSheetToItsHiddenAnchor(noteField()))
+        draft = draft?.copy(isSaving = false)
+        composeTestRule.mainClock.autoAdvance = true
+
+        composeTestRule.onNodeWithTag("note_composer_sheet").performTouchInput { swipeDown() }
+        composeTestRule.waitForIdle()
+
+        assertEquals(2, dismissalRequests)
+        composeTestRule.onNodeWithText("Discard note?").assertIsDisplayed()
+    }
+
+    @Test
+    fun `dismissing outside the sheet once a delete ends while a refused swipe rolls back closes it`() {
+        draft = draft?.copy(isDeleting = true)
+        requestDismissal = { if (draft?.isBusy == false) askToDiscardOrClose() }
+        renderComposer()
+        val dismiss = sheetDismissAction()
+        val shownFieldTop = swipeSheetPartWay()
+        advanceFrames(2)
+        assertTrue(fieldTop() > shownFieldTop + 1f, "the sheet rolled back before the delete ended")
+
+        draft = draft?.copy(isDeleting = false)
+        advanceFrames(1)
+        composeTestRule.runOnUiThread { dismiss() }
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        assertEquals(2, dismissalRequests)
+        assertNull(draft)
+        composeTestRule.onNodeWithTag("note_composer_sheet").assertDoesNotExist()
+    }
+
+    @Test
+    fun `Back after keeping the text while a refused swipe rolls back asks again`() {
+        renderComposer()
+        noteField().performTextInput("Born again")
+        composeTestRule.waitForIdle()
+        val shownFieldTop = swipeSheetPartWay()
+        keepTextOverDiscardQuestion()
+        advanceFrames(1)
+        assertTrue(fieldTop() > shownFieldTop + 1f, "the sheet rolled back before the text was kept")
+
+        composeTestRule.runOnUiThread { pressDialogBack() }
+        advanceFrames(1)
+
+        assertEquals(2, dismissalRequests)
+        composeTestRule.onNodeWithText("Discard note?").assertIsDisplayed()
+        keepTextOverDiscardQuestion()
+        assertSheetRestsAt(shownFieldTop)
+    }
+
+    private fun assertSheetHiddenAfterRedoStaysOffScreenWhileAsked() {
+        val field = composeTestRule.onNodeWithTag("note_content_field")
+        field.performTextInput("Born again")
+        field.performKeyPress(KeyEvent(undoKey()))
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+        pressKeyThen(redoKey()) { pressDialogBack() }
+        advanceFramesUntil("hid") { fieldTop() >= sheetWindowHeight() }
+
+        val tops =
+            List(40) {
+                advanceFrames(1)
+                fieldTop()
+            }
+
+        composeTestRule.onNodeWithText("Discard note?").assertIsDisplayed()
+        assertTrue(tops.all { it >= sheetWindowHeight() }, "the sheet rose behind the question: $tops")
+        keepTextOverDiscardQuestion()
+        assertSheetSettlesExpanded(tops.last())
+    }
+
+    @Test
+    fun `a sheet hidden right after a redo stays off screen while the discard question is asked`() {
+        renderComposer()
+
+        assertSheetHiddenAfterRedoStaysOffScreenWhileAsked()
+    }
+
+    @Test
+    fun `a sheet hidden right after a redo stays off screen while asked by a host that collects its draft`() {
+        composeTestRule.setContent {
+            BibleReaderMaterialTheme {
+                val collected by remember { snapshotFlow { draft } }.collectAsState(draft)
+                collected?.let { current -> SheetUnderTest(current, hasSavedNoteActions = true) }
+            }
+        }
+
+        assertSheetHiddenAfterRedoStaysOffScreenWhileAsked()
     }
 
     private fun assertBackJustAfterReturnStartsDuringSave(framesIntoReturn: Int) {
