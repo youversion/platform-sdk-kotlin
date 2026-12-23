@@ -292,6 +292,22 @@ class BibleReaderViewModelNotesTests {
     }
 
     @Test
+    fun `deleting while asked a question once the reader can neither write notes nor sign in changes nothing`() {
+        askToReplaceWith(savedNote)
+        hasWriteNotes = false
+        isSignInEnabled = false
+
+        viewModel.onAction(Action.DeleteSavedNote(otherNote))
+
+        val draft = assertNotNull(state.noteDraft)
+        assertFalse(draft.isDeleting)
+        assertFalse(draft.showsSaveError)
+        assertTrue(draft.showsReplaceConfirmation)
+        assertTrue(draft.isListed(otherNote))
+        assertEquals("typed", draft.content)
+    }
+
+    @Test
     fun `a card tap and a dismissal in one frame ask only the later question`() {
         askToReplaceWith(savedNote)
 
