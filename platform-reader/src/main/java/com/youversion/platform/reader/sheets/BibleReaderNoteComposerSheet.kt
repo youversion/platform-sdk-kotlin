@@ -541,7 +541,7 @@ private fun NoteCloseButton(
     isEnabled: Boolean,
     onClose: () -> Unit,
 ) {
-    IconButton(onClick = onClose, enabled = isEnabled, modifier = Modifier.testTag("note_close_button")) {
+    IconButton(onClick = onClose, enabled = isEnabled) {
         Icon(
             imageVector = Icons.Filled.Close,
             contentDescription = stringResource(UiR.string.close),
