@@ -110,6 +110,15 @@ internal fun swipeRestOffset(
 }
 
 /**
+ * The row's offset in dp at [value] along its spring to rest: [value] itself, but 0 where the spring would swing past
+ * rest away from the reading start, the sign of [direction], so a row flung closed stops at rest.
+ */
+internal fun swipeSpringOffset(
+    value: Float,
+    direction: Float,
+): Float = if (value * direction < 0f) 0f else value
+
+/**
  * The Delete button's scale for a row slid [travel] dp: 0 up to half the open width, growing to 1 once open, and a
  * little more on overdrag.
  */
@@ -247,7 +256,8 @@ internal fun SwipeToDeleteRow(
 /**
  * A row's swipe toward the reading start, the sign of [direction]: its [offset] in dp and whether it [isOpen]. A drag
  * moves it at once by the drag's own math, so the release settles from where the finger left it; a release or a close
- * then springs it to rest on [scope], and the next drag stops that spring before it moves the row again.
+ * then springs it to rest on [scope], never past closed as [swipeSpringOffset] holds it, and the next drag stops that
+ * spring before it moves the row again. A row already closed at rest does not spring, however fast it was flicked.
  */
 private class SwipeRow(
     private val scope: CoroutineScope,
@@ -305,6 +315,12 @@ private class SwipeRow(
     ) {
         settling?.cancel()
         isOpen = target != 0f
-        settling = scope.launch { animate(offset, target, velocity, RowSpring) { value, _ -> offset = value } }
+        if (target == 0f && offset == 0f) return
+        settling =
+            scope.launch {
+                animate(offset, target, velocity, RowSpring) { value, _ ->
+                    offset = swipeSpringOffset(value, direction)
+                }
+            }
     }
 }
