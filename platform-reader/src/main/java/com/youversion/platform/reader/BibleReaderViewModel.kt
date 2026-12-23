@@ -182,7 +182,8 @@ internal class BibleReaderViewModel(
      * another session or chapter, or not loaded at all, leave the list as it is, so a failed load or a version switch
      * never empties it; a refresh the server refused clears the notes, and so the list. A list of saved notes left
      * empty closes, or shows an error, once the notes have caught up with every note change, through
-     * [settlingEmptySavedNotes], checked again whenever its [EmptySavedNotesInputs] change.
+     * [settlingEmptySavedNotes], checked after listing the notes and again whenever the draft's
+     * [EmptySavedNotesInputs] change.
      */
     private fun observeNoteDraftSavedNotes() {
         _state
@@ -252,17 +253,17 @@ internal class BibleReaderViewModel(
     }
 
     /**
-     * What decides from [state] whether an empty list of saved notes closes or shows an error: the notes catching up,
-     * and whether the draft's list is shown empty, busy, or showing a save error.
+     * What in the draft of [state] decides whether an empty list of saved notes closes or shows an error: whether its
+     * list is shown empty, busy, or showing a save error. The notes catching up are left out, since the
+     * [SavedNotesListInputs] collector settles the list after listing them, so a refresh that refills the list is
+     * never settled while it still lists none.
      */
     private data class EmptySavedNotesInputs(
-        val chapterNotes: BibleChapterNotes?,
         val isSavedNotesListEmpty: Boolean?,
         val isBusy: Boolean?,
         val showsSaveError: Boolean?,
     ) {
         constructor(state: State) : this(
-            chapterNotes = state.chapterNotes,
             isSavedNotesListEmpty = state.noteDraft?.isSavedNotesListEmpty,
             isBusy = state.noteDraft?.isBusy,
             showsSaveError = state.noteDraft?.showsSaveError,
