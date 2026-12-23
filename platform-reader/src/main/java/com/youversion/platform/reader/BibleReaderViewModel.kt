@@ -1066,8 +1066,8 @@ internal class BibleReaderViewModel(
 
     /**
      * Shows [busyDraft], no longer asking a question, while [mutation] runs, then calls [onSuccess] or shows the error
-     * on the open draft, keeping the saved notes listed since it started. A result that returns after the draft closed or the account changed is
-     * ignored.
+     * on the open draft, keeping the saved notes listed since it started. A result that returns after the draft closed
+     * or the account changed is ignored.
      */
     private fun mutateNote(
         draft: NoteDraft,
@@ -1109,7 +1109,8 @@ internal class BibleReaderViewModel(
 
     /**
      * Takes the reader out of the sheet the way [dismissal] names, asking first when the draft has unsaved changes, in
-     * place of any question already asked. Back is only for leaving an edit. Nothing happens while a save or deletion is in flight.
+     * place of any question already asked. Back is only for leaving an edit. Nothing happens while a save or deletion
+     * is in flight.
      */
     private fun requestNoteDismissal(dismissal: NoteDismissal) {
         val draft = _state.value.noteDraft ?: return
@@ -1420,7 +1421,11 @@ internal class BibleReaderViewModel(
          * as one the user created. Rebuilt when the selection or the cached highlights change.
          */
         val highlightSwatches: List<HighlightSwatch> = emptyList(),
-        /** The signed-in user's notes in the displayed chapter, or `null` until they have loaded. */
+        /**
+         * The signed-in user's notes in the displayed chapter: `null` until they have loaded, and again once the reader
+         * signs out, another account signs in, or the notes permission is lost; none, marked as failed, once the server
+         * refused access.
+         */
         val chapterNotes: BibleChapterNotes? = null,
         /** Whether a user is signed in to YouVersion. */
         val isSignedIn: Boolean = false,
