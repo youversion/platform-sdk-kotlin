@@ -1115,10 +1115,14 @@ class BibleReaderViewModelNotesTests {
         assertEquals(listOf(john4Note), state.chapterNotes?.notes(john4Verse))
     }
 
-    private fun editSavedNote() {
+    private fun startNoteOverSavedNotes() {
         load(savedNote, otherNote)
         select(verse1, verse7)
         viewModel.onAction(Action.StartNote)
+    }
+
+    private fun editSavedNote() {
+        startNoteOverSavedNotes()
         openSavedNote(savedNote)
     }
 
@@ -1199,45 +1203,32 @@ class BibleReaderViewModelNotesTests {
     }
 
     @Test
-    fun `deleting the note being edited keeps the reader's unsaved text as a new note`() {
+    fun `a delete asked while a note is edited deletes nothing`() {
         editSavedNote()
         editFields("Born again!", isPublic = true, hexColor = "FFEC5B")
 
         viewModel.onAction(Action.DeleteSavedNote(savedNote))
+        viewModel.onAction(Action.DeleteSavedNote(otherNote))
 
-        assertEquals(listOf("n1"), deletedIds)
+        assertTrue(deletedIds.isEmpty())
         val draft = assertNotNull(state.noteDraft)
-        assertEquals(assertNotNull(savedNote.references), draft.references)
-        assertEquals(state.noteReferenceTitle(assertNotNull(savedNote.references)), draft.referenceTitle)
-        assertTrue(draft.savedNotes.isEmpty())
-        assertNull(draft.editingNote)
-        assertEquals("Born again!", draft.content)
         assertFalse(draft.isDeleting)
-    }
-
-    @Test
-    fun `deleting the unchanged edited note empties the composer`() {
-        editSavedNote()
-
-        viewModel.onAction(Action.DeleteSavedNote(savedNote))
-
-        val draft = assertNotNull(state.noteDraft)
-        assertNull(draft.editingNote)
-        assertEquals("", draft.content)
-        assertFalse(draft.hasChanges)
+        assertEquals(savedNote, draft.editingNote)
+        assertEquals(listOf(savedNote, otherNote), draft.savedNotes)
+        assertEquals("Born again!", draft.content)
     }
 
     @Test
     fun `a failed delete keeps the note listed and shows the error`() {
         deleteNote = { throw YouVersionNetworkException(YouVersionNetworkException.Reason.SERVER_ERROR) }
-        editSavedNote()
+        startNoteOverSavedNotes()
 
         viewModel.onAction(Action.DeleteSavedNote(otherNote))
 
         val draft = assertNotNull(state.noteDraft)
         assertTrue(draft.showsSaveError)
         assertEquals(listOf(savedNote, otherNote), draft.savedNotes)
-        assertEquals(savedNote, draft.editingNote)
+        assertEquals(NoteView.COMPOSER, draft.view)
     }
 
     @Test
@@ -1246,7 +1237,6 @@ class BibleReaderViewModelNotesTests {
         val verse1Note = Note("n2", null, "Wind", null, listOf(verse1), null, null, NoteStatus.PRIVATE, null, null)
         load(savedNote, verse1Note)
         viewModel.onAction(Action.ShowSavedNotes(verse1))
-        openSavedNote(savedNote)
 
         viewModel.onAction(Action.DeleteSavedNote(verse1Note))
 
@@ -1258,41 +1248,9 @@ class BibleReaderViewModelNotesTests {
         hasWriteNotes = true
         viewModel.onAction(BibleReaderViewModel.Action.WriteNotesPermissionGranted)
 
-        val draft = assertNotNull(state.noteDraft)
-        assertEquals(savedNote, draft.editingNote)
+        assertEquals(NoteView.SAVED_NOTES, assertNotNull(state.noteDraft).view)
         viewModel.onAction(Action.DeleteSavedNote(verse1Note))
         assertEquals(listOf("n2"), deletedIds)
-    }
-
-    @Test
-    fun `deleting the edited note starts a new note under a new request id`() {
-        createNote = { throw YouVersionNetworkException(YouVersionNetworkException.Reason.SERVER_ERROR) }
-        load(savedNote, otherNote)
-        select(verse1)
-        viewModel.onAction(Action.StartNote)
-        viewModel.onAction(Action.SaveNote)
-        viewModel.onAction(Action.DismissNoteSaveError)
-        openSavedNote(savedNote)
-
-        viewModel.onAction(Action.DeleteSavedNote(savedNote))
-        createNote = {}
-        viewModel.onAction(Action.SaveNote)
-
-        assertEquals(2, createdRequests.size)
-        assertTrue(createdRequests[0].requestId != createdRequests[1].requestId)
-    }
-
-    @Test
-    fun `deleting the edited note after only a color change keeps just that color`() {
-        editSavedNote()
-        editFields("Born again", isPublic = true, hexColor = "b4ffc1")
-
-        viewModel.onAction(Action.DeleteSavedNote(savedNote))
-
-        val draft = assertNotNull(state.noteDraft)
-        assertEquals("", draft.content)
-        assertFalse(draft.isPublic)
-        assertEquals("b4ffc1", draft.hexColor)
     }
 
     @Test
@@ -1323,7 +1281,7 @@ class BibleReaderViewModelNotesTests {
     fun `a note the server already deleted counts as deleted`() {
         val changesBefore = NoteChanges.changeCount.value
         deleteNote = { throw mockk<YouVersionNetworkException> { every { statusCode } returns 404 } }
-        editSavedNote()
+        startNoteOverSavedNotes()
 
         viewModel.onAction(Action.DeleteSavedNote(otherNote))
 
@@ -1331,6 +1289,11 @@ class BibleReaderViewModelNotesTests {
         assertFalse(draft.showsSaveError)
         assertEquals(listOf(savedNote), draft.savedNotes)
         assertEquals(changesBefore + 1, NoteChanges.changeCount.value)
+    }
+
+    private fun showSavedNotes(vararg notes: Note) {
+        load(*notes)
+        viewModel.onAction(Action.ShowSavedNotes(verse1))
     }
 
     private fun editFromList(vararg notes: Note = arrayOf(savedNote, otherNote)) {
@@ -1462,26 +1425,10 @@ class BibleReaderViewModelNotesTests {
     }
 
     @Test
-    fun `Back and Close do nothing while an unchanged edit deletes`() {
-        val response = CompletableDeferred<Unit>()
-        deleteNote = { response.await() }
-        editSavedNote()
-        viewModel.onAction(Action.DeleteSavedNote(savedNote))
-
-        viewModel.onAction(Action.RequestNoteBack)
-        viewModel.onAction(Action.RequestDismissNote)
-
-        val deleting = assertNotNull(state.noteDraft)
-        assertTrue(deleting.isDeleting)
-        assertEquals(NoteView.EDIT, deleting.view)
-        response.complete(Unit)
-    }
-
-    @Test
     fun `confirming discard does nothing while a delete is in flight`() {
         val response = CompletableDeferred<Unit>()
-        editSavedNote()
-        editFields("Changed", isPublic = true, hexColor = "FFEC5B")
+        startNoteOverSavedNotes()
+        editFields("", isPublic = true, hexColor = "FFEC5B")
         viewModel.onAction(Action.RequestDismissNote)
         deleteNote = { response.await() }
         viewModel.onAction(Action.DeleteSavedNote(savedNote))
@@ -1490,46 +1437,13 @@ class BibleReaderViewModelNotesTests {
 
         val deleting = assertNotNull(state.noteDraft)
         assertTrue(deleting.isDeleting)
-        assertEquals(NoteView.EDIT, deleting.view)
+        assertEquals(NoteView.COMPOSER, deleting.view)
         response.complete(Unit)
+        assertEquals(listOf(otherNote), assertNotNull(state.noteDraft).savedNotes)
     }
 
     @Test
-    fun `the delete message keeps typed text only when deleting really keeps it`() {
-        editSavedNote()
-        assertFalse(assertNotNull(state.noteDraft).isTextKeptOnDelete)
-
-        editFields("Born again", isPublic = false, hexColor = null)
-        assertFalse(assertNotNull(state.noteDraft).isTextKeptOnDelete)
-
-        editFields("", isPublic = false, hexColor = null)
-        assertFalse(assertNotNull(state.noteDraft).isTextKeptOnDelete)
-
-        editFields("Changed", isPublic = false, hexColor = null)
-        assertTrue(assertNotNull(state.noteDraft).isTextKeptOnDelete)
-
-        viewModel.onAction(Action.RequestNoteBack)
-        viewModel.onAction(Action.ConfirmDiscardNote)
-        assertFalse(assertNotNull(state.noteDraft).isTextKeptOnDelete)
-
-        editFields("Typed", isPublic = false, hexColor = null)
-        assertTrue(assertNotNull(state.noteDraft).isTextKeptOnDelete)
-    }
-
-    @Test
-    fun `Delete is offered only while the edited note is still listed`() {
-        editSavedNote()
-        assertTrue(assertNotNull(state.noteDraft).isEditingNoteDeletable)
-
-        load(otherNote)
-
-        val draft = assertNotNull(state.noteDraft)
-        assertEquals(savedNote, draft.editingNote)
-        assertFalse(draft.isEditingNoteDeletable)
-    }
-
-    @Test
-    fun `a refused refresh while editing removes Delete but keeps the edit and its text`() {
+    fun `a refused refresh while editing keeps the edit and its text`() {
         editSavedNote()
         editFields("Born again!", isPublic = true, hexColor = "FFEC5B")
 
@@ -1540,25 +1454,12 @@ class BibleReaderViewModelNotesTests {
         assertEquals(savedNote, draft.editingNote)
         assertEquals("Born again!", draft.content)
         assertTrue(draft.savedNotes.isEmpty())
-        assertFalse(draft.isEditingNoteDeletable)
     }
 
     @Test
-    fun `deleting an edit opened from the list keeps typed text in the composer`() {
-        editFromList()
-        editFields("Changed", isPublic = true, hexColor = "FFEC5B")
-
-        viewModel.onAction(Action.DeleteSavedNote(savedNote))
-
-        val draft = assertNotNull(state.noteDraft)
-        assertEquals(NoteView.COMPOSER, draft.view)
-        assertEquals("Changed", draft.content)
-    }
-
-    @Test
-    fun `deleting an unchanged edit opened from the list returns to the notes left`() {
+    fun `deleting from the list leaves the other notes listed`() {
         val verse1Note = Note("n3", null, "Wind", null, listOf(verse1), null, null, NoteStatus.PRIVATE, null, null)
-        editFromList(savedNote, verse1Note)
+        showSavedNotes(savedNote, verse1Note)
 
         viewModel.onAction(Action.DeleteSavedNote(savedNote))
 
@@ -1570,7 +1471,7 @@ class BibleReaderViewModelNotesTests {
     @Test
     fun `deleting the last listed note keeps the list open until the notes refresh, then closes it`() {
         deleteNote = { NoteChanges.notifyChanged() }
-        editFromList(savedNote)
+        showSavedNotes(savedNote)
 
         viewModel.onAction(Action.DeleteSavedNote(savedNote))
 
@@ -1608,7 +1509,7 @@ class BibleReaderViewModelNotesTests {
     fun `an emptied list refreshed with notes stays open listing them`() {
         val newNote = Note("n4", null, "New", null, listOf(verse1), null, null, NoteStatus.PRIVATE, null, null)
         deleteNote = { NoteChanges.notifyChanged() }
-        editFromList(savedNote)
+        showSavedNotes(savedNote)
         viewModel.onAction(Action.DeleteSavedNote(savedNote))
 
         load(savedNote, newNote)
@@ -1621,7 +1522,7 @@ class BibleReaderViewModelNotesTests {
     @Test
     fun `an emptied list shows an error once its refresh fails, and recovers with the next one`() {
         deleteNote = { NoteChanges.notifyChanged() }
-        editFromList(savedNote)
+        showSavedNotes(savedNote)
         viewModel.onAction(Action.DeleteSavedNote(savedNote))
         assertTrue(assertNotNull(state.noteDraft).showsSavedNotesProgress)
 
@@ -1641,7 +1542,7 @@ class BibleReaderViewModelNotesTests {
     @Test
     fun `an emptied list whose refresh the server refuses stays open with the error until a refresh succeeds`() {
         deleteNote = { NoteChanges.notifyChanged() }
-        editFromList(savedNote)
+        showSavedNotes(savedNote)
         viewModel.onAction(Action.DeleteSavedNote(savedNote))
 
         load(hasLoadFailed = true)
@@ -1680,7 +1581,7 @@ class BibleReaderViewModelNotesTests {
     fun `a list that fills again after a failed refresh waits, without the old error, while its note is deleted`() {
         val newNote = Note("n4", null, "New", null, listOf(verse1), null, null, NoteStatus.PRIVATE, null, null)
         deleteNote = { NoteChanges.notifyChanged() }
-        editFromList(savedNote)
+        showSavedNotes(savedNote)
         viewModel.onAction(Action.DeleteSavedNote(savedNote))
         load(savedNote, hasLoadFailed = true)
         assertTrue(assertNotNull(state.noteDraft).showsSavedNotesError)
@@ -1698,12 +1599,12 @@ class BibleReaderViewModelNotesTests {
 
     @Test
     fun `an emptied list closes at once when no notes are loaded or they are for another chapter`() {
-        editFromList(savedNote)
+        showSavedNotes(savedNote)
         loadedNotes.value = null
         viewModel.onAction(Action.DeleteSavedNote(savedNote))
         assertNull(state.noteDraft)
 
-        editFromList(savedNote)
+        showSavedNotes(savedNote)
         load(changeCount = -1, chapter = BibleReference(111, "JHN", 4))
         viewModel.onAction(Action.DeleteSavedNote(savedNote))
         assertNull(state.noteDraft)
@@ -1733,26 +1634,6 @@ class BibleReaderViewModelNotesTests {
         val draft = assertNotNull(state.noteDraft)
         assertEquals(NoteView.COMPOSER, draft.view)
         assertEquals("Born of the Spirit", draft.content)
-    }
-
-    @Test
-    fun `deleting an edited note with kept text uses that note's passage for the next save`() {
-        load(savedNote, otherNote)
-        viewModel.onAction(Action.ShowSavedNotes(verse1))
-        openSavedNote(savedNote)
-        editFields("Kept text", isPublic = true, hexColor = "FFEC5B")
-
-        viewModel.onAction(Action.DeleteSavedNote(savedNote))
-
-        val passage = assertNotNull(savedNote.references)
-        val draft = assertNotNull(state.noteDraft)
-        assertEquals(passage, draft.references)
-        assertEquals(state.noteReferenceTitle(passage), draft.referenceTitle)
-        assertEquals(emptyList(), draft.savedNotes)
-
-        createNote = {}
-        viewModel.onAction(Action.SaveNote)
-        assertEquals(passage, createdRequests.single().references)
     }
 
     @Test
@@ -1786,9 +1667,8 @@ class BibleReaderViewModelNotesTests {
             NoteChanges.notifyChanged()
             throw YouVersionNetworkException(YouVersionNetworkException.Reason.SERVER_ERROR)
         }
-        editFromList(savedNote)
+        showSavedNotes(savedNote)
         viewModel.onAction(Action.DeleteSavedNote(savedNote))
-        viewModel.onAction(Action.RequestNoteBack)
 
         val failed = assertNotNull(state.noteDraft)
         assertEquals(NoteView.SAVED_NOTES, failed.view)
@@ -1815,6 +1695,7 @@ class BibleReaderViewModelNotesTests {
 
         openSavedNote(savedNote)
         assertEquals(savedNote, assertNotNull(state.noteDraft).editingNote)
+        viewModel.onAction(Action.RequestNoteBack)
 
         viewModel.onAction(Action.DeleteSavedNote(savedNote))
         assertEquals(listOf("n1"), deletedIds)

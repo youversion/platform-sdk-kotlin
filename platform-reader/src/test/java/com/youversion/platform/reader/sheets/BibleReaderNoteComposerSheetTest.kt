@@ -52,8 +52,10 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasAnySibling
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -459,11 +461,11 @@ class BibleReaderNoteComposerSheetTest {
 
     private fun top(node: SemanticsNodeInteraction): Float = node.fetchSemanticsNode().positionInRoot.y
 
-    private fun assertBackKeepsScrolledPlace() {
+    private fun assertCancelKeepsScrolledPlace() {
         renderComposer()
         composeTestRule.onAllNodesWithTag("saved_note_card")[0].performScrollTo().performClick()
         val editFieldTop = top(composeTestRule.onNodeWithTag("note_content_field"))
-        composeTestRule.onNodeWithTag("note_back_button").performClick()
+        shownCancelButton().performClick()
         composeTestRule.waitForIdle()
         lastSavedNote().assertIsNotDisplayed().performScrollTo()
         val openedTop = top(lastSavedNote())
@@ -471,7 +473,7 @@ class BibleReaderNoteComposerSheetTest {
         lastSavedNote().performClick()
         composeTestRule.waitForIdle()
         assertEquals(editFieldTop, top(composeTestRule.onNodeWithTag("note_content_field")), absoluteTolerance = 1f)
-        composeTestRule.onNodeWithTag("note_back_button").performClick()
+        shownCancelButton().performClick()
         composeTestRule.waitForIdle()
 
         lastSavedNote().assertIsDisplayed()
@@ -480,18 +482,18 @@ class BibleReaderNoteComposerSheetTest {
 
     @Test
     @Config(qualifiers = "w320dp-h400dp")
-    fun `Back from an edit returns the list to where its note was, and the edit opens at the top`() {
+    fun `Cancel in an edit returns the list to where its note was, and the edit opens at the top`() {
         draft = draft?.copy(savedNotes = manySavedNotes(), isSavedNotesOnly = true)
 
-        assertBackKeepsScrolledPlace()
+        assertCancelKeepsScrolledPlace()
     }
 
     @Test
     @Config(qualifiers = "w320dp-h400dp")
-    fun `Back from an edit returns the composer to where its note was, and the edit opens at the top`() {
+    fun `Cancel in an edit returns the composer to where its note was, and the edit opens at the top`() {
         draft = draft?.copy(savedNotes = manySavedNotes())
 
-        assertBackKeepsScrolledPlace()
+        assertCancelKeepsScrolledPlace()
     }
 
     private fun composerScrollRange(): ScrollAxisRange =
@@ -520,18 +522,6 @@ class BibleReaderNoteComposerSheetTest {
         val range = composerScrollRange()
         assertTrue(range.maxValue() > 0f, "the composer does not scroll on this screen")
         assertEquals(0f, range.value())
-    }
-
-    @Test
-    @Config(qualifiers = "w320dp-h400dp")
-    fun `deleting an edited note keeps its text in a composer on its own passage, opened at the top`() {
-        draft = draft?.copy(savedNotes = manySavedNotes())
-        val edited = editLastNoteKeepingText()
-
-        draft = draft?.deleting(edited) { "John 3:16-17" }
-
-        assertEquals(edited.references, assertNotNull(draft).references)
-        assertComposerOpensAtTop()
     }
 
     @Test
@@ -941,37 +931,56 @@ class BibleReaderNoteComposerSheetTest {
         draft = draft?.editing(savedNote)
     }
 
+    private fun shownCancelButton(): SemanticsNodeInteraction =
+        composeTestRule.onNode(hasTestTag("note_cancel_button") and isEnabled())
+
     @Test
-    fun `an edit shows Back, its title, Close, Delete and Save in place of the list`() {
+    fun `an edit shows its title over the passage, the visibility control, Cancel and Save in place of the list`() {
         editSavedNote()
         renderComposer()
 
         composeTestRule.onNodeWithText("Edit").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-        composeTestRule.onNodeWithContentDescription("Back").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Close").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("note_delete_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("note_save_button").assertIsDisplayed()
         composeTestRule.onNodeWithText("John 3:16-17").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("note_visibility_toggle").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("note_cancel_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("note_save_button").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Back").assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription("Close").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Delete").assertDoesNotExist()
         composeTestRule.onNodeWithText("Previously Saved").assertDoesNotExist()
         composeTestRule.onNodeWithTag("saved_note_card").assertDoesNotExist()
         composeTestRule.onNodeWithTag("note_content_field").assertIsFocused()
     }
 
     @Test
-    fun `an edit whose note is no longer listed offers no Delete`() {
-        draft = draft?.editing(savedNote)?.copy(savedNotes = emptyList())
+    fun `an edit lays out its fields in the composer's order`() {
+        editSavedNote()
         renderComposer()
+        val top = { matcher: SemanticsMatcher ->
+            composeTestRule
+                .onNode(matcher)
+                .fetchSemanticsNode()
+                .boundsInRoot.top
+        }
 
-        composeTestRule.onNodeWithText("Edit").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("note_delete_button").assertDoesNotExist()
+        val tops =
+            listOf(
+                top(hasText("Edit")),
+                top(hasTestTag("note_content_field")),
+                top(hasContentDescription("yellow")),
+                top(hasTestTag("note_cancel_button")),
+            )
+
+        assertEquals(tops.sorted(), tops)
+        assertEquals(tops.distinct(), tops)
     }
 
     @Test
-    fun `Back returns from an unchanged edit to the composer`() {
+    fun `Cancel returns from an unchanged edit to the composer`() {
         renderComposer()
         composeTestRule.onNodeWithTag("saved_note_card").performClick()
 
-        composeTestRule.onNodeWithContentDescription("Back").performClick()
+        shownCancelButton().performClick()
 
         assertEquals(1, backRequests)
         assertEquals(NoteView.COMPOSER, assertNotNull(draft).view)
@@ -980,35 +989,17 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     @Test
-    fun `Back from a changed edit asks first and goes back once discarded`() {
+    fun `Cancel in a changed edit asks first and goes back once discarded`() {
         editSavedNote()
         renderComposer()
         composeTestRule.onNodeWithTag("note_content_field").performTextInput("!")
 
-        composeTestRule.onNodeWithContentDescription("Back").performClick()
+        shownCancelButton().performClick()
         composeTestRule.onNodeWithText("Discard note?").assertIsDisplayed()
         composeTestRule.onNode(hasText("Discard") and hasAnySibling(hasText("Cancel"))).performClick()
 
         assertEquals(NoteView.COMPOSER, assertNotNull(draft).view)
         assertEquals("", assertNotNull(draft).content)
-    }
-
-    @Test
-    fun `Close from a changed edit asks first and closes once discarded`() {
-        editSavedNote()
-        renderComposer()
-        composeTestRule.onNodeWithTag("note_content_field").performTextInput("!")
-
-        composeTestRule.onNodeWithContentDescription("Close").performClick()
-        composeTestRule.onNodeWithText("Discard note?").assertIsDisplayed()
-        composeTestRule.onNode(hasText("Cancel") and hasAnySibling(hasText("Discard"))).performClick()
-        assertEquals(NoteView.EDIT, assertNotNull(draft).view)
-
-        composeTestRule.onNodeWithContentDescription("Close").performClick()
-        composeTestRule.onNode(hasText("Discard") and hasAnySibling(hasText("Cancel"))).performClick()
-
-        assertNull(draft)
-        assertEquals(0, backRequests)
     }
 
     @Test
@@ -1046,28 +1037,19 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     @Test
-    fun `Delete in an unchanged edit warns the note is deleted for good`() {
-        editSavedNote()
+    fun `a delete confirmation goes away once its note opens for editing`() {
         renderComposer()
-
-        composeTestRule.onNodeWithTag("note_delete_button").performClick()
-
+        composeTestRule.onNodeWithTag("saved_note_card").performTouchInput { swipeLeft() }
+        composeTestRule.onNodeWithTag("saved_note_delete_action").performClick()
         composeTestRule.onNodeWithText("This note will be permanently deleted.").assertIsDisplayed()
-        composeTestRule.onNode(hasText("Delete") and hasAnySibling(hasText("Cancel"))).performClick()
-        assertEquals(listOf(savedNote), deletedNotes)
-    }
 
-    @Test
-    fun `Delete in an edit with new text says the text is kept`() {
         editSavedNote()
-        renderComposer()
-        composeTestRule.onNodeWithTag("note_content_field").performTextInput("!")
+        composeTestRule.onNodeWithText("Delete saved note?").assertDoesNotExist()
 
-        composeTestRule.onNodeWithTag("note_delete_button").performClick()
-
-        composeTestRule
-            .onNodeWithText("This note will be permanently deleted. Your unsaved note text will be kept.")
-            .assertIsDisplayed()
+        draft = draft?.leavingEdit()
+        composeTestRule.onNodeWithTag("saved_note_card").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Delete saved note?").assertDoesNotExist()
+        assertEquals(emptyList(), deletedNotes)
     }
 
     @Test
@@ -1196,23 +1178,25 @@ class BibleReaderNoteComposerSheetTest {
         renderComposer()
         composeTestRule.waitForIdle()
         composeTestRule.mainClock.autoAdvance = false
-        val top = { tag: String ->
+        val top = { matcher: SemanticsMatcher ->
             composeTestRule
-                .onAllNodesWithTag(tag)
+                .onAllNodes(matcher)
                 .fetchSemanticsNodes()
                 .last()
                 .positionInRoot.y
         }
+        val field = hasTestTag("note_content_field")
+        val title = hasText("Edit")
 
         composeTestRule.onNodeWithTag("saved_note_card").performClick()
         composeTestRule.mainClock.advanceTimeByFrame()
         composeTestRule.mainClock.advanceTimeByFrame()
         composeTestRule.waitForIdle()
-        val risingGap = top("note_content_field") - top("note_back_button")
+        val risingGap = top(field) - top(title)
         composeTestRule.mainClock.autoAdvance = true
         composeTestRule.waitForIdle()
 
-        val settledGap = top("note_content_field") - top("note_back_button")
+        val settledGap = top(field) - top(title)
         assertTrue(risingGap > settledGap + 1f, "$risingGap $settledGap")
     }
 
@@ -1248,7 +1232,7 @@ class BibleReaderNoteComposerSheetTest {
         val editHeight = sheet()
         composeTestRule.mainClock.autoAdvance = false
 
-        composeTestRule.onNodeWithContentDescription("Back").performClick()
+        shownCancelButton().performClick()
         val heights =
             List(15) {
                 composeTestRule.mainClock.advanceTimeByFrame()
@@ -1277,19 +1261,14 @@ class BibleReaderNoteComposerSheetTest {
         assertNull(draft)
     }
 
-    @Test
-    fun `an edit's colors wrap on a narrow screen with full-size touch targets that do not overlap`() {
-        editSavedNote()
-        renderComposer()
-
-        val sheetBounds = composeTestRule.onNodeWithTag("note_composer_sheet").fetchSemanticsNode().boundsInRoot
+    private fun assertSwatchTouchTargetsApart() {
+        composeTestRule.waitForIdle()
         val minimumTouchPx = with(composeTestRule.density) { 48.dp.toPx() }
         val touches =
             HighlightColor.entries.map { color ->
                 val swatch =
                     composeTestRule.onNodeWithContentDescription(color.name.lowercase()).fetchSemanticsNode()
                 val touch = swatch.touchBoundsInRoot
-                assertTrue(swatch.boundsInRoot.right <= sheetBounds.right, "${color.name} ${swatch.boundsInRoot}")
                 assertTrue(
                     touch.width >= minimumTouchPx - 1f && touch.height >= minimumTouchPx - 1f,
                     "${color.name} $touch",
@@ -1302,22 +1281,35 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     @Test
-    fun `an edit keeps its title between full-size Back and Close buttons at a large font scale`() {
+    fun `the colors have full-size touch targets that do not overlap in the composer and an edit`() {
+        renderComposer()
+        assertSwatchTouchTargetsApart()
+
+        editSavedNote()
+        assertSwatchTouchTargetsApart()
+    }
+
+    @Test
+    fun `an edit keeps its title before the visibility control and full-size Cancel and Save at a large font scale`() {
         RuntimeEnvironment.setFontScale(2f)
         editSavedNote()
         renderComposer()
 
-        val back = composeTestRule.onNodeWithContentDescription("Back").fetchSemanticsNode().boundsInRoot
         val title = composeTestRule.onNodeWithText("Edit").fetchSemanticsNode().boundsInRoot
-        val close = composeTestRule.onNodeWithContentDescription("Close").fetchSemanticsNode().boundsInRoot
-        val minimumTouchPx = with(composeTestRule.density) { 48.dp.toPx() }
-        assertTrue(back.right <= title.left && title.right <= close.left, "$back $title $close")
-        listOf("Back", "Close").forEach { label ->
-            val touch = composeTestRule.onNodeWithContentDescription(label).fetchSemanticsNode().touchBoundsInRoot
-            assertTrue(touch.height >= minimumTouchPx - 1f && touch.width >= minimumTouchPx - 1f, "$label $touch")
-        }
+        val visibility = composeTestRule.onNodeWithTag("note_visibility_toggle").fetchSemanticsNode().boundsInRoot
+        assertTrue(title.right <= visibility.left, "$title $visibility")
         composeTestRule.onNodeWithText("Edit").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("note_save_button").performScrollTo().assertIsDisplayed()
+        val minimumTouchPx = with(composeTestRule.density) { 48.dp.toPx() }
+        listOf("note_cancel_button", "note_save_button").forEach { tag ->
+            val touch =
+                composeTestRule
+                    .onNodeWithTag(tag)
+                    .performScrollTo()
+                    .assertIsDisplayed()
+                    .fetchSemanticsNode()
+                    .touchBoundsInRoot
+            assertTrue(touch.height >= minimumTouchPx - 1f && touch.width >= minimumTouchPx - 1f, "$tag $touch")
+        }
     }
 
     @Test
@@ -1328,7 +1320,7 @@ class BibleReaderNoteComposerSheetTest {
         val restingShade = sheetBitmap().darkestShadeIn(titleBounds())
         composeTestRule.mainClock.autoAdvance = false
 
-        draft = draft?.deleting(savedNote) { "John 3:16-17" }
+        draft = draft?.forgetting(savedNote)
         composeTestRule.waitForIdle()
         val frames =
             List(6) {
@@ -1389,7 +1381,7 @@ class BibleReaderNoteComposerSheetTest {
         val restingShade = titleShade()
         composeTestRule.mainClock.autoAdvance = false
 
-        listed = listed.deleting(savedNote) { "John 3:16-17" }
+        listed = listed.forgetting(savedNote)
         composeTestRule.waitForIdle()
         val frames =
             List(6) {
@@ -1415,7 +1407,7 @@ class BibleReaderNoteComposerSheetTest {
         val restingGap = cardGapBelowHeading()
         composeTestRule.mainClock.autoAdvance = false
 
-        draft = draft?.deleting(savedNote) { "John 3:16-17" }
+        draft = draft?.forgetting(savedNote)
         composeTestRule.waitForIdle()
         val gaps =
             List(6) {
@@ -2098,13 +2090,13 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     @Test
-    fun `Back right after undoing the only change goes back without asking`() {
+    fun `Cancel in an edit right after undoing the only change goes back without asking`() {
         editSavedNote()
         renderComposer()
         composeTestRule.onNodeWithTag("note_content_field").performTextInput("!")
-        val back = clickAction("note_back_button")
+        val cancel = clickAction("note_cancel_button")
 
-        pressKeyThen(undoKey()) { back() }
+        pressKeyThen(undoKey()) { cancel() }
 
         assertNull(assertNotNull(draft).pendingQuestion)
         assertEquals(NoteView.COMPOSER, assertNotNull(draft).view)
@@ -2120,18 +2112,6 @@ class BibleReaderNoteComposerSheetTest {
 
         assertNull(assertNotNull(draft).pendingQuestion)
         assertEquals(NoteView.COMPOSER, assertNotNull(draft).view)
-    }
-
-    @Test
-    fun `Close right after undoing the only change closes without asking`() {
-        editSavedNote()
-        renderComposer()
-        composeTestRule.onNodeWithTag("note_content_field").performTextInput("!")
-        val close = clickAction("note_close_button")
-
-        pressKeyThen(undoKey()) { close() }
-
-        assertNull(draft)
     }
 
     @Test
@@ -2153,38 +2133,26 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     @Test
-    fun `Back right after typing asks before discarding the typed text`() {
+    fun `Cancel in an edit right after typing asks before discarding the typed text`() {
         editSavedNote()
         renderComposer()
-        val back = clickAction("note_back_button")
+        val cancel = clickAction("note_cancel_button")
 
-        typeThen("Loved the world!") { back() }
+        typeThen("Loved the world!") { cancel() }
 
         assertEquals(NoteQuestion.Discard(NoteDismissal.BACK), assertNotNull(draft).pendingQuestion)
         assertEquals("Loved the world!", assertNotNull(draft).content)
     }
 
     @Test
-    fun `Close right after typing asks before discarding the typed text`() {
-        editSavedNote()
-        renderComposer()
-        val close = clickAction("note_close_button")
-
-        typeThen("Loved the world!") { close() }
-
-        assertEquals(NoteQuestion.Discard(NoteDismissal.CLOSE), assertNotNull(draft).pendingQuestion)
-        assertEquals("Loved the world!", assertNotNull(draft).content)
-    }
-
-    @Test
-    fun `selecting text in an edit and going Back leaves the composer empty`() {
+    fun `selecting text in an edit and cancelling leaves the composer empty`() {
         editSavedNote()
         renderComposer()
         val field = composeTestRule.onNodeWithTag("note_content_field")
         field.assertIsFocused()
         field.performTextInputSelection(TextRange(0, 5))
 
-        composeTestRule.onNodeWithContentDescription("Back").performClick()
+        shownCancelButton().performClick()
         composeTestRule.waitForIdle()
 
         val composer = assertNotNull(draft)
@@ -2312,7 +2280,7 @@ class BibleReaderNoteComposerSheetTest {
 
     @Test
     @Config(qualifiers = "w320dp-h400dp")
-    fun `Back from an edit after a configuration change returns the list to where its note was`() {
+    fun `Cancel in an edit after a configuration change returns the list to where its note was`() {
         draft = draft?.copy(savedNotes = manySavedNotes(), isSavedNotesOnly = true)
         renderComposerInSavedStateHost()
         lastSavedNote().performScrollTo()
@@ -2322,7 +2290,7 @@ class BibleReaderNoteComposerSheetTest {
         val savedState = composeTestRule.runOnIdle { savedStateHost.save() }
 
         recreateHost(savedState, restoredDraft = draft)
-        composeTestRule.onNodeWithTag("note_back_button").performClick()
+        shownCancelButton().performClick()
         composeTestRule.waitForIdle()
 
         lastSavedNote().assertIsDisplayed()
@@ -2334,7 +2302,7 @@ class BibleReaderNoteComposerSheetTest {
         editSavedNote()
         renderComposer()
         composeTestRule.onNodeWithTag("note_content_field").performTextInput("!")
-        composeTestRule.onNodeWithContentDescription("Back").performClick()
+        shownCancelButton().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.mainClock.autoAdvance = false
 
@@ -2350,7 +2318,7 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     @Test
-    fun `going back while the composer a note replaced is still leaving shows an empty composer`() {
+    fun `cancelling while the composer a note replaced is still leaving shows an empty composer`() {
         renderComposer()
         composeTestRule.waitForIdle()
         composeTestRule.mainClock.autoAdvance = false
@@ -2362,7 +2330,7 @@ class BibleReaderNoteComposerSheetTest {
         advanceFrames(1)
         composeTestRule.onNodeWithText("Replace").performSemanticsAction(SemanticsActions.OnClick)
         advanceFrames(1)
-        composeTestRule.onNodeWithContentDescription("Back").performSemanticsAction(SemanticsActions.OnClick)
+        shownCancelButton().performSemanticsAction(SemanticsActions.OnClick)
         advanceFrames(3)
         composeTestRule.mainClock.autoAdvance = true
         composeTestRule.waitForIdle()
@@ -2408,7 +2376,7 @@ class BibleReaderNoteComposerSheetTest {
         composeTestRule.waitForIdle()
         composeTestRule.mainClock.autoAdvance = false
 
-        composeTestRule.onNodeWithContentDescription("Back").performSemanticsAction(SemanticsActions.OnClick)
+        shownCancelButton().performSemanticsAction(SemanticsActions.OnClick)
         advanceFrames(3)
         composeTestRule
             .onNode(hasTestTag("saved_note_card") and hasText("Second note", substring = true))
@@ -2425,7 +2393,7 @@ class BibleReaderNoteComposerSheetTest {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `Back part way into an edit hides the edit at once`() {
+    fun `Cancel part way into an edit hides the edit at once`() {
         renderComposer()
         composeTestRule.waitForIdle()
         composeTestRule.mainClock.autoAdvance = false
@@ -2434,7 +2402,7 @@ class BibleReaderNoteComposerSheetTest {
         val editTitle = composeTestRule.onNodeWithText("Edit").fetchSemanticsNode().boundsInWindow
         assertTrue(sheetBitmap().darkestShadeIn(editTitle) < 0.5f, "the edit is not showing yet")
 
-        composeTestRule.onNodeWithContentDescription("Back").performSemanticsAction(SemanticsActions.OnClick)
+        shownCancelButton().performSemanticsAction(SemanticsActions.OnClick)
         advanceFrames(1)
         val shade = sheetBitmap().darkestShadeIn(editTitle)
         composeTestRule.mainClock.autoAdvance = true
@@ -2452,7 +2420,7 @@ class BibleReaderNoteComposerSheetTest {
         composeTestRule.waitForIdle()
         composeTestRule.mainClock.autoAdvance = false
 
-        draft = draft?.deleting(savedNote) { "John 3:16-17" }
+        draft = draft?.forgetting(savedNote)
         composeTestRule.waitForIdle()
         advanceFrames(3)
         composeTestRule.onNodeWithTag("saved_note_card").assertExists()
@@ -2469,7 +2437,7 @@ class BibleReaderNoteComposerSheetTest {
         renderComposer()
         composeTestRule.waitForIdle()
         composeTestRule.mainClock.autoAdvance = false
-        draft = draft?.deleting(savedNote) { "John 3:16-17" }
+        draft = draft?.forgetting(savedNote)
         composeTestRule.waitForIdle()
         advanceFrames(2)
         composeTestRule.onNodeWithTag("saved_note_card").assertExists()

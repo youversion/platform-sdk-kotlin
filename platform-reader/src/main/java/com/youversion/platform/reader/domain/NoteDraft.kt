@@ -90,17 +90,6 @@ internal data class NoteDraft(
     val showsReplaceConfirmation: Boolean
         get() = pendingQuestion is NoteQuestion.Replace
 
-    /** Whether the edited note can be deleted: it is still among [savedNotes]. */
-    val isEditingNoteDeletable: Boolean
-        get() = editingNote?.let(::isListed) == true
-
-    /**
-     * Whether deleting the note this view offers, the edited note while editing and a listed note otherwise, keeps
-     * text the reader typed for a new note, as [deleting] does.
-     */
-    val isTextKeptOnDelete: Boolean
-        get() = content.isNotEmpty() && hasTextChanges
-
     /**
      * Whether the view shows the saved notes, even once none are left: always in the list, and in the composer only
      * until the reader types.
@@ -291,29 +280,6 @@ internal data class NoteDraft(
     }
 
     /**
-     * This draft once the reader deletes [note]: as [forgetting] it, but when it was being edited, only the fields the
-     * reader changed are kept for the new note and the rest are emptied, so the deleted note is not saved again. The
-     * new note is on the deleted note's passage, titled by [referenceTitleFor]. With nothing kept, it returns to where
-     * the note was opened from, as [leavingEdit] does.
-     */
-    fun deleting(
-        note: Note,
-        referenceTitleFor: (List<BibleReference>) -> String,
-    ): NoteDraft {
-        val remaining = forgetting(note)
-        if (editingNote?.id != note.id) return remaining
-        val kept =
-            remaining.copy(
-                content = if (hasTextChanges) content else "",
-                isPublic = hasVisibilityChanges && isPublic,
-                hexColor = if (hasColorChanges) hexColor else null,
-            )
-        if (!kept.hasChanges) return kept.copy(isSavedNotesOnly = isSavedNotesOnly)
-        val passage = note.references.orEmpty()
-        return kept.listingSavedNotesOnPassage(passage, referenceTitleFor(passage))
-    }
-
-    /**
      * This draft listing [notes], leaving out the ones it learned are gone from the server. Once there are any to list,
      * an earlier failed refresh no longer counts. The reader is no longer asked to replace unsaved changes with a note
      * that is not listed, whether or not any are left.
@@ -343,8 +309,11 @@ internal data class NoteDraft(
                 },
         ).askingOnlyWhatApplies()
 
-    /** Whether [note] is still among [savedNotes], so it can be deleted. */
+    /** Whether [note] is still among [savedNotes]. */
     fun isListed(note: Note): Boolean = savedNotes.any { it.id == note.id }
+
+    /** Whether [note] can be deleted: it is still among [savedNotes] and no note is edited, since only lists delete. */
+    fun isDeletable(note: Note): Boolean = view != NoteView.EDIT && isListed(note)
 
     /** Whether this draft learned [note] is gone from the server, as it does once the reader deletes it. */
     fun hasForgotten(note: Note): Boolean = note.id in forgottenNoteIds
@@ -378,7 +347,7 @@ internal enum class NoteView {
     /** Only the saved notes on the passage, as a tapped note marker opens them. */
     SAVED_NOTES,
 
-    /** A saved note's fields, with Back, Close, Delete and Save. */
+    /** A saved note's fields, with Cancel and Save. */
     EDIT,
 }
 

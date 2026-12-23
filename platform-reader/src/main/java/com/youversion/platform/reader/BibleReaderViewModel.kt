@@ -180,10 +180,9 @@ internal class BibleReaderViewModel(
      * Lists the loaded notes touching the open draft's passage below it whenever the notes load or the draft's
      * [SavedNotesListInputs] change, so typing or choosing a color never filters the notes again. Notes loaded for
      * another session or chapter, or not loaded at all, leave the list as it is, so a failed load or a version switch
-     * never empties it. A refresh the server refused clears the notes, and so the list, and removes Delete from an
-     * open edit, whose note is no longer listed, while the edit and its text stay. A list of saved notes left empty
-     * closes, or shows an error, once the notes have caught up with every note change, through
-     * [settlingEmptySavedNotes], checked after listing the notes and again whenever the draft's
+     * never empties it. A refresh the server refused clears the notes, and so the list, while an open edit and its text
+     * stay. A list of saved notes left empty closes, or shows an error, once the notes have caught up with every note
+     * change, through [settlingEmptySavedNotes], checked after listing the notes and again whenever the draft's
      * [EmptySavedNotesInputs] change.
      */
     private fun observeNoteDraftSavedNotes() {
@@ -1018,15 +1017,16 @@ internal class BibleReaderViewModel(
     }
 
     /**
-     * Deletes the open draft's saved note with [note]'s id, even when a refresh has since replaced it, keeping only
-     * the fields the reader changed, as [NoteDraft.deleting] does. Nothing happens when no listed note has that id. It
-     * needs the write permission as saving does, and a failure leaves the note listed. A note the server no longer has
-     * counts as deleted, so retrying a delete whose response was lost does not fail forever.
+     * Deletes the open draft's saved note with [note]'s id, even when a refresh has since replaced it, and forgets it
+     * as [NoteDraft.forgetting] does. Nothing happens when no listed note has that id or while a note is edited, as
+     * [NoteDraft.isDeletable] says. It needs the write permission as saving does, and a failure leaves the note listed.
+     * A note the server no longer has counts as deleted, so retrying a delete whose response was lost does not fail
+     * forever.
      */
     private fun deleteSavedNote(note: Note) {
         val draft = _state.value.noteDraft ?: return
         if (draft.isBusy || draft.sessionId != currentSessionId()) return
-        val listedNote = draft.savedNotes.find { it.id == note.id } ?: return
+        val listedNote = draft.savedNotes.find { it.id == note.id }?.takeIf(draft::isDeletable) ?: return
         if (!holdNoteDraftUnlessWritable(draft)) return
         val delete: suspend () -> Unit = {
             try {
@@ -1040,7 +1040,7 @@ internal class BibleReaderViewModel(
             _state.update { state ->
                 state.copy(
                     noteDraft =
-                        state.noteDraft?.deleting(listedNote, state::noteReferenceTitle)?.copy(isDeleting = false),
+                        state.noteDraft?.forgetting(listedNote)?.copy(isDeleting = false),
                 )
             }
         }
@@ -1681,8 +1681,8 @@ internal class BibleReaderViewModel(
         data object CancelReplaceNote : Action
 
         /**
-         * Delete the listed saved [note], or the one being edited, which the reader has confirmed. Ignored when the
-         * reader can neither write notes nor sign in to.
+         * Delete the listed saved [note], which the reader has confirmed in a list. Ignored while a note is edited, or
+         * when the reader can neither write notes nor sign in to.
          */
         data class DeleteSavedNote(
             val note: Note,
