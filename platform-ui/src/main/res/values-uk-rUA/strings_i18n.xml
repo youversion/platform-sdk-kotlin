@@ -80,7 +80,7 @@
     <string name="yv_notes_delete_message">Цю нотатку буде видалено назавжди. Текст вашої незбереженої нотатки буде збережено.</string>
     <string name="yv_notes_delete_permanent_message">Цю нотатку буде видалено назавжди.</string>
     <string name="yv_notes_delete_title">Видалити збережену нотатку?</string>
-    <string name="yv_notes_discard">Скасувати</string>
+    <string name="yv_notes_discard">Відхилити</string>
     <string name="yv_notes_discard_message">Вашу нотатку не збережено. Скасувати зміни?</string>
     <string name="yv_notes_discard_title">Скасувати нотатку?</string>
     <string name="yv_notes_edit">Редагувати</string>

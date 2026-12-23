@@ -80,7 +80,7 @@
     <string name="yv_notes_delete_message">Эта заметка будет удалена безвозвратно. Ваш несохранённый текст заметки будет сохранён.</string>
     <string name="yv_notes_delete_permanent_message">Эта заметка будет удалена безвозвратно.</string>
     <string name="yv_notes_delete_title">Удалить сохранённую заметку?</string>
-    <string name="yv_notes_discard">Отменить</string>
+    <string name="yv_notes_discard">Не сохранять</string>
     <string name="yv_notes_discard_message">Ваша заметка не сохранена. Отменить изменения?</string>
     <string name="yv_notes_discard_title">Отменить заметку?</string>
     <string name="yv_notes_edit">Редактировать</string>

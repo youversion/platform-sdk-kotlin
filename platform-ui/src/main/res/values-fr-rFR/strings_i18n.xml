@@ -6,7 +6,7 @@
     <string name="yv_agree_and_download">Accepter et télécharger</string>
     <string name="yv_all">Toutes</string>
     <string name="yv_all_languages_heading">Toutes les langues</string>
-    <string name="yv_all_languages_tab">All (%1$s)</string>
+    <string name="yv_all_languages_tab">Tout (%1$s)</string>
     <string name="yv_all_versions_heading">Toutes les versions</string>
     <string name="yv_alphabetical">Alphabétique</string>
     <string name="yv_audio_collapse_controls">Réduire les commandes audio</string>
@@ -92,7 +92,7 @@
     <string name="yv_notes_replace_message">Vos modifications non enregistrées seront abandonnées lorsque vous ouvrirez cette note enregistrée.</string>
     <string name="yv_notes_replace_title">Remplacer les modifications non enregistrées ?</string>
     <string name="yv_notes_save">Enregistrer</string>
-    <string name="yv_notes_verse_indicator_accessibility_label">Notes %1$s</string>
+    <string name="yv_notes_verse_indicator_accessibility_label">Notes du verset %1$s</string>
     <string name="yv_offline_connection_lost_message">Nous rencontrons des difficultés avec votre connexion.</string>
     <string name="yv_offline_download_agreement">Notre accord avec l\'éditeur de cette version de la Bible nous oblige à partager certaines informations avec eux afin de proposer cette version pour une utilisation hors ligne. En continuant, vous acceptez de partager vos informations et d\'autoriser l\'éditeur à vous envoyer des e-mails.</string>
     <string name="yv_offline_download_tagline">Lisez-le n\'importe quand, n\'importe où—même hors ligne</string>
