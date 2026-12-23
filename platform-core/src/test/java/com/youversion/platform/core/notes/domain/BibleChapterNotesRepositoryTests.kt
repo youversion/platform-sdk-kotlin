@@ -227,8 +227,20 @@ class BibleChapterNotesRepositoryTests {
             assertTrue(api.requestedTokens.isEmpty())
         }
 
+    private fun assertRefused(
+        notes: BibleChapterNotes?,
+        changeCount: Int = noteChangeCount.value,
+    ) {
+        val refused = assertNotNull(notes)
+        assertEquals(chapter, refused.chapter)
+        assertEquals(sessionId, refused.sessionId)
+        assertEquals(changeCount, refused.changeCount)
+        assertTrue(refused.hasLoadFailed)
+        assertTrue(refused.notes(chapter).isEmpty())
+    }
+
     @Test
-    fun `a failed refresh keeps the notes and a refused one clears them`() =
+    fun `a failed refresh keeps the notes and a refused one clears them, marked as failed`() =
         runTest {
             signIn()
             val loadedPage: suspend (String?) -> PaginatedResponse<Note> =
@@ -243,15 +255,31 @@ class BibleChapterNotesRepositoryTests {
 
             api.page = { throw YouVersionNetworkException(YouVersionNetworkException.Reason.NOT_PERMITTED) }
             noteChangeCount.value++
-            assertNull(notes())
+            assertRefused(notes())
+
+            api.page = { throw java.io.IOException("offline") }
+            noteChangeCount.value++
+            assertRefused(notes())
 
             api.page = loadedPage
             noteChangeCount.value++
             assertEquals(1, assertNotNull(notes()).notes(verse(1)).size)
+            assertFalse(assertNotNull(notes()).hasLoadFailed)
 
             api.page = { throw YouVersionNetworkException(YouVersionNetworkException.Reason.MISSING_AUTHENTICATION) }
             noteChangeCount.value++
-            assertNull(notes())
+            assertRefused(notes())
+        }
+
+    @Test
+    fun `a first load the server refuses lists no notes, marked as failed`() =
+        runTest {
+            signIn()
+            noteChangeCount.value = 3
+            val refusal = YouVersionNetworkException(YouVersionNetworkException.Reason.NOT_PERMITTED)
+            val notes = collect(FakeNotesApi { throw refusal })
+
+            assertRefused(notes(), changeCount = 3)
         }
 
     @Test

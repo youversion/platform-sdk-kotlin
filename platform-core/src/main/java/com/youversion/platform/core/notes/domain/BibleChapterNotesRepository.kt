@@ -34,7 +34,8 @@ private const val NOTES_PAGE_SIZE = 99
  * @property sessionId The session the notes were loaded for.
  * @property changeCount The [NoteChanges.changeCount] the latest load reflects, set whether that load succeeded or
  *     failed, so a view can tell whether the notes have caught up with the note changes made so far.
- * @property hasLoadFailed Whether that load failed, leaving the notes an earlier one loaded.
+ * @property hasLoadFailed Whether that load failed, leaving the notes an earlier one loaded, or none once the server
+ *     refused access.
  */
 @PlatformInternalApi
 public class BibleChapterNotes(
@@ -118,10 +119,12 @@ public class BibleChapterNotesRepository internal constructor(
      * The notes in the chapter holding [reference], or `null` until every page of them has loaded for the current
      * session. Notes load only while a user is signed in and has granted
      * [READ_NOTES][YouVersionPermissions.READ_NOTES]. A refresh keeps the notes until it succeeds and a failed one
-     * leaves them as they were, marked as failed at the change count it tried to catch up with; signing out, another
-     * account signing in, or the server refusing access makes them `null`. Returning to the chapter this repository
-     * last loaded starts from those notes, so a failed reload keeps them. A note change reported by [NoteChanges]
-     * reloads them and, with the highlights permission, the chapter's highlights, since a note's color can set them.
+     * leaves them as they were, marked as failed at the change count it tried to catch up with. The server refusing
+     * access clears them, marked the same way, so a view can tell a refused refresh from one that found no notes;
+     * signing out, another account signing in, or losing the permission makes them `null`. Returning to the chapter
+     * this repository last loaded successfully starts from those notes, so a failed reload keeps them, but a refusal
+     * forgets them. A note change reported by [NoteChanges] reloads them and, with the highlights permission, the
+     * chapter's highlights, since a note's color can set them.
      */
     public fun chapterNotes(reference: BibleReference): Flow<BibleChapterNotes?> {
         val chapter = BibleReference(reference.versionId, reference.bookUSFM, reference.chapter)
@@ -185,8 +188,16 @@ public class BibleChapterNotesRepository internal constructor(
                             reason == YouVersionNetworkException.Reason.MISSING_AUTHENTICATION
                         ) {
                             lastLoaded = null
-                            current = null
-                            send(null)
+                            val refused =
+                                LoadedChapterNotes(
+                                    chapter,
+                                    request.sessionId,
+                                    emptyList(),
+                                    request.changeCount,
+                                    hasLoadFailed = true,
+                                )
+                            current = refused
+                            send(refused)
                         } else {
                             current =
                                 current?.let {
