@@ -176,34 +176,39 @@ internal class BibleReaderViewModel(
     }
 
     /**
-     * Lists the loaded notes touching the open draft's passage below it whenever the notes load or the draft changes.
-     * Notes loaded for another session or chapter, or not loaded at all, leave the list as it is, so a failed load or
-     * a version switch never empties it; a refresh the server refused clears the notes, and so the list. A list of
-     * saved notes left empty closes, or shows an error, once the notes have caught up with every note change, through
-     * [settlingEmptySavedNotes].
+     * Lists the loaded notes touching the open draft's passage below it whenever the notes load or the draft's
+     * [SavedNotesListInputs] change, so typing or choosing a color never filters the notes again. Notes loaded for
+     * another session or chapter, or not loaded at all, leave the list as it is, so a failed load or a version switch
+     * never empties it; a refresh the server refused clears the notes, and so the list. A list of saved notes left
+     * empty closes, or shows an error, once the notes have caught up with every note change, through
+     * [settlingEmptySavedNotes], checked again whenever its [EmptySavedNotesInputs] change.
      */
     private fun observeNoteDraftSavedNotes() {
         _state
-            .map { it.chapterNotes to it.noteDraft }
+            .map { SavedNotesListInputs(it) }
             .distinctUntilChanged()
-            .onEach {
-                _state.update { state ->
-                    val draft = state.noteDraft
-                    val notes = state.chapterNotes
-                    val listed =
-                        if (draft == null ||
-                            notes == null ||
-                            draft.sessionId == null ||
-                            draft.sessionId != notes.sessionId ||
-                            !draft.references.all(notes.chapter::contains)
-                        ) {
-                            state
-                        } else {
-                            state.copy(noteDraft = draft.listing(notes.notes(draft.references)))
-                        }
-                    listed.settlingEmptySavedNotes()
-                }
-            }.launchIn(viewModelScope)
+            .onEach { _state.update { state -> state.listingSavedNotes().settlingEmptySavedNotes() } }
+            .launchIn(viewModelScope)
+        _state
+            .map { EmptySavedNotesInputs(it) }
+            .distinctUntilChanged()
+            .onEach { _state.update { state -> state.settlingEmptySavedNotes() } }
+            .launchIn(viewModelScope)
+    }
+
+    /** This state with the open draft listing the loaded notes on its passage, as [observeNoteDraftSavedNotes] does. */
+    private fun State.listingSavedNotes(): State {
+        val draft = noteDraft
+        val notes = chapterNotes
+        if (draft == null ||
+            notes == null ||
+            draft.sessionId == null ||
+            draft.sessionId != notes.sessionId ||
+            !draft.references.all(notes.chapter::contains)
+        ) {
+            return this
+        }
+        return copy(noteDraft = draft.listing(notes.notes(draft.references)))
     }
 
     /**
@@ -221,6 +226,46 @@ internal class BibleReaderViewModel(
         val hasLoadFailed = isSettled && notes?.hasLoadFailed == true
         if (!isSettled || hasLoadFailed) return copy(noteDraft = draft.copy(hasSavedNotesLoadFailed = hasLoadFailed))
         return copy(noteDraft = null, selectedVerses = emptySet(), showsVerseActionSheet = false)
+    }
+
+    /**
+     * What decides from [state] whether the open draft lists the loaded notes again: the notes, and the draft's
+     * session, passage and forgotten notes, all `null` without a draft, with the notes it lists, so a newly opened
+     * draft, which brings its own, is listed at once. The draft's text, visibility and color are left out, so typing
+     * or choosing them never filters the notes again.
+     */
+    private data class SavedNotesListInputs(
+        val chapterNotes: BibleChapterNotes?,
+        val sessionId: String?,
+        val references: List<BibleReference>?,
+        val forgottenNoteIds: Set<String>?,
+        val savedNotes: List<Note>?,
+    ) {
+        constructor(state: State) : this(
+            chapterNotes = state.chapterNotes,
+            sessionId = state.noteDraft?.sessionId,
+            references = state.noteDraft?.references,
+            forgottenNoteIds = state.noteDraft?.forgottenNoteIds,
+            savedNotes = state.noteDraft?.savedNotes,
+        )
+    }
+
+    /**
+     * What decides from [state] whether an empty list of saved notes closes or shows an error: the notes catching up,
+     * and whether the draft's list is shown empty, busy, or showing a save error.
+     */
+    private data class EmptySavedNotesInputs(
+        val chapterNotes: BibleChapterNotes?,
+        val isSavedNotesListEmpty: Boolean?,
+        val isBusy: Boolean?,
+        val showsSaveError: Boolean?,
+    ) {
+        constructor(state: State) : this(
+            chapterNotes = state.chapterNotes,
+            isSavedNotesListEmpty = state.noteDraft?.isSavedNotesListEmpty,
+            isBusy = state.noteDraft?.isBusy,
+            showsSaveError = state.noteDraft?.showsSaveError,
+        )
     }
 
     /**
