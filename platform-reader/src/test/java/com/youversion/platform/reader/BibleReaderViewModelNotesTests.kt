@@ -16,9 +16,12 @@ import com.youversion.platform.reader.domain.BibleReaderRepository
 import com.youversion.platform.reader.domain.NoteView
 import com.youversion.platform.reader.domain.NoteViewKey
 import com.youversion.platform.reader.domain.UserSettingsRepository
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.spyk
+import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -572,6 +575,56 @@ class BibleReaderViewModelNotesTests {
 
         load()
         assertTrue(assertNotNull(state.noteDraft).savedNotes.isEmpty())
+    }
+
+    @Test
+    fun `typing, choosing a color or visibility, and a busy save never filter the loaded notes again`() {
+        val response = CompletableDeferred<Unit>()
+        createNote = { response.await() }
+        val notes =
+            spyk(BibleChapterNotes(chapter, "user:a", listOf(savedNote), changeCount = NoteChanges.changeCount.value))
+        loadedNotes.value = notes
+        select(verse1)
+        viewModel.onAction(Action.StartNote)
+        assertEquals(listOf(savedNote), assertNotNull(state.noteDraft).savedNotes)
+        clearMocks(notes, answers = false, recordedCalls = true, childMocks = false, exclusionRules = false)
+
+        editFields("B", isPublic = true, hexColor = "ffec5b")
+        viewModel.onAction(Action.UpdateNoteContent(viewKey, "Bo"))
+        viewModel.onAction(Action.UpdateNoteContent(viewKey, "Born"))
+        viewModel.onAction(Action.SaveNote)
+        assertTrue(assertNotNull(state.noteDraft).isSaving)
+
+        verify(exactly = 0) { notes.notes(any<Collection<BibleReference>>()) }
+        assertEquals(listOf(savedNote), assertNotNull(state.noteDraft).savedNotes)
+    }
+
+    @Test
+    fun `a held draft opened once the grant lands lists the notes loaded while it was held`() {
+        hasWriteNotes = false
+        select(verse1, verse7)
+        viewModel.onAction(Action.StartNote)
+        viewModel.onAction(Action.NoteSignInCompleted)
+        load(savedNote, otherNote)
+        assertNull(state.noteDraft)
+
+        hasWriteNotes = true
+        viewModel.onAction(Action.WriteNotesPermissionGranted)
+
+        assertEquals(listOf(savedNote, otherNote), assertNotNull(state.noteDraft).savedNotes)
+    }
+
+    @Test
+    fun `a composer reopened on the same selection lists its notes again`() {
+        load(savedNote)
+        select(verse1)
+        viewModel.onAction(Action.StartNote)
+        viewModel.onAction(Action.RequestDismissNote)
+        select(verse1)
+
+        viewModel.onAction(Action.StartNote)
+
+        assertEquals(listOf(savedNote), assertNotNull(state.noteDraft).savedNotes)
     }
 
     @Test
