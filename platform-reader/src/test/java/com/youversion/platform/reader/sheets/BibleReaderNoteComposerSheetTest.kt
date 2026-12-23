@@ -547,11 +547,11 @@ class BibleReaderNoteComposerSheetTest {
 
     @Test
     @Config(qualifiers = "w320dp-h400dp")
-    fun `an edit from the composer to a note deleted elsewhere becomes a composer on its passage opened at the top`() {
-        draft = draft?.copy(savedNotes = manySavedNotes())
+    fun `an edit from the composer to a note deleted elsewhere becomes a composer opened at the top`() {
+        draft = draft?.copy(references = savedNote.references.orEmpty(), savedNotes = manySavedNotes())
         val edited = editLastNoteKeepingText()
 
-        draft = draft?.forgetting(edited)
+        draft = draft?.forgetting(edited)?.listingSavedNotesOnPassage(edited.references.orEmpty(), "John 3:16-17")
 
         assertComposerOpensAtTop()
     }
