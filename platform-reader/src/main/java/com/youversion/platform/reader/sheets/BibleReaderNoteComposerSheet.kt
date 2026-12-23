@@ -70,6 +70,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.youversion.platform.core.bibles.domain.BibleReference
@@ -452,9 +453,9 @@ private fun NoteFieldsHeader(
 }
 
 /**
- * A note's text in [textState], the highlight colors, and Cancel and Save. The text field takes focus once
- * [isFocusRequested], so an edit can wait until it is in place and the keyboard does not rise while the sheet is still
- * changing height.
+ * A note's text in [textState], larger in an edit than in the composer, the highlight colors, and Cancel and Save. The
+ * text field takes focus once [isFocusRequested], so an edit can wait until it is in place and the keyboard does not
+ * rise while the sheet is still changing height.
  */
 @Composable
 private fun NoteFields(
@@ -477,6 +478,8 @@ private fun NoteFields(
     ) {
         NoteTextField(
             state = textState,
+            fontSize = if (draft.view == NoteView.EDIT) 16.sp else 13.sp,
+            lineHeight = if (draft.view == NoteView.EDIT) 20.sp else 16.sp,
             isEnabled = isEnabled,
             onContentChange = onContentChange,
             modifier = Modifier.focusRequester(focusRequester),
@@ -643,14 +646,16 @@ private fun ConfirmationDialog(
 @Composable
 private fun NoteTextField(
     state: TextFieldState,
+    fontSize: TextUnit,
+    lineHeight: TextUnit,
     isEnabled: Boolean,
     onContentChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val textStyle =
         TextStyle(
-            fontSize = 13.sp,
-            lineHeight = 16.sp,
+            fontSize = fontSize,
+            lineHeight = lineHeight,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onBackground,
         )
