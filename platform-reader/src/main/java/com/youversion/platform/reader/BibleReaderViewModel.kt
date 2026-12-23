@@ -180,8 +180,9 @@ internal class BibleReaderViewModel(
      * Lists the loaded notes touching the open draft's passage below it whenever the notes load or the draft's
      * [SavedNotesListInputs] change, so typing or choosing a color never filters the notes again. Notes loaded for
      * another session or chapter, or not loaded at all, leave the list as it is, so a failed load or a version switch
-     * never empties it; a refresh the server refused clears the notes, and so the list. A list of saved notes left
-     * empty closes, or shows an error, once the notes have caught up with every note change, through
+     * never empties it. A refresh the server refused clears the notes, and so the list, and removes Delete from an
+     * open edit, whose note is no longer listed, while the edit and its text stay. A list of saved notes left empty
+     * closes, or shows an error, once the notes have caught up with every note change, through
      * [settlingEmptySavedNotes], checked after listing the notes and again whenever the draft's
      * [EmptySavedNotesInputs] change.
      */

@@ -116,8 +116,8 @@ public class BibleChapterNotesRepository internal constructor(
     private var lastLoaded: LoadedChapterNotes? = null
 
     /**
-     * The notes in the chapter holding [reference], or `null` until every page of them has loaded for the current
-     * session. Notes load only while a user is signed in and has granted
+     * The notes in the chapter holding [reference] once every page of them has loaded for the current session, or
+     * none, marked as failed, once the server refused access; `null` until either happens. Notes load only while a user is signed in and has granted
      * [READ_NOTES][YouVersionPermissions.READ_NOTES]. A refresh keeps the notes until it succeeds and a failed one
      * leaves them as they were, marked as failed at the change count it tried to catch up with. The server refusing
      * access clears them, marked the same way, so a view can tell a refused refresh from one that found no notes;
