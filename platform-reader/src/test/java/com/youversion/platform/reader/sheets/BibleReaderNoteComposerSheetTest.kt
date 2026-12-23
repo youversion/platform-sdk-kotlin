@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.NativeKeyEvent
@@ -137,6 +138,7 @@ class BibleReaderNoteComposerSheetTest {
         )
     private val deletedNotes = mutableListOf<Note>()
     private var backRequests = 0
+    private var dismissalRequests = 0
     private val contentFromClosedViews = mutableListOf<String>()
     private val changedViewKeys = mutableListOf<NoteViewKey>()
     private var saveNote: () -> Unit = {}
@@ -304,7 +306,10 @@ class BibleReaderNoteComposerSheetTest {
                     }
                 backRequests++
             },
-            onDismissRequest = { requestDismissal() },
+            onDismissRequest = {
+                dismissalRequests++
+                requestDismissal()
+            },
             onConfirmDiscard = {
                 draft =
                     draft?.let { live ->
@@ -1939,6 +1944,123 @@ class BibleReaderNoteComposerSheetTest {
 
         assertSheetSettlesExpanded(hiddenFieldTop)
         assertTrue(assertNotNull(draft).isSaving)
+    }
+
+    /**
+     * Drags the sheet by [part] to well below the window and lets go on the paused clock, so the drag ends with the
+     * sheet exactly at its hidden anchor, and returns the note field's top before the drag.
+     */
+    private fun swipeSheetToItsHiddenAnchor(part: SemanticsNodeInteraction): Float {
+        val shownFieldTop = fieldTop()
+        part.performTouchInput {
+            down(center)
+            moveBy(Offset(0f, sheetWindowHeight()))
+        }
+        composeTestRule.mainClock.autoAdvance = false
+        part.performTouchInput { up() }
+        assertTrue(fieldTop() >= sheetWindowHeight(), "the drag ended before the sheet was off screen")
+        return shownFieldTop
+    }
+
+    private fun noteField(): SemanticsNodeInteraction = composeTestRule.onNodeWithTag("note_content_field")
+
+    /** Advances the paused clock two seconds and checks the note field's top rests at [shownFieldTop]. */
+    private fun assertSheetRestsAt(shownFieldTop: Float) {
+        advanceFrames(120)
+        assertEquals(shownFieldTop, fieldTop(), absoluteTolerance = 1f)
+    }
+
+    private fun startBusyDraft(busy: (NoteDraft) -> NoteDraft) {
+        requestDismissal = { if (draft?.isBusy == false) askToDiscardOrClose() }
+        renderComposer()
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput("Born again")
+        draft = draft?.let(busy)
+        composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun `a sheet swiped by its content to its hidden anchor during a save comes back, asking the reader once`() {
+        startBusyDraft { it.copy(isSaving = true) }
+
+        assertSheetRestsAt(swipeSheetToItsHiddenAnchor(noteField()))
+
+        assertEquals(1, dismissalRequests)
+    }
+
+    @Test
+    fun `a sheet swiped by its handle to its hidden anchor during a delete comes back, asking the reader once`() {
+        startBusyDraft { it.copy(isDeleting = true) }
+
+        assertSheetRestsAt(swipeSheetToItsHiddenAnchor(composeTestRule.onNodeWithContentDescription("Drag handle")))
+
+        assertEquals(1, dismissalRequests)
+    }
+
+    @Test
+    fun `a save that fails after the sheet was swiped to its hidden anchor asks no discard question`() {
+        startBusyDraft { it.copy(isSaving = true) }
+        val shownFieldTop = swipeSheetToItsHiddenAnchor(noteField())
+        advanceFrames(30)
+
+        draft = draft?.copy(isSaving = false, showsSaveError = true)
+
+        assertSheetRestsAt(shownFieldTop)
+        composeTestRule.onNodeWithText("Discard note?").assertDoesNotExist()
+        assertNull(assertNotNull(draft).pendingQuestion)
+    }
+
+    private fun assertBackJustAfterReturnStartsDuringSave(framesIntoReturn: Int) {
+        saveNote = { draft = draft?.copy(isSaving = true) }
+        requestDismissal = { if (draft?.isBusy == false) askToDiscardOrClose() }
+        undoTypedText()
+        val save = clickAction("note_save_button")
+        composeTestRule.mainClock.autoAdvance = false
+        pressKeyThen(redoKey()) {
+            pressDialogBack()
+            save()
+        }
+        val hiddenFieldTop = advanceUntilSheetHidden()
+        advanceFrames(framesIntoReturn)
+        val dismissalsBefore = dismissalRequests
+
+        composeTestRule.runOnUiThread { pressDialogBack() }
+
+        assertSheetRestsAt(expandedFieldTop(hiddenFieldTop))
+        assertEquals(dismissalsBefore + 1, dismissalRequests)
+        assertTrue(assertNotNull(draft).isSaving)
+    }
+
+    @Test
+    fun `Back on the first frame a hidden sheet returns during a save brings the sheet all the way back`() {
+        assertBackJustAfterReturnStartsDuringSave(framesIntoReturn = 0)
+    }
+
+    @Test
+    fun `Back on the second frame a hidden sheet returns during a save brings the sheet all the way back`() {
+        assertBackJustAfterReturnStartsDuringSave(framesIntoReturn = 1)
+    }
+
+    private fun swipeAwayAndKeepText() {
+        composeTestRule.onNodeWithTag("note_composer_sheet").performTouchInput { swipeDown() }
+        composeTestRule.onNode(hasText("Cancel") and hasAnySibling(hasText("Discard"))).performClick()
+        composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun `a sheet the reader catches as it returns still asks each time it is swiped away`() {
+        undoTypedText()
+        composeTestRule.mainClock.autoAdvance = false
+        pressKeyThen(redoKey()) { pressDialogBack() }
+        val hiddenFieldTop = advanceUntilSheetHidden()
+        keepTextOverDiscardQuestion()
+        advanceFramesUntil("came part way back") { fieldTop() < sheetWindowHeight() - dp(24f) }
+
+        noteField().performTouchInput { swipeUp(startY = top, endY = top - dp(16f)) }
+        assertSheetSettlesExpanded(hiddenFieldTop)
+
+        swipeAwayAndKeepText()
+        swipeAwayAndKeepText()
+        assertSheetSettlesExpanded(hiddenFieldTop)
     }
 
     @Test

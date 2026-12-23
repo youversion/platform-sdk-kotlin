@@ -84,6 +84,9 @@ import com.youversion.platform.reader.domain.NoteView
 import com.youversion.platform.reader.domain.NoteViewKey
 import com.youversion.platform.reader.icons.BookmarkIcon
 import com.youversion.platform.ui.theme.readerColorScheme
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 import com.youversion.platform.ui.R as UiR
 
@@ -130,9 +133,10 @@ private val NoteViewPlaceSaver: Saver<NoteViewPlace, Any> =
  * text shows.
  *
  * Swiping the sheet away, system Back outside the edit view, Close, and Cancel call [onDismissRequest] rather than
- * closing it, so the reader is asked before unsaved changes are lost; the sheet closes once the draft is gone. After
- * each dismissal, and each hide the sheet refuses, while the draft stays open, the sheet expands fully again once no
- * discard question is asked, even when it stopped part way or off screen.
+ * closing it, so the reader is asked before unsaved changes are lost; the sheet closes once the draft is gone. A hide
+ * the sheet refuses, or one that ends with the draft still open, calls [onDismissRequest] once; later refusals call it
+ * again only once the sheet has started back. The sheet starts back, expanding fully even from part way or off screen,
+ * once no discard question is asked and its own animation has ended.
  *
  * Each field reports only its own change, so changes made before the sheet redraws cannot undo one another: the text
  * through [onContentChange] as the reader types, the visibility the reader chose through [onVisibilityChange], and the
@@ -163,18 +167,21 @@ internal fun BibleReaderNoteComposerSheet(
 ) {
     val currentDraft by rememberUpdatedState(draft)
     val currentOnDismissRequest by rememberUpdatedState(onDismissRequest)
-    var dismissalCount by remember { mutableIntStateOf(0) }
+    var isReturnDue by remember { mutableStateOf(false) }
+
+    fun requestDismissalOnce() {
+        if (!isReturnDue) {
+            isReturnDue = true
+            currentOnDismissRequest()
+        }
+    }
     val sheetState =
         rememberModalBottomSheetState(
             skipPartiallyExpanded = true,
             confirmValueChange = { value ->
-                if (value == SheetValue.Hidden && (currentDraft.hasChanges || currentDraft.isBusy)) {
-                    dismissalCount++
-                    currentOnDismissRequest()
-                    false
-                } else {
-                    true
-                }
+                val isKeptOpen = value == SheetValue.Hidden && (currentDraft.hasChanges || currentDraft.isBusy)
+                if (isKeptOpen) requestDismissalOnce()
+                !isKeptOpen
             },
         )
     var noteToDelete by remember { mutableStateOf<Note?>(null) }
@@ -189,16 +196,24 @@ internal fun BibleReaderNoteComposerSheet(
     LaunchedEffect(draft.isBusy) {
         if (!draft.isBusy) swipedNoteId = null
     }
-    LaunchedEffect(draft.showsDiscardConfirmation, dismissalCount) {
-        if (!draft.showsDiscardConfirmation && sheetState.hasExpandedState) sheetState.show()
+    LaunchedEffect(sheetState) {
+        while (true) {
+            snapshotFlow {
+                isReturnDue && !currentDraft.showsDiscardConfirmation && sheetState.hasExpandedState &&
+                    !sheetState.isAnimationRunning
+            }.first { it }
+            isReturnDue = false
+            try {
+                sheetState.show()
+            } catch (cancellation: CancellationException) {
+                ensureActive()
+            }
+        }
     }
 
     ModalBottomSheet(
         sheetState = sheetState,
-        onDismissRequest = {
-            dismissalCount++
-            onDismissRequest()
-        },
+        onDismissRequest = ::requestDismissalOnce,
         containerColor = MaterialTheme.colorScheme.background,
         modifier = Modifier.testTag("note_composer_sheet"),
     ) {
