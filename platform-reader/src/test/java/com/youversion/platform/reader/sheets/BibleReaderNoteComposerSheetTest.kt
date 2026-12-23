@@ -63,6 +63,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
@@ -443,6 +444,28 @@ class BibleReaderNoteComposerSheetTest {
         draft = draft?.copy(savedNotes = manySavedNotes())
 
         assertBackKeepsScrolledPlace()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h400dp")
+    fun `scrolling the list closes a saved note swiped open`() {
+        draft = draft?.copy(savedNotes = manySavedNotes(), isSavedNotesOnly = true)
+        renderComposer()
+        val cards = { composeTestRule.onAllNodesWithTag("saved_note_card") }
+        val restingLeft = cards()[0].fetchSemanticsNode().positionInRoot.x
+        val restingTop = top(cards()[0])
+        cards()[0].performTouchInput { swipeLeft() }
+        assertEquals(
+            restingLeft - swipeActionWidthPx(),
+            cards()[0].fetchSemanticsNode().positionInRoot.x,
+            absoluteTolerance = 1f,
+        )
+
+        cards()[0].performTouchInput { swipeUp() }
+        composeTestRule.waitForIdle()
+
+        assertTrue(top(cards()[0]) < restingTop - 1f, "the list scrolled: $restingTop ${top(cards()[0])}")
+        assertEquals(restingLeft, cards()[0].fetchSemanticsNode().positionInRoot.x, absoluteTolerance = 1f)
     }
 
     @Test
