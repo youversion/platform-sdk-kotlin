@@ -63,6 +63,7 @@ import com.youversion.platform.core.utilities.exceptions.BibleVersionApiExceptio
 import com.youversion.platform.reader.BibleReaderVerseAction
 import com.youversion.platform.reader.BibleReaderViewModel
 import com.youversion.platform.reader.domain.NoteDraft
+import com.youversion.platform.reader.domain.NoteQuestion
 import com.youversion.platform.reader.sheets.HighlightColor
 import com.youversion.platform.reader.sheets.HighlightSwatch
 import com.youversion.platform.ui.theme.ui.BibleReaderTheme
@@ -1803,7 +1804,9 @@ class BibleScreenTest {
         verify {
             mockViewModel.onAction(BibleReaderViewModel.Action.EditSavedNote(composing.viewKey, "", note))
         }
-        stateFlow.update { it.copy(noteDraft = composing.copy(content = "typed", pendingEditNoteId = note.id)) }
+        stateFlow.update {
+            it.copy(noteDraft = composing.copy(content = "typed", pendingQuestion = NoteQuestion.Replace(note.id)))
+        }
         composeTestRule.onNodeWithText("Replace").performClick()
         composeTestRule.onNode(hasText("Cancel") and hasAnySibling(hasText("Replace"))).performClick()
 

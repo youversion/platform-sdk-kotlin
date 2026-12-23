@@ -198,7 +198,7 @@ class BibleReaderViewModelNotesTests {
         assertEquals(savedNote, editing.editingNote)
         assertEquals("Born again", editing.content)
         assertFalse(editing.showsReplaceConfirmation)
-        assertNull(editing.pendingEditNoteId)
+        assertNull(editing.pendingQuestion)
     }
 
     @Test
@@ -254,7 +254,7 @@ class BibleReaderViewModelNotesTests {
         load(otherNote)
         val refreshed = assertNotNull(state.noteDraft)
         assertFalse(refreshed.showsReplaceConfirmation)
-        assertNull(refreshed.pendingEditNoteId)
+        assertNull(refreshed.pendingQuestion)
 
         load(savedNote, otherNote)
         assertFalse(assertNotNull(state.noteDraft).showsReplaceConfirmation)
@@ -264,7 +264,7 @@ class BibleReaderViewModelNotesTests {
     }
 
     @Test
-    fun `confirming a replace does nothing once the reader can neither write notes nor sign in`() {
+    fun `confirming a replace once the reader can neither write notes nor sign in stops asking and keeps the draft`() {
         askToReplaceWith(savedNote)
         hasWriteNotes = false
         isSignInEnabled = false
@@ -273,7 +273,123 @@ class BibleReaderViewModelNotesTests {
 
         val draft = assertNotNull(state.noteDraft)
         assertNull(draft.editingNote)
+        assertEquals("typed", draft.content)
+        assertFalse(draft.showsReplaceConfirmation)
+    }
+
+    @Test
+    fun `a card tap and a dismissal in one frame ask only the later question`() {
+        askToReplaceWith(savedNote)
+
+        viewModel.onAction(Action.RequestDismissNote)
+
+        val discarding = assertNotNull(state.noteDraft)
+        assertTrue(discarding.showsDiscardConfirmation)
+        assertFalse(discarding.showsReplaceConfirmation)
+
+        openSavedNote(savedNote)
+
+        val replacing = assertNotNull(state.noteDraft)
+        assertTrue(replacing.showsReplaceConfirmation)
+        assertFalse(replacing.showsDiscardConfirmation)
+    }
+
+    @Test
+    fun `answering the discard question leaves the replace question asked`() {
+        askToReplaceWith(savedNote)
+
+        viewModel.onAction(Action.ConfirmDiscardNote)
+        viewModel.onAction(Action.CancelDiscardNote)
+
+        val draft = assertNotNull(state.noteDraft)
         assertTrue(draft.showsReplaceConfirmation)
+        assertEquals("typed", draft.content)
+    }
+
+    @Test
+    fun `answering the replace question leaves the discard question asked`() {
+        askToReplaceWith(savedNote)
+        viewModel.onAction(Action.RequestDismissNote)
+
+        viewModel.onAction(Action.ConfirmReplaceNote)
+        viewModel.onAction(Action.CancelReplaceNote)
+
+        val draft = assertNotNull(state.noteDraft)
+        assertTrue(draft.showsDiscardConfirmation)
+        assertNull(draft.editingNote)
+        viewModel.onAction(Action.ConfirmDiscardNote)
+        assertNull(state.noteDraft)
+    }
+
+    @Test
+    fun `the replace question goes once the draft has no unsaved changes and stays gone when they return`() {
+        askToReplaceWith(savedNote)
+
+        viewModel.onAction(Action.UpdateNoteContent(viewKey, ""))
+        assertFalse(assertNotNull(state.noteDraft).showsReplaceConfirmation)
+
+        viewModel.onAction(Action.UpdateNoteContent(viewKey, "typed again"))
+        assertFalse(assertNotNull(state.noteDraft).showsReplaceConfirmation)
+    }
+
+    @Test
+    fun `the discard question goes once the draft has no unsaved changes`() {
+        select(verse1)
+        viewModel.onAction(Action.StartNote)
+        editFields("typed", isPublic = false, hexColor = null)
+        viewModel.onAction(Action.RequestDismissNote)
+
+        viewModel.onAction(Action.UpdateNoteContent(viewKey, ""))
+        assertFalse(assertNotNull(state.noteDraft).showsDiscardConfirmation)
+
+        viewModel.onAction(Action.UpdateNoteContent(viewKey, "typed again"))
+        viewModel.onAction(Action.ConfirmDiscardNote)
+        assertEquals("typed again", assertNotNull(state.noteDraft).content)
+    }
+
+    @Test
+    fun `starting a save ends the question, and a failed save does not ask it again`() {
+        val response = CompletableDeferred<Unit>()
+        createNote = { response.await() }
+        askToReplaceWith(savedNote)
+
+        viewModel.onAction(Action.SaveNote)
+        assertFalse(assertNotNull(state.noteDraft).showsReplaceConfirmation)
+
+        response.completeExceptionally(IllegalStateException("offline"))
+        val failed = assertNotNull(state.noteDraft)
+        assertTrue(failed.showsSaveError)
+        assertFalse(failed.showsReplaceConfirmation)
+    }
+
+    @Test
+    fun `starting a delete ends the question`() {
+        deleteNote = { awaitCancellation() }
+        askToReplaceWith(savedNote)
+        viewModel.onAction(Action.RequestDismissNote)
+
+        viewModel.onAction(Action.DeleteSavedNote(otherNote))
+
+        val deleting = assertNotNull(state.noteDraft)
+        assertTrue(deleting.isDeleting)
+        assertFalse(deleting.showsDiscardConfirmation)
+    }
+
+    @Test
+    fun `a draft held for sign-in reopens without its question`() {
+        askToReplaceWith(savedNote)
+        hasWriteNotes = false
+
+        viewModel.onAction(Action.SaveNote)
+        assertNull(state.noteDraft)
+        assertTrue(state.shouldStartNoteSignIn)
+
+        hasWriteNotes = true
+        viewModel.onAction(Action.NoteSignInCompleted)
+
+        val reopened = assertNotNull(state.noteDraft)
+        assertEquals("typed", reopened.content)
+        assertFalse(reopened.showsReplaceConfirmation)
     }
 
     @Test

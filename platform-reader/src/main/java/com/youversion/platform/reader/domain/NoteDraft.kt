@@ -38,10 +38,11 @@ import java.util.UUID
  * @property isSaving Whether a save is in flight.
  * @property isDeleting Whether a saved note's deletion is in flight.
  * @property showsSaveError Whether the last save or deletion failed and the reader has yet to acknowledge it.
- * @property pendingDismissal The way out of the sheet the reader asked for while they are asked to discard unsaved
- *     changes, or `null` while they are not asked.
- * @property pendingEditNoteId The id of the saved note the reader asked to open while they are asked to replace unsaved
- *     changes with it, or `null` while they are not asked. A refresh that no longer lists that note clears it.
+ * @property pendingQuestion The question the reader is asked before unsaved changes are lost, or `null` while none is.
+ *     Only one is asked at a time: when a card tap and a way out of the sheet both arrive before the sheet redraws, the
+ *     later one's question replaces the earlier one's. It goes once it no longer applies, when no unsaved changes are
+ *     left or its note is no longer listed, and when the reader opens a note, leaves an edit, or starts a save or
+ *     deletion, or the draft is held while the reader signs in.
  */
 internal data class NoteDraft(
     val references: List<BibleReference>,
@@ -61,8 +62,7 @@ internal data class NoteDraft(
     val isSaving: Boolean = false,
     val isDeleting: Boolean = false,
     val showsSaveError: Boolean = false,
-    val pendingDismissal: NoteDismissal? = null,
-    val pendingEditNoteId: String? = null,
+    val pendingQuestion: NoteQuestion? = null,
 ) {
     /** What the sheet shows: [NoteView.EDIT] while a saved note is edited, otherwise the list or the composer. */
     val view: NoteView
@@ -84,14 +84,11 @@ internal data class NoteDraft(
 
     /** Whether the reader is being asked to discard unsaved changes. */
     val showsDiscardConfirmation: Boolean
-        get() = pendingDismissal != null
+        get() = pendingQuestion is NoteQuestion.Discard
 
-    /**
-     * Whether the reader is being asked to replace unsaved changes with the saved note [pendingEditNoteId] names,
-     * which only a note still among [savedNotes] can do.
-     */
+    /** Whether the reader is being asked to replace unsaved changes with a saved note among [savedNotes]. */
     val showsReplaceConfirmation: Boolean
-        get() = pendingEditNoteId?.let { id -> savedNotes.any { it.id == id } } == true
+        get() = pendingQuestion is NoteQuestion.Replace
 
     /** Whether the edited note can be deleted: it is still among [savedNotes]. */
     val isEditingNoteDeletable: Boolean
@@ -174,7 +171,7 @@ internal data class NoteDraft(
     /**
      * This draft with the given note fields, under a new [requestId] when any of them changed. A color that matches
      * [editingNote]'s keeps its saved spelling, so choosing it again is not a change. The list of saved notes has no
-     * fields, so it stays as it is.
+     * fields, so it stays as it is. A question over unsaved changes goes once none are left.
      */
     fun edited(
         content: String = this.content,
@@ -200,7 +197,7 @@ internal data class NoteDraft(
             isPublic = isPublic,
             hexColor = color,
             requestId = UUID.randomUUID().toString(),
-        )
+        ).askingOnlyWhatApplies()
     }
 
     /** The request that creates this draft as a new note on [references]. */
@@ -240,8 +237,7 @@ internal data class NoteDraft(
             isPublic = false,
             hexColor = null,
             requestId = UUID.randomUUID().toString(),
-            pendingDismissal = null,
-            pendingEditNoteId = null,
+            pendingQuestion = null,
         )
 
     /**
@@ -255,24 +251,44 @@ internal data class NoteDraft(
             content = note.content,
             isPublic = note.status == NoteStatus.PUBLIC,
             hexColor = note.color,
-            pendingEditNoteId = null,
+            pendingQuestion = null,
         )
 
     /**
      * This draft once the reader opens the saved note with [note]'s id: editing the listed note, or, over unsaved
-     * changes, asking first to replace them with it. Nothing changes when no listed note has that id.
+     * changes, asking first to replace them with it in place of any question already asked. Nothing changes when no
+     * listed note has that id.
      */
     fun openingSavedNote(note: Note): NoteDraft {
         val listed = savedNotes.find { it.id == note.id } ?: return this
-        return if (hasChanges) copy(pendingEditNoteId = listed.id) else editing(listed)
+        return if (hasChanges) copy(pendingQuestion = NoteQuestion.Replace(listed.id)) else editing(listed)
     }
 
     /**
-     * This draft once the reader agrees to replace unsaved changes: editing the listed note [pendingEditNoteId] names,
-     * or no longer asking when that note is no longer listed.
+     * This draft once the reader agrees to replace unsaved changes: editing the listed note the replace question
+     * names, or no longer asking when that note is no longer listed. Nothing changes while no replace is asked.
      */
-    fun replacingWithPendingEditNote(): NoteDraft =
-        savedNotes.find { it.id == pendingEditNoteId }?.let(::editing) ?: copy(pendingEditNoteId = null)
+    fun replacingWithPendingEditNote(): NoteDraft {
+        val question = pendingQuestion as? NoteQuestion.Replace ?: return this
+        return savedNotes.find { it.id == question.noteId }?.let(::editing) ?: copy(pendingQuestion = null)
+    }
+
+    /** This draft no longer asking to replace unsaved changes, still asking any other question. */
+    fun cancellingReplace(): NoteDraft = if (showsReplaceConfirmation) copy(pendingQuestion = null) else this
+
+    /** This draft no longer asking to discard unsaved changes, still asking any other question. */
+    fun cancellingDiscard(): NoteDraft = if (showsDiscardConfirmation) copy(pendingQuestion = null) else this
+
+    /**
+     * This draft without a [pendingQuestion] that no longer applies: one asked over unsaved changes that are gone, or
+     * one to replace them with a note that is no longer listed.
+     */
+    private fun askingOnlyWhatApplies(): NoteDraft {
+        val question = pendingQuestion
+        val isApplicable =
+            hasChanges && (question !is NoteQuestion.Replace || savedNotes.any { it.id == question.noteId })
+        return if (isApplicable) this else copy(pendingQuestion = null)
+    }
 
     /**
      * This draft once the reader deletes [note]: as [forgetting] it, but when it was being edited, only the fields the
@@ -299,18 +315,21 @@ internal data class NoteDraft(
 
     /**
      * This draft listing [notes], leaving out the ones it learned are gone from the server. Once there are any to list,
-     * an earlier failed refresh no longer counts, and the reader is no longer asked to open a note that is not listed.
+     * an earlier failed refresh no longer counts. The reader is no longer asked to replace unsaved changes with a note
+     * that is not listed, whether or not any are left.
      */
     fun listing(notes: List<Note>): NoteDraft {
         val listed = notes.filterNot { it.id in forgottenNoteIds }
         return copy(
             savedNotes = listed,
             hasSavedNotesLoadFailed = hasSavedNotesLoadFailed && listed.isEmpty(),
-            pendingEditNoteId = pendingEditNoteId?.takeIf { id -> listed.any { it.id == id } },
-        )
+        ).askingOnlyWhatApplies()
     }
 
-    /** This draft on [passage] with [referenceTitle], listing only the saved notes attached to that passage. */
+    /**
+     * This draft on [passage] with [referenceTitle], listing only the saved notes attached to that passage, and no
+     * longer asking to replace unsaved changes with a note that is left out.
+     */
     fun listingSavedNotesOnPassage(
         passage: List<BibleReference>,
         referenceTitle: String,
@@ -322,7 +341,7 @@ internal data class NoteDraft(
                 savedNotes.filter { saved ->
                     saved.references.orEmpty().any { attached -> passage.any(attached::overlaps) }
                 },
-        )
+        ).askingOnlyWhatApplies()
 
     /** Whether [note] is still among [savedNotes], so it can be deleted. */
     fun isListed(note: Note): Boolean = savedNotes.any { it.id == note.id }
@@ -331,16 +350,17 @@ internal data class NoteDraft(
     fun hasForgotten(note: Note): Boolean = note.id in forgottenNoteIds
 
     /**
-     * This draft once [note] is gone from the server: gone from [savedNotes], and no longer edited. When it was being
-     * edited, every field is kept for a new note in the composer, even one opened from the list alone, under a new
-     * [requestId] so an earlier create that may have reached the server is not reused.
+     * This draft once [note] is gone from the server: gone from [savedNotes], no longer named by a question to replace
+     * unsaved changes with it, and no longer edited. When it was being edited, every field is kept for a new note in
+     * the composer, even one opened from the list alone, under a new [requestId] so an earlier create that may have
+     * reached the server is not reused.
      */
     fun forgetting(note: Note): NoteDraft {
         val remaining =
             copy(
                 savedNotes = savedNotes.filterNot { it.id == note.id },
                 forgottenNoteIds = forgottenNoteIds + note.id,
-            )
+            ).askingOnlyWhatApplies()
         if (editingNote?.id != note.id) return remaining
         return remaining.copy(
             editingNote = null,
@@ -367,6 +387,19 @@ internal data class NoteViewKey(
     val view: NoteView,
     val editingCount: Int,
 )
+
+/** A question the notes sheet asks before unsaved changes are lost, as [NoteDraft.pendingQuestion] holds it. */
+internal sealed interface NoteQuestion {
+    /** Whether to discard unsaved changes to leave the sheet the way [dismissal] names. */
+    data class Discard(
+        val dismissal: NoteDismissal,
+    ) : NoteQuestion
+
+    /** Whether to replace unsaved changes with the saved note whose id is [noteId]. */
+    data class Replace(
+        val noteId: String,
+    ) : NoteQuestion
+}
 
 /** A way out of the notes sheet the reader asked for. */
 internal enum class NoteDismissal {
