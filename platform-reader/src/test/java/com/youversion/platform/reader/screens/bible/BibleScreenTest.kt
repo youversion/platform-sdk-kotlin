@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.click
@@ -1729,7 +1730,7 @@ class BibleScreenTest {
     }
 
     @Test
-    fun `an edited note's Back, system Back and Close reach the reader as Back and Close`() {
+    fun `an edited note's Cancel and system Back reach the reader as Back, and dismissing it as Close`() {
         val note =
             Note("n1", null, "Saved", null, listOf(verseReference(1)), null, null, NoteStatus.PRIVATE, null, null)
         stateFlow.value =
@@ -1757,12 +1758,15 @@ class BibleScreenTest {
             )
         }
 
-        composeTestRule.onNodeWithContentDescription("Back").performClick()
+        composeTestRule.onNodeWithTag("note_cancel_button").performClick()
         composeTestRule.runOnUiThread {
             (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithContentDescription("Close").performClick()
+        composeTestRule
+            .onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))
+            .performSemanticsAction(SemanticsActions.Dismiss)
+        composeTestRule.waitForIdle()
 
         verify(exactly = 2) { mockViewModel.onAction(BibleReaderViewModel.Action.RequestNoteBack) }
         verify(exactly = 1) { mockViewModel.onAction(BibleReaderViewModel.Action.RequestDismissNote) }
