@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
@@ -30,6 +32,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -131,6 +134,75 @@ class SwipeToDeleteRowTest {
         composeTestRule.waitForIdle()
 
         assertEquals(0f, rowLeft(), absoluteTolerance = 1f)
+    }
+
+    private fun touchSlop(): Float =
+        composeTestRule
+            .onRoot()
+            .fetchSemanticsNode()
+            .layoutInfo.viewConfiguration.touchSlop
+
+    private fun closedLeftsAfter(gesture: TouchInjectionScope.() -> Unit): List<Float> {
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.onNodeWithTag("row").performTouchInput(gesture)
+        val lefts =
+            List(60) {
+                composeTestRule.mainClock.advanceTimeByFrame()
+                composeTestRule.waitForIdle()
+                rowLeft()
+            }
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+        return lefts
+    }
+
+    private fun flickToward(sign: Float): TouchInjectionScope.() -> Unit =
+        {
+            down(center)
+            moveBy(Offset(sign * touchSlop(), 0f))
+            moveBy(Offset(sign * dp(30f), 0f), delayMillis = 8)
+            up()
+        }
+
+    private fun assertFlickAwayFromClosedStaysClosed(sign: Float) {
+        renderRow()
+
+        val lefts = closedLeftsAfter(flickToward(sign))
+
+        assertTrue(lefts.all { abs(it) <= 0.5f }, "$lefts")
+    }
+
+    private fun assertFlungClosedRowStopsAtRest(sign: Float) {
+        renderRow()
+        composeTestRule.onNodeWithTag("row").performTouchInput { if (sign > 0f) swipeLeft() else swipeRight() }
+        assertEquals(-sign * dp(SWIPE_ACTION_WIDTH), rowLeft(), absoluteTolerance = 1f)
+
+        val lefts = closedLeftsAfter(flickToward(sign))
+
+        assertTrue(lefts.all { it * sign <= 0.5f }, "$lefts")
+        assertEquals(0f, lefts.last(), absoluteTolerance = 0.5f)
+    }
+
+    @Test
+    fun `a closed row flicked the way it cannot open stays at rest`() {
+        assertFlickAwayFromClosedStaysClosed(sign = 1f)
+    }
+
+    @Test
+    fun `in a right-to-left layout a closed row flicked the way it cannot open stays at rest`() {
+        layoutDirection = LayoutDirection.Rtl
+        assertFlickAwayFromClosedStaysClosed(sign = -1f)
+    }
+
+    @Test
+    fun `an open row flung closed stops at rest rather than swinging past it`() {
+        assertFlungClosedRowStopsAtRest(sign = 1f)
+    }
+
+    @Test
+    fun `in a right-to-left layout an open row flung closed stops at rest rather than swinging past it`() {
+        layoutDirection = LayoutDirection.Rtl
+        assertFlungClosedRowStopsAtRest(sign = -1f)
     }
 
     @Test

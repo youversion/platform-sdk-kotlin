@@ -43,6 +43,15 @@ class NoteSwipeToDeleteTest {
     }
 
     @Test
+    fun `a spring to rest never swings past closed away from the reading start`() {
+        assertEquals(-30f, swipeSpringOffset(value = -30f, direction = -1f))
+        assertEquals(0f, swipeSpringOffset(value = 12f, direction = -1f))
+        assertEquals(30f, swipeSpringOffset(value = 30f, direction = 1f))
+        assertEquals(0f, swipeSpringOffset(value = -12f, direction = 1f))
+        assertEquals(0f, swipeSpringOffset(value = 0f, direction = 1f))
+    }
+
+    @Test
     fun `the Delete button grows from half the open width to full size once open`() {
         assertEquals(0f, swipeActionScale(0f))
         assertEquals(0f, swipeActionScale(35f))
