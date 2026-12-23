@@ -5,16 +5,19 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.os.Bundle
 import android.provider.Settings
+import android.view.View
 import androidx.activity.ComponentDialog
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -26,6 +29,7 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.NativeKeyEvent
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -1227,6 +1231,67 @@ class BibleReaderNoteComposerSheetTest {
         val shadesWhileOnScreen = frames.filter { (left, shade) -> left < restingLeft - 1f && shade < 0.99f }
         assertTrue(
             lefts.last() < restingLeft - 1f && lefts.zipWithNext().all { (a, b) -> b <= a },
+            "$restingLeft $lefts",
+        )
+        assertTrue(shadesWhileOnScreen.any { (_, shade) -> shade > restingShade + 0.2f }, "$restingShade $frames")
+        composeTestRule.onNodeWithTag("saved_note_card").assertDoesNotExist()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `in a right-to-left layout a deleted saved note slides right, toward the start, and fades`() {
+        var listed by mutableStateOf(assertNotNull(draft))
+        var hostView: View? = null
+        composeTestRule.setContent {
+            hostView = LocalView.current
+            BibleReaderMaterialTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    Box(Modifier.background(MaterialTheme.colorScheme.background)) {
+                        SavedNotesSection(
+                            draft = listed,
+                            isShown = true,
+                            noteReferenceTitle = { "John 3:16-17" },
+                            isEnabled = true,
+                            isInteractive = true,
+                            swipedNoteId = null,
+                            onSwipe = {},
+                            onEdit = {},
+                            onDelete = {},
+                        ) {}
+                    }
+                }
+            }
+        }
+        val titleBoundsInRoot = {
+            composeTestRule
+                .onNodeWithTag("saved_note_title", useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .boundsInRoot
+        }
+        val titleShade = {
+            val view = assertNotNull(hostView)
+            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            composeTestRule.runOnUiThread { view.draw(Canvas(bitmap)) }
+            bitmap.darkestShadeIn(titleBoundsInRoot())
+        }
+        val restingLeft = cardLeft()
+        val restingShade = titleShade()
+        composeTestRule.mainClock.autoAdvance = false
+
+        listed = listed.deleting(savedNote) { "John 3:16-17" }
+        composeTestRule.waitForIdle()
+        val frames =
+            List(6) {
+                advanceFrames(1)
+                cardLeft() to titleShade()
+            }
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        val lefts = frames.map { it.first }
+        val shadesWhileOnScreen = frames.filter { (left, shade) -> left > restingLeft + 1f && shade < 0.99f }
+        assertTrue(
+            lefts.last() > restingLeft + 1f && lefts.zipWithNext().all { (a, b) -> b >= a },
             "$restingLeft $lefts",
         )
         assertTrue(shadesWhileOnScreen.any { (_, shade) -> shade > restingShade + 0.2f }, "$restingShade $frames")
