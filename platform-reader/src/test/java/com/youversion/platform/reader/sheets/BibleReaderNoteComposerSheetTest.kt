@@ -56,6 +56,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -1593,8 +1594,11 @@ class BibleReaderNoteComposerSheetTest {
         composeTestRule.waitForIdle()
     }
 
+    /** Presses system Back in the topmost dialog still showing, as a device sends it. */
     private fun pressDialogBack() {
-        (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()
+        (ShadowDialog.getShownDialogs().last { it.isShowing } as ComponentDialog)
+            .onBackPressedDispatcher
+            .onBackPressed()
     }
 
     private fun SemanticsNodeInteraction.assertEditableText(text: String): SemanticsNodeInteraction =
@@ -1727,10 +1731,69 @@ class BibleReaderNoteComposerSheetTest {
             .fetchSemanticsNode()
             .positionInWindow.y
 
+    private fun sheetHeight(): Float =
+        composeTestRule
+            .onNodeWithTag("note_composer_sheet")
+            .fetchSemanticsNode()
+            .size.height
+            .toFloat()
+
     private fun sheetWindowHeight(): Float =
         assertNotNull(ShadowDialog.getShownDialogs().first().window)
             .decorView.height
             .toFloat()
+
+    /** Advances the paused clock a frame at a time until [isReached], failing after two seconds of frames. */
+    private fun advanceFramesUntil(
+        description: String,
+        isReached: () -> Boolean,
+    ) {
+        var frames = 0
+        while (!isReached()) {
+            assertTrue(frames < 120, "the sheet never $description")
+            advanceFrames(1)
+            frames++
+        }
+    }
+
+    /**
+     * Advances the paused clock until the sheet is fully off screen, and returns the note field's top there, so a test
+     * knows the sheet really hid. The field then rests the sheet's height higher, or the window's for a taller sheet,
+     * once the sheet is fully expanded.
+     */
+    private fun advanceUntilSheetHidden(): Float {
+        advanceFramesUntil("hid") { fieldTop() >= sheetWindowHeight() }
+        advanceFramesUntil("stopped hiding") {
+            val top = fieldTop()
+            advanceFrames(1)
+            fieldTop() == top
+        }
+        return fieldTop()
+    }
+
+    private fun expandedFieldTop(hiddenFieldTop: Float): Float =
+        hiddenFieldTop - minOf(sheetHeight(), sheetWindowHeight())
+
+    private fun assertSheetSettlesExpanded(hiddenFieldTop: Float) {
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+        assertEquals(expandedFieldTop(hiddenFieldTop), fieldTop(), absoluteTolerance = 1f)
+    }
+
+    /** Waits on the paused clock for the question titled [title], then cancels it beside its [otherAnswer]. */
+    private fun cancelQuestion(
+        title: String,
+        otherAnswer: String,
+    ) {
+        advanceFramesUntil("asked $title") {
+            composeTestRule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNode(hasText("Cancel") and hasAnySibling(hasText(otherAnswer))).performClick()
+    }
+
+    private fun keepTextOverDiscardQuestion() {
+        cancelQuestion("Discard note?", "Discard")
+    }
 
     @Test
     fun `the sheet slides up when it opens`() {
@@ -1750,13 +1813,28 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     @Test
+    fun `a sheet hidden while its host keeps the draft open returns`() {
+        requestDismissal = {}
+        renderComposer()
+        composeTestRule.mainClock.autoAdvance = false
+
+        composeTestRule.runOnUiThread { pressDialogBack() }
+        val hiddenFieldTop = advanceUntilSheetHidden()
+
+        assertSheetSettlesExpanded(hiddenFieldTop)
+    }
+
+    @Test
     fun `a sheet hidden right after a redo returns once the reader keeps the redone text`() {
         undoTypedText()
+        composeTestRule.mainClock.autoAdvance = false
         pressKeyThen(redoKey()) { pressDialogBack() }
+        val hiddenFieldTop = advanceUntilSheetHidden()
 
-        composeTestRule.onNode(hasText("Cancel") and hasAnySibling(hasText("Discard"))).performClick()
+        keepTextOverDiscardQuestion()
 
-        composeTestRule.onNodeWithTag("note_content_field").assertIsDisplayed().performTextInput("!")
+        assertSheetSettlesExpanded(hiddenFieldTop)
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput("!")
         assertEquals("Born again!", assertNotNull(draft).content)
     }
 
@@ -1767,12 +1845,14 @@ class BibleReaderNoteComposerSheetTest {
             askToDiscardOrClose()
             updateDraft { it.openingSavedNote(savedNote) }
         }
-
+        composeTestRule.mainClock.autoAdvance = false
         pressKeyThen(redoKey()) { pressDialogBack() }
+        val hiddenFieldTop = advanceUntilSheetHidden()
 
-        composeTestRule.onNodeWithText("Replace unsaved changes?").assertIsDisplayed()
-        composeTestRule.onNode(hasText("Cancel") and hasAnySibling(hasText("Replace"))).performClick()
-        composeTestRule.onNodeWithTag("note_content_field").assertIsDisplayed().performTextInput("!")
+        cancelQuestion("Replace unsaved changes?", "Replace")
+
+        assertSheetSettlesExpanded(hiddenFieldTop)
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput("!")
         assertEquals("Born again!", assertNotNull(draft).content)
     }
 
@@ -1782,14 +1862,83 @@ class BibleReaderNoteComposerSheetTest {
         requestDismissal = { if (draft?.isBusy == false) askToDiscardOrClose() }
         undoTypedText()
         val save = clickAction("note_save_button")
+        composeTestRule.mainClock.autoAdvance = false
 
         pressKeyThen(redoKey()) {
             pressDialogBack()
             save()
         }
+        val hiddenFieldTop = advanceUntilSheetHidden()
 
+        assertSheetSettlesExpanded(hiddenFieldTop)
         assertTrue(assertNotNull(draft).isSaving)
-        composeTestRule.onNodeWithTag("note_content_field").assertIsDisplayed().assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("note_content_field").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `a sheet dismissed outside Back right after a redo returns when a save starts before it hides`() {
+        saveNote = { draft = draft?.copy(isSaving = true) }
+        requestDismissal = { if (draft?.isBusy == false) askToDiscardOrClose() }
+        undoTypedText()
+        val save = clickAction("note_save_button")
+        val dismiss =
+            assertNotNull(
+                composeTestRule
+                    .onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))
+                    .fetchSemanticsNode()
+                    .config[SemanticsActions.Dismiss]
+                    .action,
+            )
+        composeTestRule.mainClock.autoAdvance = false
+
+        pressKeyThen(redoKey()) {
+            dismiss()
+            save()
+        }
+        val hiddenFieldTop = advanceUntilSheetHidden()
+
+        assertSheetSettlesExpanded(hiddenFieldTop)
+        assertTrue(assertNotNull(draft).isSaving)
+    }
+
+    @Test
+    fun `Back while a hidden sheet returns, then keeping the text again, brings the sheet all the way back`() {
+        undoTypedText()
+        composeTestRule.mainClock.autoAdvance = false
+        pressKeyThen(redoKey()) { pressDialogBack() }
+        val hiddenFieldTop = advanceUntilSheetHidden()
+        val shownFieldTop = expandedFieldTop(hiddenFieldTop)
+        keepTextOverDiscardQuestion()
+        advanceFramesUntil("came back up") { fieldTop() < shownFieldTop + dp(40f) }
+        assertTrue(fieldTop() > shownFieldTop + 1f, "the sheet came back before Back")
+
+        composeTestRule.runOnUiThread { pressDialogBack() }
+        advanceFrames(1)
+        keepTextOverDiscardQuestion()
+
+        assertSheetSettlesExpanded(hiddenFieldTop)
+    }
+
+    @Test
+    fun `Back while a hidden sheet returns during a save brings the sheet all the way back`() {
+        saveNote = { draft = draft?.copy(isSaving = true) }
+        requestDismissal = { if (draft?.isBusy == false) askToDiscardOrClose() }
+        undoTypedText()
+        val save = clickAction("note_save_button")
+        composeTestRule.mainClock.autoAdvance = false
+        pressKeyThen(redoKey()) {
+            pressDialogBack()
+            save()
+        }
+        val hiddenFieldTop = advanceUntilSheetHidden()
+        val shownFieldTop = expandedFieldTop(hiddenFieldTop)
+        advanceFramesUntil("came back up") { fieldTop() < shownFieldTop + dp(40f) }
+        assertTrue(fieldTop() > shownFieldTop + 1f, "the sheet came back before Back")
+
+        composeTestRule.runOnUiThread { pressDialogBack() }
+
+        assertSheetSettlesExpanded(hiddenFieldTop)
+        assertTrue(assertNotNull(draft).isSaving)
     }
 
     @Test
