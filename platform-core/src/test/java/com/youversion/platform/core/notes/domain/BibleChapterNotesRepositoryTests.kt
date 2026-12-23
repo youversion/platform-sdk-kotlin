@@ -283,6 +283,27 @@ class BibleChapterNotesRepositoryTests {
         }
 
     @Test
+    fun `after a refusal, losing the read permission or signing out still makes the notes null`() =
+        runTest {
+            signIn()
+            val notes =
+                collect(
+                    FakeNotesApi { throw YouVersionNetworkException(YouVersionNetworkException.Reason.NOT_PERMITTED) },
+                )
+            assertRefused(notes())
+
+            signIn(permissions = setOf(YouVersionPermissions.HIGHLIGHTS))
+            assertNull(notes())
+
+            signIn()
+            assertRefused(notes())
+
+            sessionId = null
+            configState.value = null
+            assertNull(notes())
+        }
+
+    @Test
     fun `the notes carry the note change count their latest load reflects, whether it succeeded or failed`() =
         runTest {
             signIn()
