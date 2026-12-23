@@ -1425,6 +1425,44 @@ class BibleReaderViewModelNotesTests {
     }
 
     @Test
+    fun `an emptied list whose refresh the server refuses stays open with the error until a refresh succeeds`() {
+        deleteNote = { NoteChanges.notifyChanged() }
+        editFromList(savedNote)
+        viewModel.onAction(Action.DeleteSavedNote(savedNote))
+
+        load(hasLoadFailed = true)
+
+        val refused = assertNotNull(state.noteDraft)
+        assertTrue(refused.showsSavedNotesError)
+        assertTrue(refused.savedNotes.isEmpty())
+
+        load()
+        assertNull(state.noteDraft)
+    }
+
+    @Test
+    fun `a refused refresh clears the notes an open list or composer shows`() {
+        load(savedNote, otherNote)
+        viewModel.onAction(Action.ShowSavedNotes(verse1))
+
+        load(hasLoadFailed = true)
+
+        val list = assertNotNull(state.noteDraft)
+        assertTrue(list.savedNotes.isEmpty())
+        assertTrue(list.showsSavedNotesError)
+
+        viewModel.onAction(Action.RequestDismissNote)
+        load(savedNote)
+        select(verse1)
+        viewModel.onAction(Action.StartNote)
+        load(hasLoadFailed = true)
+
+        val composer = assertNotNull(state.noteDraft)
+        assertEquals(NoteView.COMPOSER, composer.view)
+        assertTrue(composer.savedNotes.isEmpty())
+    }
+
+    @Test
     fun `a list that fills again after a failed refresh waits, without the old error, while its note is deleted`() {
         val newNote = Note("n4", null, "New", null, listOf(verse1), null, null, NoteStatus.PRIVATE, null, null)
         deleteNote = { NoteChanges.notifyChanged() }
