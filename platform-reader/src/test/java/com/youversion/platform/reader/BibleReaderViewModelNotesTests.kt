@@ -278,6 +278,20 @@ class BibleReaderViewModelNotesTests {
     }
 
     @Test
+    fun `saving while asked a question once the reader can neither write notes nor sign in shows only the error`() {
+        askToReplaceWith(savedNote)
+        hasWriteNotes = false
+        isSignInEnabled = false
+
+        viewModel.onAction(Action.SaveNote)
+
+        val draft = assertNotNull(state.noteDraft)
+        assertTrue(draft.showsSaveError)
+        assertNull(draft.pendingQuestion)
+        assertEquals("typed", draft.content)
+    }
+
+    @Test
     fun `a card tap and a dismissal in one frame ask only the later question`() {
         askToReplaceWith(savedNote)
 
