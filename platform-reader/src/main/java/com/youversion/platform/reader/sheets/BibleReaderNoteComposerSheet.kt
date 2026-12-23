@@ -124,9 +124,10 @@ private val NoteViewPlaceSaver: Saver<NoteViewPlace, Any> =
  * The edit view shows Back and Close, kept in place, over the note's passage and Private/Public control, its text, the
  * highlight colors, and Delete and Save. Back and system Back call [onBack]; Delete, offered while the note is still listed, asks before it
  * calls [onDeleteSavedNote]. Save waits for a change. The delete confirmation says whether typed text is kept. The
- * edit view opens scrolled to the top. A composer or list opens where the reader last scrolled one of the same kind on
- * the same passage, so Back returns to the note they opened; any other, such as the composer that keeps a deleted
- * note's text on that note's passage, opens at the top, so the kept text shows.
+ * edit view opens scrolled to the top. A composer or list without unsaved changes opens where the reader last scrolled
+ * one of the same kind on the same passage, so Back returns to the note they opened; any other, such as the composer
+ * that keeps the text of an edited note that was deleted or is gone from the server, opens at the top, so the kept
+ * text shows.
  *
  * Swiping the sheet away, system Back outside the edit view, Close, and Cancel call [onDismissRequest] rather than
  * closing it, so the reader is asked before unsaved changes are lost; the sheet closes once the draft is gone. A sheet
@@ -218,7 +219,8 @@ internal fun BibleReaderNoteComposerSheet(
                 }
             BackHandler(enabled = isShown && shown.view == NoteView.EDIT, onBack = afterReportingText(onBack))
             val place = NoteViewPlace(shown.view, shown.references)
-            val scrollState = rememberScrollState(if (place == originPlace) originScrollPosition else 0)
+            val scrollState =
+                rememberScrollState(if (place == originPlace && !shown.hasChanges) originScrollPosition else 0)
             val riseOffsetPx = with(LocalDensity.current) { EditEnterRise.roundToPx() }
             LaunchedEffect(scrollState.isScrollInProgress) {
                 if (scrollState.isScrollInProgress) swipedNoteId = null
