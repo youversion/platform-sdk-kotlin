@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.ScrollAxisRange
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -47,6 +48,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -450,6 +452,62 @@ class BibleReaderNoteComposerSheetTest {
         draft = draft?.copy(savedNotes = manySavedNotes())
 
         assertBackKeepsScrolledPlace()
+    }
+
+    private fun composerScrollRange(): ScrollAxisRange =
+        composeTestRule
+            .onNode(
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and
+                    hasAnyDescendant(hasTestTag("note_content_field")),
+            ).fetchSemanticsNode()
+            .config[SemanticsProperties.VerticalScrollAxisRange]
+
+    private fun editLastNoteKeepingText(): Note {
+        renderComposer()
+        lastSavedNote().performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("note_content_field").performTextClearance()
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput((1..6).joinToString("\n") { "Kept $it" })
+        composeTestRule.waitForIdle()
+        return assertNotNull(assertNotNull(draft).editingNote)
+    }
+
+    private fun assertComposerOpensAtTop() {
+        composeTestRule.waitForIdle()
+        val composer = assertNotNull(draft)
+        assertEquals(NoteView.COMPOSER, composer.view)
+        assertTrue(composer.content.startsWith("Kept 1"))
+        val range = composerScrollRange()
+        assertTrue(range.maxValue() > 0f, "the composer does not scroll on this screen")
+        assertEquals(0f, range.value())
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h400dp")
+    fun `deleting an edited note keeps its text in a composer on its own passage, opened at the top`() {
+        draft = draft?.copy(savedNotes = manySavedNotes())
+        val edited = editLastNoteKeepingText()
+
+        draft = draft?.deleting(edited) { "John 3:16-17" }
+
+        assertEquals(edited.references, assertNotNull(draft).references)
+        assertComposerOpensAtTop()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h400dp")
+    fun `an edit from the list to a note deleted elsewhere becomes a composer opened at the top`() {
+        draft =
+            draft?.copy(
+                references = savedNote.references.orEmpty(),
+                savedNotes = manySavedNotes(),
+                isSavedNotesOnly = true,
+            )
+        val edited = editLastNoteKeepingText()
+
+        draft = draft?.forgetting(edited)?.listingSavedNotesOnPassage(edited.references.orEmpty(), "John 3:16-17")
+
+        assertComposerOpensAtTop()
     }
 
     @Test
@@ -1854,6 +1912,25 @@ class BibleReaderNoteComposerSheetTest {
 
         composeTestRule.onNodeWithTag("note_content_field").assertEditableText("Born again")
         assertEquals("Born again", assertNotNull(draft).content)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h400dp")
+    fun `Back from an edit after a configuration change returns the list to where its note was`() {
+        draft = draft?.copy(savedNotes = manySavedNotes(), isSavedNotesOnly = true)
+        renderComposerInSavedStateHost()
+        lastSavedNote().performScrollTo()
+        val openedTop = top(lastSavedNote())
+        lastSavedNote().performClick()
+        composeTestRule.waitForIdle()
+        val savedState = composeTestRule.runOnIdle { savedStateHost.save() }
+
+        recreateHost(savedState, restoredDraft = draft)
+        composeTestRule.onNodeWithTag("note_back_button").performClick()
+        composeTestRule.waitForIdle()
+
+        lastSavedNote().assertIsDisplayed()
+        assertEquals(openedTop, top(lastSavedNote()), absoluteTolerance = 1f)
     }
 
     @Test
