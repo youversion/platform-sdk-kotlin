@@ -82,7 +82,9 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -171,6 +173,12 @@ class BibleReaderNoteComposerSheetTest {
         fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layoutResults)
         return layoutResults.single()
     }
+
+    private fun fieldFontSize(): TextUnit =
+        composeTestRule
+            .onNodeWithTag("note_content_field")
+            .textLayoutResult()
+            .layoutInput.style.fontSize
 
     private fun cardLeft(): Float =
         composeTestRule
@@ -1280,6 +1288,15 @@ class BibleReaderNoteComposerSheetTest {
         touches.forEachIndexed { index, touch ->
             assertTrue(touches.drop(index + 1).none(touch::overlaps), "swatch $index overlaps another")
         }
+    }
+
+    @Test
+    fun `an edit's text is larger than the composer's`() {
+        renderComposer()
+        assertEquals(13.sp, fieldFontSize())
+
+        editSavedNote()
+        assertEquals(16.sp, fieldFontSize())
     }
 
     @Test
