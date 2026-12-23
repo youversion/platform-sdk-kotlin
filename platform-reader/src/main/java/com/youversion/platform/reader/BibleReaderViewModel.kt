@@ -543,10 +543,16 @@ internal class BibleReaderViewModel(
 
             is Action.EditSavedNote -> {
                 if (canChangeSavedNotes()) {
-                    updateNoteDraft { draft ->
-                        draft.savedNotes.find { it.id == action.note.id }?.let(draft::editing) ?: draft
-                    }
+                    editNoteDraft(action.viewKey) { it.edited(content = action.content).openingSavedNote(action.note) }
                 }
+            }
+
+            is Action.ConfirmReplaceNote -> {
+                if (canChangeSavedNotes()) updateNoteDraft(NoteDraft::replacingWithPendingEditNote)
+            }
+
+            is Action.CancelReplaceNote -> {
+                updateNoteDraft { it.copy(pendingEditNoteId = null) }
             }
 
             is Action.DeleteSavedNote -> {
@@ -1590,12 +1596,25 @@ internal class BibleReaderViewModel(
         data object SaveNote : Action
 
         /**
-         * Switch the sheet to editing the saved [note], replacing any unsaved changes, unless it is no longer listed or
-         * the reader can neither write notes nor sign in to.
+         * The reader tapped the saved [note] in the view [viewKey] names, whose text field held [content]. The text is
+         * applied first, as [UpdateNoteContent] does, so a change the field has yet to report counts. The sheet then
+         * edits the note, or, over unsaved changes, asks the reader to replace them with it. Ignored once that view is
+         * no longer shown, when the note is no longer listed, or when the reader can neither write notes nor sign in to.
          */
         data class EditSavedNote(
+            val viewKey: NoteViewKey,
+            val content: String,
             val note: Note,
         ) : Action
+
+        /**
+         * The reader agreed to replace unsaved changes with the saved note they tapped; edit it, unless it is no longer
+         * listed or the reader can neither write notes nor sign in to.
+         */
+        data object ConfirmReplaceNote : Action
+
+        /** The reader chose to keep their unsaved changes rather than open the saved note they tapped. */
+        data object CancelReplaceNote : Action
 
         /**
          * Delete the listed saved [note], or the one being edited, which the reader has confirmed. Ignored when the

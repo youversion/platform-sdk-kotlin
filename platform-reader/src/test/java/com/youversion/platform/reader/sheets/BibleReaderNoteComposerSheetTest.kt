@@ -262,7 +262,13 @@ class BibleReaderNoteComposerSheetTest {
                 updateDraft { it.edited(hexColor = hexColor) }
             },
             onSave = { saveNote() },
-            onEditSavedNote = { note -> updateDraft { it.editing(note) } },
+            onEditSavedNote = { viewKey, content, note ->
+                updateDraft { live ->
+                    if (live.viewKey == viewKey) live.edited(content = content).openingSavedNote(note) else live
+                }
+            },
+            onConfirmReplace = { updateDraft(NoteDraft::replacingWithPendingEditNote) },
+            onCancelReplace = { updateDraft { it.copy(pendingEditNoteId = null) } },
             onDeleteSavedNote = { deletedNotes += it },
             onBack = {
                 draft =
@@ -381,6 +387,50 @@ class BibleReaderNoteComposerSheetTest {
         assertEquals(savedNote, edited.editingNote)
         assertEquals("Loved the world", edited.content)
         composeTestRule.onNodeWithText("John 3:16-17").assertIsDisplayed()
+    }
+
+    @Test
+    fun `cancelling the replace question keeps the unsaved changes`() {
+        renderComposer()
+        composeTestRule.onNodeWithContentDescription("green").performClick()
+        composeTestRule.onNodeWithTag("saved_note_card").performClick()
+
+        composeTestRule.onNode(hasText("Cancel") and hasAnySibling(hasText("Replace"))).performClick()
+
+        composeTestRule.onNodeWithText("Replace unsaved changes?").assertDoesNotExist()
+        val kept = assertNotNull(draft)
+        assertNull(kept.editingNote)
+        assertEquals("b4ffc1", kept.hexColor)
+    }
+
+    @Test
+    fun `the replace question goes away once its note is no longer listed`() {
+        renderComposer()
+        composeTestRule.onNodeWithContentDescription("green").performClick()
+        composeTestRule.onNodeWithTag("saved_note_card").performClick()
+        composeTestRule.onNodeWithText("Replace unsaved changes?").assertIsDisplayed()
+
+        draft = draft?.copy(savedNotes = emptyList())
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Replace unsaved changes?").assertDoesNotExist()
+    }
+
+    @Test
+    fun `tapping a saved note right after a redo, before the sheet redraws, asks before replacing the text`() {
+        renderComposer()
+        val field = composeTestRule.onNodeWithTag("note_content_field")
+        field.performTextInput("Born again")
+        field.performKeyPress(KeyEvent(undoKey()))
+        composeTestRule.waitForIdle()
+        val openCard = clickAction("saved_note_card")
+
+        pressKeyThen(redoKey()) { openCard() }
+
+        val asked = assertNotNull(draft)
+        assertNull(asked.editingNote)
+        assertEquals("Born again", asked.content)
+        composeTestRule.onNodeWithText("Replace unsaved changes?").assertIsDisplayed()
     }
 
     @Test
@@ -1690,6 +1740,8 @@ class BibleReaderNoteComposerSheetTest {
             .onNodeWithTag("note_content_field")
             .performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString("Typed")) }
         composeTestRule.onNodeWithTag("saved_note_card").performSemanticsAction(SemanticsActions.OnClick)
+        advanceFrames(1)
+        composeTestRule.onNodeWithText("Replace").performSemanticsAction(SemanticsActions.OnClick)
         advanceFrames(1)
         composeTestRule.onNodeWithContentDescription("Back").performSemanticsAction(SemanticsActions.OnClick)
         advanceFrames(3)

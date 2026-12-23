@@ -97,7 +97,9 @@ private val EditEnterRise = 8.dp
  * passage and Close, kept in place, over the same notes. Each note is titled with the passage [noteReferenceTitle]
  * gives for its attachment; while the list is empty, once the last deleted note has slid away, it alone shows a
  * progress indicator, or an error once the notes could not be refreshed. Tapping a saved note calls [onEditSavedNote]
- * to edit it, after the reader confirms replacing any unsaved changes. Swiping a saved note toward the start reveals its
+ * with the view's [NoteDraft.viewKey] and its field's text, so a change the field has yet to report counts; while
+ * [NoteDraft.showsReplaceConfirmation], the reader is asked to replace unsaved changes with that note, through
+ * [onConfirmReplace], or to keep them, through [onCancelReplace]. Swiping a saved note toward the start reveals its
  * Delete button, which, like its accessibility action, calls [onDeleteSavedNote] once the reader confirms; a deleted
  * note slides away and the rest close the gap. Without [hasSavedNoteActions], saved notes can only be read.
  *
@@ -125,7 +127,9 @@ internal fun BibleReaderNoteComposerSheet(
     onVisibilityChange: (viewKey: NoteViewKey, isPublic: Boolean) -> Unit,
     onColorChange: (viewKey: NoteViewKey, hexColor: String?) -> Unit,
     onSave: () -> Unit,
-    onEditSavedNote: (Note) -> Unit,
+    onEditSavedNote: (viewKey: NoteViewKey, content: String, note: Note) -> Unit,
+    onConfirmReplace: () -> Unit,
+    onCancelReplace: () -> Unit,
     onDeleteSavedNote: (Note) -> Unit,
     onBack: () -> Unit,
     onDismissRequest: () -> Unit,
@@ -147,7 +151,6 @@ internal fun BibleReaderNoteComposerSheet(
                 }
             },
         )
-    var noteToEdit by remember { mutableStateOf<Note?>(null) }
     var noteToDelete by remember { mutableStateOf<Note?>(null) }
     var swipedNoteId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(noteToDelete, draft.savedNotes) {
@@ -269,7 +272,7 @@ internal fun BibleReaderNoteComposerSheet(
                             isInteractive = hasSavedNoteActions,
                             swipedNoteId = swipedNoteId,
                             onSwipe = { swipedNoteId = it },
-                            onEdit = { note -> if (shown.hasChanges) noteToEdit = note else onEditSavedNote(note) },
+                            onEdit = { note -> onEditSavedNote(shown.viewKey, textState.text.toString(), note) },
                             onDelete = { noteToDelete = it },
                         ) {
                             if (shown.showsSavedNotesProgress) {
@@ -300,16 +303,13 @@ internal fun BibleReaderNoteComposerSheet(
         }
     }
 
-    noteToEdit?.let { note ->
+    if (draft.showsReplaceConfirmation) {
         ConfirmationDialog(
             title = stringResource(UiR.string.notes_replace_title),
             message = stringResource(UiR.string.notes_replace_message),
             confirmLabel = stringResource(UiR.string.notes_replace),
-            onConfirm = {
-                noteToEdit = null
-                onEditSavedNote(note)
-            },
-            onCancel = { noteToEdit = null },
+            onConfirm = onConfirmReplace,
+            onCancel = onCancelReplace,
         )
     }
 

@@ -693,7 +693,17 @@ internal fun BibleScreen(
                                     viewModel.onAction(BibleReaderViewModel.Action.UpdateNoteColor(viewKey, hexColor))
                                 },
                                 onSave = { viewModel.onAction(BibleReaderViewModel.Action.SaveNote) },
-                                onEditSavedNote = { viewModel.onAction(BibleReaderViewModel.Action.EditSavedNote(it)) },
+                                onEditSavedNote = { viewKey, content, note ->
+                                    viewModel.onAction(
+                                        BibleReaderViewModel.Action.EditSavedNote(viewKey, content, note),
+                                    )
+                                },
+                                onConfirmReplace = {
+                                    viewModel.onAction(
+                                        BibleReaderViewModel.Action.ConfirmReplaceNote,
+                                    )
+                                },
+                                onCancelReplace = { viewModel.onAction(BibleReaderViewModel.Action.CancelReplaceNote) },
                                 onDeleteSavedNote = {
                                     viewModel.onAction(BibleReaderViewModel.Action.DeleteSavedNote(it))
                                 },
