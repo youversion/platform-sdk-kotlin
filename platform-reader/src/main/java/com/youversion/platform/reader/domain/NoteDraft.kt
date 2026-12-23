@@ -86,7 +86,7 @@ internal data class NoteDraft(
     val showsDiscardConfirmation: Boolean
         get() = pendingQuestion is NoteQuestion.Discard
 
-    /** Whether the reader is being asked to replace unsaved changes with a saved note among [savedNotes]. */
+    /** Whether the reader is being asked to replace unsaved changes with the saved note [pendingQuestion] names. */
     val showsReplaceConfirmation: Boolean
         get() = pendingQuestion is NoteQuestion.Replace
 
@@ -273,10 +273,10 @@ internal data class NoteDraft(
         return savedNotes.find { it.id == question.noteId }?.let(::editing) ?: copy(pendingQuestion = null)
     }
 
-    /** This draft no longer asking to replace unsaved changes, still asking any other question. */
+    /** This draft no longer asking to replace unsaved changes. Nothing changes while it asks to discard them. */
     fun cancellingReplace(): NoteDraft = if (showsReplaceConfirmation) copy(pendingQuestion = null) else this
 
-    /** This draft no longer asking to discard unsaved changes, still asking any other question. */
+    /** This draft no longer asking to discard unsaved changes. Nothing changes while it asks to replace them. */
     fun cancellingDiscard(): NoteDraft = if (showsDiscardConfirmation) copy(pendingQuestion = null) else this
 
     /**
