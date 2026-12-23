@@ -88,6 +88,7 @@ import com.youversion.platform.core.notes.models.Note
 import com.youversion.platform.core.notes.models.NoteStatus
 import com.youversion.platform.reader.domain.NoteDismissal
 import com.youversion.platform.reader.domain.NoteDraft
+import com.youversion.platform.reader.domain.NoteQuestion
 import com.youversion.platform.reader.domain.NoteView
 import com.youversion.platform.reader.domain.NoteViewKey
 import com.youversion.platform.ui.theme.BibleReaderMaterialTheme
@@ -274,15 +275,13 @@ class BibleReaderNoteComposerSheetTest {
                 }
             },
             onConfirmReplace = { updateDraft(NoteDraft::replacingWithPendingEditNote) },
-            onCancelReplace = { updateDraft { it.copy(pendingEditNoteId = null) } },
+            onCancelReplace = { updateDraft(NoteDraft::cancellingReplace) },
             onDeleteSavedNote = { deletedNotes += it },
             onBack = {
                 draft =
                     draft?.let { live ->
                         if (live.hasChanges) {
-                            live.copy(
-                                pendingDismissal = NoteDismissal.BACK,
-                            )
+                            live.copy(pendingQuestion = NoteQuestion.Discard(NoteDismissal.BACK))
                         } else {
                             live.leavingEdit()
                         }
@@ -292,20 +291,23 @@ class BibleReaderNoteComposerSheetTest {
             onDismissRequest = {
                 draft =
                     draft?.let { live ->
-                        live.copy(pendingDismissal = NoteDismissal.CLOSE).takeIf { live.hasChanges }
+                        live
+                            .copy(
+                                pendingQuestion = NoteQuestion.Discard(NoteDismissal.CLOSE),
+                            ).takeIf { live.hasChanges }
                     }
             },
             onConfirmDiscard = {
                 draft =
                     draft?.let { live ->
-                        if (live.pendingDismissal == NoteDismissal.CLOSE) {
-                            null
-                        } else {
-                            live.leavingEdit()
+                        when ((live.pendingQuestion as? NoteQuestion.Discard)?.dismissal) {
+                            NoteDismissal.CLOSE -> null
+                            NoteDismissal.BACK -> live.leavingEdit()
+                            null -> live
                         }
                     }
             },
-            onCancelDiscard = { draft = draft?.copy(pendingDismissal = null) },
+            onCancelDiscard = { draft = draft?.cancellingDiscard() },
             onDismissSaveError = {},
         )
     }
@@ -493,7 +495,7 @@ class BibleReaderNoteComposerSheetTest {
         composeTestRule.onNodeWithTag("saved_note_card").performClick()
         composeTestRule.onNodeWithText("Replace unsaved changes?").assertIsDisplayed()
 
-        draft = draft?.copy(savedNotes = emptyList())
+        draft = draft?.listing(emptyList())
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Replace unsaved changes?").assertDoesNotExist()
@@ -930,7 +932,7 @@ class BibleReaderNoteComposerSheetTest {
         pressSystemBack()
 
         assertEquals(0, backRequests)
-        assertEquals(NoteDismissal.CLOSE, assertNotNull(draft).pendingDismissal)
+        assertEquals(NoteQuestion.Discard(NoteDismissal.CLOSE), assertNotNull(draft).pendingQuestion)
         composeTestRule.onNodeWithText("Discard note?").assertIsDisplayed()
     }
 
@@ -1603,7 +1605,7 @@ class BibleReaderNoteComposerSheetTest {
         pressKeyThen(redoKey()) { pressDialogBack() }
 
         assertEquals("Born again", assertNotNull(draft).content)
-        assertEquals(NoteDismissal.CLOSE, assertNotNull(draft).pendingDismissal)
+        assertEquals(NoteQuestion.Discard(NoteDismissal.CLOSE), assertNotNull(draft).pendingQuestion)
         composeTestRule.onNodeWithText("Discard note?").assertIsDisplayed()
     }
 
@@ -1650,7 +1652,7 @@ class BibleReaderNoteComposerSheetTest {
 
         pressKeyThen(undoKey()) { back() }
 
-        assertNull(assertNotNull(draft).pendingDismissal)
+        assertNull(assertNotNull(draft).pendingQuestion)
         assertEquals(NoteView.COMPOSER, assertNotNull(draft).view)
     }
 
@@ -1662,7 +1664,7 @@ class BibleReaderNoteComposerSheetTest {
 
         pressKeyThen(undoKey()) { pressDialogBack() }
 
-        assertNull(assertNotNull(draft).pendingDismissal)
+        assertNull(assertNotNull(draft).pendingQuestion)
         assertEquals(NoteView.COMPOSER, assertNotNull(draft).view)
     }
 
@@ -1704,7 +1706,7 @@ class BibleReaderNoteComposerSheetTest {
 
         typeThen("Loved the world!") { back() }
 
-        assertEquals(NoteDismissal.BACK, assertNotNull(draft).pendingDismissal)
+        assertEquals(NoteQuestion.Discard(NoteDismissal.BACK), assertNotNull(draft).pendingQuestion)
         assertEquals("Loved the world!", assertNotNull(draft).content)
     }
 
@@ -1716,7 +1718,7 @@ class BibleReaderNoteComposerSheetTest {
 
         typeThen("Loved the world!") { close() }
 
-        assertEquals(NoteDismissal.CLOSE, assertNotNull(draft).pendingDismissal)
+        assertEquals(NoteQuestion.Discard(NoteDismissal.CLOSE), assertNotNull(draft).pendingQuestion)
         assertEquals("Loved the world!", assertNotNull(draft).content)
     }
 

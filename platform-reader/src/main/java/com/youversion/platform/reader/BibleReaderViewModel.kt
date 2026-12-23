@@ -29,6 +29,7 @@ import com.youversion.platform.reader.domain.CopyManager
 import com.youversion.platform.reader.domain.HighlightRequest
 import com.youversion.platform.reader.domain.NoteDismissal
 import com.youversion.platform.reader.domain.NoteDraft
+import com.youversion.platform.reader.domain.NoteQuestion
 import com.youversion.platform.reader.domain.NoteView
 import com.youversion.platform.reader.domain.NoteViewKey
 import com.youversion.platform.reader.domain.ShareManager
@@ -595,11 +596,15 @@ internal class BibleReaderViewModel(
             }
 
             is Action.ConfirmReplaceNote -> {
-                if (canChangeSavedNotes()) updateNoteDraft(NoteDraft::replacingWithPendingEditNote)
+                if (canChangeSavedNotes()) {
+                    updateNoteDraft(NoteDraft::replacingWithPendingEditNote)
+                } else {
+                    updateNoteDraft(NoteDraft::cancellingReplace)
+                }
             }
 
             is Action.CancelReplaceNote -> {
-                updateNoteDraft { it.copy(pendingEditNoteId = null) }
+                updateNoteDraft(NoteDraft::cancellingReplace)
             }
 
             is Action.DeleteSavedNote -> {
@@ -617,13 +622,13 @@ internal class BibleReaderViewModel(
             }
 
             is Action.ConfirmDiscardNote -> {
-                _state.value.noteDraft
-                    ?.pendingDismissal
+                (_state.value.noteDraft?.pendingQuestion as? NoteQuestion.Discard)
+                    ?.dismissal
                     ?.let(::dismissNote)
             }
 
             is Action.CancelDiscardNote -> {
-                updateNoteDraft { it.copy(pendingDismissal = null) }
+                updateNoteDraft(NoteDraft::cancellingDiscard)
             }
 
             is Action.DismissNoteSaveError -> {
@@ -1043,13 +1048,13 @@ internal class BibleReaderViewModel(
     private fun canChangeSavedNotes(): Boolean = (isSignedIn() && hasWriteNotesPermission()) || isSignInEnabled()
 
     /**
-     * Whether the reader can write notes now. Otherwise the open [draft] is held while they sign in for the
-     * permission, or, when sign-in is disabled, shows an error.
+     * Whether the reader can write notes now. Otherwise the open [draft] is held, without the question it was asking,
+     * while they sign in for the permission, or, when sign-in is disabled, shows an error.
      */
     private fun holdNoteDraftUnlessWritable(draft: NoteDraft): Boolean {
         if (hasWriteNotesPermission()) return true
         if (isSignInEnabled()) {
-            pendingNoteDraft = draft
+            pendingNoteDraft = draft.copy(pendingQuestion = null)
             _state.update { it.copy(noteDraft = null, shouldStartNoteSignIn = true) }
         } else {
             updateNoteDraft { it.copy(showsSaveError = true) }
@@ -1058,8 +1063,8 @@ internal class BibleReaderViewModel(
     }
 
     /**
-     * Shows [busyDraft] while [mutation] runs, then calls [onSuccess] or shows the error on the open draft, keeping
-     * the saved notes listed since it started. A result that returns after the draft closed or the account changed is
+     * Shows [busyDraft], no longer asking a question, while [mutation] runs, then calls [onSuccess] or shows the error
+     * on the open draft, keeping the saved notes listed since it started. A result that returns after the draft closed or the account changed is
      * ignored.
      */
     private fun mutateNote(
@@ -1069,7 +1074,7 @@ internal class BibleReaderViewModel(
         mutation: suspend () -> Unit,
         onSuccess: () -> Unit,
     ) {
-        _state.update { it.copy(noteDraft = busyDraft.copy(showsSaveError = false)) }
+        _state.update { it.copy(noteDraft = busyDraft.copy(showsSaveError = false, pendingQuestion = null)) }
         noteMutationJob =
             viewModelScope.launch {
                 val isMutated =
@@ -1101,15 +1106,15 @@ internal class BibleReaderViewModel(
     }
 
     /**
-     * Takes the reader out of the sheet the way [dismissal] names, asking first when the draft has unsaved changes.
-     * Back is only for leaving an edit. Nothing happens while a save or deletion is in flight.
+     * Takes the reader out of the sheet the way [dismissal] names, asking first when the draft has unsaved changes, in
+     * place of any question already asked. Back is only for leaving an edit. Nothing happens while a save or deletion is in flight.
      */
     private fun requestNoteDismissal(dismissal: NoteDismissal) {
         val draft = _state.value.noteDraft ?: return
         when {
             draft.isBusy -> Unit
             dismissal == NoteDismissal.BACK && draft.view != NoteView.EDIT -> Unit
-            draft.hasChanges -> updateNoteDraft { it.copy(pendingDismissal = dismissal) }
+            draft.hasChanges -> updateNoteDraft { it.copy(pendingQuestion = NoteQuestion.Discard(dismissal)) }
             else -> dismissNote(dismissal)
         }
     }
@@ -1645,8 +1650,9 @@ internal class BibleReaderViewModel(
         /**
          * The reader tapped the saved [note] in the view [viewKey] names, whose text field held [content]. The text is
          * applied first, as [UpdateNoteContent] does, so a change the field has yet to report counts. The sheet then
-         * edits the note, or, over unsaved changes, asks the reader to replace them with it. Ignored once that view is
-         * no longer shown, when the note is no longer listed, or when the reader can neither write notes nor sign in to.
+         * edits the note, or, over unsaved changes, asks the reader to replace them with it in place of any question
+         * already asked. When the note is no longer listed the text is still applied and only opening it is skipped.
+         * Ignored once that view is no longer shown, or when the reader can neither write notes nor sign in to.
          */
         data class EditSavedNote(
             val viewKey: NoteViewKey,
@@ -1655,12 +1661,16 @@ internal class BibleReaderViewModel(
         ) : Action
 
         /**
-         * The reader agreed to replace unsaved changes with the saved note they tapped; edit it, unless it is no longer
-         * listed or the reader can neither write notes nor sign in to.
+         * The reader agreed to replace unsaved changes with the saved note they tapped; edit it. When the reader can
+         * neither write notes nor sign in to, the question closes and the changes stay. Ignored while the reader is not
+         * asked to replace them.
          */
         data object ConfirmReplaceNote : Action
 
-        /** The reader chose to keep their unsaved changes rather than open the saved note they tapped. */
+        /**
+         * The reader chose to keep their unsaved changes rather than open the saved note they tapped. Ignored while the
+         * reader is not asked to replace them.
+         */
         data object CancelReplaceNote : Action
 
         /**
@@ -1680,9 +1690,13 @@ internal class BibleReaderViewModel(
          */
         data object RequestNoteBack : Action
 
-        /** The reader agreed to discard unsaved changes; finish the Back or Close they asked for. */
+        /**
+         * The reader agreed to discard unsaved changes; finish the Back or Close they asked for. Ignored while the
+         * reader is not asked to discard them.
+         */
         data object ConfirmDiscardNote : Action
 
+        /** The reader chose to keep their unsaved changes. Ignored while the reader is not asked to discard them. */
         data object CancelDiscardNote : Action
 
         data object DismissNoteSaveError : Action
