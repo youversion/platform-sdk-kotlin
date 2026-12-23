@@ -130,8 +130,9 @@ private val NoteViewPlaceSaver: Saver<NoteViewPlace, Any> =
  * text shows.
  *
  * Swiping the sheet away, system Back outside the edit view, Close, and Cancel call [onDismissRequest] rather than
- * closing it, so the reader is asked before unsaved changes are lost; the sheet closes once the draft is gone. A sheet
- * that hides while the draft stays open shows again once no discard question is asked.
+ * closing it, so the reader is asked before unsaved changes are lost; the sheet closes once the draft is gone. After
+ * each dismissal, and each hide the sheet refuses, while the draft stays open, the sheet expands fully again once no
+ * discard question is asked, even when it stopped part way or off screen.
  *
  * Each field reports only its own change, so changes made before the sheet redraws cannot undo one another: the text
  * through [onContentChange] as the reader types, the visibility the reader chose through [onVisibilityChange], and the
@@ -162,11 +163,13 @@ internal fun BibleReaderNoteComposerSheet(
 ) {
     val currentDraft by rememberUpdatedState(draft)
     val currentOnDismissRequest by rememberUpdatedState(onDismissRequest)
+    var dismissalCount by remember { mutableIntStateOf(0) }
     val sheetState =
         rememberModalBottomSheetState(
             skipPartiallyExpanded = true,
             confirmValueChange = { value ->
                 if (value == SheetValue.Hidden && (currentDraft.hasChanges || currentDraft.isBusy)) {
+                    dismissalCount++
                     currentOnDismissRequest()
                     false
                 } else {
@@ -176,7 +179,6 @@ internal fun BibleReaderNoteComposerSheet(
         )
     var noteToDelete by remember { mutableStateOf<Note?>(null) }
     var swipedNoteId by remember { mutableStateOf<String?>(null) }
-    var hiddenDismissalCount by remember { mutableIntStateOf(0) }
     var originScrollPosition by rememberSaveable { mutableIntStateOf(0) }
     var originPlace by rememberSaveable(stateSaver = NoteViewPlaceSaver) {
         mutableStateOf(NoteViewPlace(draft.view, draft.references))
@@ -187,18 +189,14 @@ internal fun BibleReaderNoteComposerSheet(
     LaunchedEffect(draft.isBusy) {
         if (!draft.isBusy) swipedNoteId = null
     }
-    LaunchedEffect(draft.showsDiscardConfirmation, hiddenDismissalCount) {
-        if (!draft.showsDiscardConfirmation && sheetState.hasExpandedState &&
-            sheetState.targetValue == SheetValue.Hidden
-        ) {
-            sheetState.show()
-        }
+    LaunchedEffect(draft.showsDiscardConfirmation, dismissalCount) {
+        if (!draft.showsDiscardConfirmation && sheetState.hasExpandedState) sheetState.show()
     }
 
     ModalBottomSheet(
         sheetState = sheetState,
         onDismissRequest = {
-            hiddenDismissalCount++
+            dismissalCount++
             onDismissRequest()
         },
         containerColor = MaterialTheme.colorScheme.background,
