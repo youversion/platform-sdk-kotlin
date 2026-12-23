@@ -50,6 +50,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -82,11 +84,25 @@ import com.youversion.platform.reader.domain.NoteView
 import com.youversion.platform.reader.domain.NoteViewKey
 import com.youversion.platform.reader.icons.BookmarkIcon
 import com.youversion.platform.ui.theme.readerColorScheme
+import kotlinx.serialization.json.Json
 import com.youversion.platform.ui.R as UiR
 
 private const val NOTE_TEXT_MAX_LINES = 6
 internal val NoteSheetInset = 24.dp
 private val EditEnterRise = 8.dp
+
+/** A kind of view on a passage, naming the composer or list whose scroll position the sheet restores. */
+private data class NoteViewPlace(
+    val view: NoteView,
+    val references: List<BibleReference>,
+)
+
+/** Saves a [NoteViewPlace] as its view's name and its passage as JSON. */
+private val NoteViewPlaceSaver: Saver<NoteViewPlace, Any> =
+    listSaver(
+        save = { listOf(it.view.name, Json.encodeToString(it.references)) },
+        restore = { NoteViewPlace(NoteView.valueOf(it[0]), Json.decodeFromString(it[1])) },
+    )
 
 /**
  * The notes sheet for [draft], showing one of three views in place as [NoteDraft.view] changes. The incoming view
@@ -108,8 +124,9 @@ private val EditEnterRise = 8.dp
  * The edit view shows Back and Close, kept in place, over the note's passage and Private/Public control, its text, the
  * highlight colors, and Delete and Save. Back and system Back call [onBack]; Delete, offered while the note is still listed, asks before it
  * calls [onDeleteSavedNote]. Save waits for a change. The delete confirmation says whether typed text is kept. The
- * edit view opens scrolled to the top, and the composer or list shown after it opens where the reader last scrolled
- * the composer or list, so Back returns to the note they opened.
+ * edit view opens scrolled to the top. A composer or list opens where the reader last scrolled one of the same kind on
+ * the same passage, so Back returns to the note they opened; any other, such as the composer that keeps a deleted
+ * note's text on that note's passage, opens at the top, so the kept text shows.
  *
  * Swiping the sheet away, system Back outside the edit view, Close, and Cancel call [onDismissRequest] rather than
  * closing it, so the reader is asked before unsaved changes are lost; the sheet closes once the draft is gone.
@@ -158,6 +175,9 @@ internal fun BibleReaderNoteComposerSheet(
     var noteToDelete by remember { mutableStateOf<Note?>(null) }
     var swipedNoteId by remember { mutableStateOf<String?>(null) }
     var originScrollPosition by rememberSaveable { mutableIntStateOf(0) }
+    var originPlace by rememberSaveable(stateSaver = NoteViewPlaceSaver) {
+        mutableStateOf(NoteViewPlace(draft.view, draft.references))
+    }
     LaunchedEffect(noteToDelete, draft.savedNotes) {
         if (noteToDelete?.let(draft::isListed) == false) noteToDelete = null
     }
@@ -192,13 +212,15 @@ internal fun BibleReaderNoteComposerSheet(
                     action()
                 }
             BackHandler(enabled = isShown && shown.view == NoteView.EDIT, onBack = afterReportingText(onBack))
-            val scrollState = rememberScrollState(if (shown.view == NoteView.EDIT) 0 else originScrollPosition)
+            val place = NoteViewPlace(shown.view, shown.references)
+            val scrollState = rememberScrollState(if (place == originPlace) originScrollPosition else 0)
             val riseOffsetPx = with(LocalDensity.current) { EditEnterRise.roundToPx() }
             LaunchedEffect(scrollState.isScrollInProgress) {
                 if (scrollState.isScrollInProgress) swipedNoteId = null
             }
-            LaunchedEffect(scrollState, isShown) {
+            LaunchedEffect(scrollState, isShown, place) {
                 if (isShown && shown.view != NoteView.EDIT) {
+                    originPlace = place
                     snapshotFlow { scrollState.value }.collect { originScrollPosition = it }
                 }
             }
