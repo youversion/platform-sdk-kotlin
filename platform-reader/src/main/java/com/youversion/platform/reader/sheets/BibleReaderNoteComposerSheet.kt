@@ -120,13 +120,13 @@ private val NoteViewPlaceSaver: Saver<NoteViewPlace, Any> =
  * Delete button, which, like its accessibility action, calls [onDeleteSavedNote] once the reader confirms; a deleted
  * note slides away and the rest close the gap. Without [hasSavedNoteActions], saved notes can only be read.
  *
- * The edit view shows the composer's fields: Edit over the note's passage and Private/Public control, kept in place,
- * then its text, the highlight colors, and Cancel and Save. It offers no Delete, since saved notes are deleted from
- * the lists alone, and a delete confirmation asked as a note opens for editing goes away. Save waits for a change.
- * Cancel and system Back call [onBack]. The edit view opens scrolled to the top. A composer or list without unsaved
- * changes opens where the reader last scrolled one of the same kind on the same passage, so Cancel returns to the note
- * they opened; any other, such as the composer that keeps the text of an edited note that is gone from the server,
- * opens at the top, so the kept text shows.
+ * The edit view shows the composer's fields in the composer's order, all scrolling together: Edit over the note's
+ * passage, with its Private/Public control at the end, then its text, the highlight colors, and Cancel and Save. It
+ * offers no Delete, since saved notes are deleted from the lists alone, and a delete confirmation asked as a note opens
+ * for editing goes away. Save waits for a change. Cancel and system Back call [onBack]. The edit view opens scrolled to
+ * the top. A composer or list without unsaved changes opens where the reader last scrolled one of the same kind on the
+ * same passage, so Cancel returns to the note they opened; any other, such as the composer that keeps the text of an
+ * edited note that is gone from the server, opens at the top, so the kept text shows.
  *
  * Swiping the sheet away, system Back outside the edit view, Close, and the composer's Cancel call [onDismissRequest]
  * rather than closing it, so the reader is asked before unsaved changes are lost; the sheet closes once the draft is
@@ -264,14 +264,6 @@ internal fun BibleReaderNoteComposerSheet(
                         isEnabled = isEnabled,
                         onClose = onDismissRequest,
                     )
-                } else if (shown.view == NoteView.EDIT) {
-                    NoteFieldsHeader(
-                        title = stringResource(UiR.string.notes_edit),
-                        referenceTitle = shown.editingReferences?.let(noteReferenceTitle) ?: shown.referenceTitle,
-                        isPublic = shown.isPublic,
-                        isEnabled = isEnabled,
-                        onToggleVisibility = { onVisibilityChange(shown.viewKey, !shown.isPublic) },
-                    )
                 }
                 Column(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -279,28 +271,20 @@ internal fun BibleReaderNoteComposerSheet(
                         Modifier
                             .weight(1f, fill = false)
                             .fillMaxWidth()
-                            .then(
-                                if (shown.view == NoteView.EDIT) {
-                                    Modifier.animateEnterExit(
-                                        enter = slideInVertically(noteSheetTween()) { riseOffsetPx },
-                                        exit = ExitTransition.None,
-                                    )
-                                } else {
-                                    Modifier
-                                },
-                            ).verticalScroll(scrollState)
-                            .padding(top = if (shown.view == NoteView.COMPOSER) 0.dp else 16.dp, bottom = 16.dp),
+                            .verticalScroll(scrollState)
+                            .padding(top = if (shown.view == NoteView.SAVED_NOTES) 16.dp else 0.dp, bottom = 16.dp),
                 ) {
-                    if (shown.view == NoteView.COMPOSER) {
+                    if (shown.view != NoteView.SAVED_NOTES) {
                         NoteFieldsHeader(
-                            title = stringResource(UiR.string.notes_save),
-                            referenceTitle = shown.referenceTitle,
+                            title =
+                                stringResource(
+                                    if (shown.view == NoteView.EDIT) UiR.string.notes_edit else UiR.string.notes_save,
+                                ),
+                            referenceTitle = shown.editingReferences?.let(noteReferenceTitle) ?: shown.referenceTitle,
                             isPublic = shown.isPublic,
                             isEnabled = isEnabled,
                             onToggleVisibility = { onVisibilityChange(shown.viewKey, !shown.isPublic) },
                         )
-                    }
-                    if (shown.view != NoteView.SAVED_NOTES) {
                         NoteFields(
                             draft = shown,
                             textState = textState,
@@ -311,6 +295,15 @@ internal fun BibleReaderNoteComposerSheet(
                             onColorChange = { onColorChange(shown.viewKey, it) },
                             onSave = afterReportingText(onSave),
                             onCancel = onCancel,
+                            modifier =
+                                if (shown.view == NoteView.EDIT) {
+                                    Modifier.animateEnterExit(
+                                        enter = slideInVertically(noteSheetTween()) { riseOffsetPx },
+                                        exit = ExitTransition.None,
+                                    )
+                                } else {
+                                    Modifier
+                                },
                         )
                     }
                     if (shown.view != NoteView.EDIT) {
@@ -467,6 +460,7 @@ private fun NoteFields(
     onColorChange: (hexColor: String?) -> Unit,
     onSave: () -> Unit,
     onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(isFocusRequested) {
@@ -474,7 +468,7 @@ private fun NoteFields(
     }
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.padding(horizontal = NoteSheetInset),
+        modifier = modifier.padding(horizontal = NoteSheetInset),
     ) {
         NoteTextField(
             state = textState,

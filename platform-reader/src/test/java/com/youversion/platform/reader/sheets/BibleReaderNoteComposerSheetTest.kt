@@ -149,6 +149,9 @@ class BibleReaderNoteComposerSheetTest {
     private val changedViewKeys = mutableListOf<NoteViewKey>()
     private var saveNote: () -> Unit = {}
     private var requestDismissal: () -> Unit = ::askToDiscardOrClose
+    private var noteReferenceTitle: (List<BibleReference>) -> String = { references ->
+        if (references.size == 1) "John 3:16-17" else "?"
+    }
     private var draft by mutableStateOf<NoteDraft?>(
         NoteDraft(
             listOf(BibleReference(111, "JHN", 3, 16)),
@@ -284,7 +287,7 @@ class BibleReaderNoteComposerSheetTest {
         BibleReaderNoteComposerSheet(
             draft = current,
             hasSavedNoteActions = hasSavedNoteActions,
-            noteReferenceTitle = { references -> if (references.size == 1) "John 3:16-17" else "?" },
+            noteReferenceTitle = noteReferenceTitle,
             onContentChange = { viewKey, content ->
                 changedViewKeys += viewKey
                 if (viewKey != draft?.viewKey) contentFromClosedViews += content
@@ -1329,6 +1332,35 @@ class BibleReaderNoteComposerSheetTest {
                     .touchBoundsInRoot
             assertTrue(touch.height >= minimumTouchPx - 1f && touch.width >= minimumTouchPx - 1f, "$tag $touch")
         }
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h400dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `an edit of a long gapped passage at a large font scrolls to its field, Cancel and Save`() {
+        RuntimeEnvironment.setFontScale(2f)
+        val verses = (1..175 step 2).map { BibleReference(111, "PSA", 119, it) }
+        noteReferenceTitle = { references -> "Psalm 119:" + references.joinToString(", ") { "${it.verseStart}" } }
+        draft = draft?.editing(Note("n2", null, "Long", null, verses, null, null, NoteStatus.PRIVATE, null, null))
+        renderComposer()
+
+        noteField().assertIsDisplayed()
+        listOf("note_content_field", "note_cancel_button", "note_save_button").forEach { tag ->
+            composeTestRule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h400dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `an ordinary edit at a large font opens at its header with the field focused`() {
+        RuntimeEnvironment.setFontScale(2f)
+        editSavedNote()
+        renderComposer()
+
+        composeTestRule.onNodeWithTag("note_content_field").assertIsFocused()
+        composeTestRule.onNodeWithText("Edit").assertIsDisplayed()
+        assertEquals(0f, composerScrollRange().value())
     }
 
     @Test
