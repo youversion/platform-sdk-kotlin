@@ -2106,6 +2106,26 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     @Test
+    fun `swiping away once a delete ends while a refused swipe rolls back asks to discard a chosen color`() {
+        draft = draft?.copy(hexColor = "ffec5b", isDeleting = true)
+        requestDismissal = { if (draft?.isBusy == false) askToDiscardOrClose() }
+        renderComposer()
+        val shownFieldTop = swipeSheetPartWay()
+        advanceFrames(2)
+        assertTrue(fieldTop() > shownFieldTop + 1f, "the sheet rolled back before the delete ended")
+
+        draft = draft?.copy(isDeleting = false)
+        advanceFrames(1)
+        composeTestRule.runOnUiThread { pressDialogBack() }
+        advanceFrames(1)
+
+        assertEquals(2, dismissalRequests)
+        composeTestRule.onNodeWithText("Discard note?").assertIsDisplayed()
+        keepTextOverDiscardQuestion()
+        assertSheetRestsAt(shownFieldTop)
+    }
+
+    @Test
     fun `Back after keeping the text while a refused swipe rolls back asks again`() {
         renderComposer()
         noteField().performTextInput("Born again")
