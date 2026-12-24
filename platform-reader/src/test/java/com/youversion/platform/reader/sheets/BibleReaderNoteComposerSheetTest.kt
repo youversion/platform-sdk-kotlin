@@ -1029,6 +1029,25 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     @Test
+    fun `system Back in a changed edit right after a redo reports the redone text and goes back through onBack`() {
+        editSavedNote()
+        renderComposer()
+        val field = composeTestRule.onNodeWithTag("note_content_field")
+        field.performTextInput("!")
+        field.performKeyPress(KeyEvent(undoKey()))
+        composeTestRule.waitForIdle()
+        assertFalse(assertNotNull(draft).hasChanges)
+
+        pressKeyThen(redoKey()) { pressDialogBack() }
+
+        assertEquals(1, backRequests)
+        assertEquals(0, dismissalRequests)
+        assertEquals("Loved the world!", assertNotNull(draft).content)
+        assertEquals(NoteQuestion.Discard(NoteDismissal.BACK), assertNotNull(draft).pendingQuestion)
+        composeTestRule.onNodeWithText("Discard note?").assertIsDisplayed()
+    }
+
+    @Test
     fun `system Back in the composer closes the sheet`() {
         renderComposer()
 

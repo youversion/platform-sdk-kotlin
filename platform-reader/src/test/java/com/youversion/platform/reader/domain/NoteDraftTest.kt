@@ -63,4 +63,18 @@ class NoteDraftTest {
         assertNull(discarding.editing(savedNote).pendingQuestion)
         assertNull(discarding.leavingEdit().pendingQuestion)
     }
+
+    @Test
+    fun `a listed note is deletable from the composer and the list but not while a note is edited`() {
+        assertTrue(draft.isDeletable(savedNote))
+        assertTrue(draft.copy(isSavedNotesOnly = true).isDeletable(savedNote))
+
+        assertFalse(draft.editing(otherNote).isDeletable(savedNote))
+        assertFalse(draft.copy(isSavedNotesOnly = true).editing(otherNote).isDeletable(savedNote))
+    }
+
+    @Test
+    fun `a note that is no longer listed is not deletable`() {
+        assertFalse(draft.copy(savedNotes = listOf(otherNote)).isDeletable(savedNote))
+    }
 }
