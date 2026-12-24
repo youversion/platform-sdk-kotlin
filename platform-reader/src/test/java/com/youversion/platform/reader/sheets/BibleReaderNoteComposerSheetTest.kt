@@ -1029,7 +1029,7 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     @Test
-    fun `system Back in a changed edit right after a redo reports the redone text and goes back through onBack`() {
+    fun `system Back in a changed edit right after a redo reports the redone text before asking to discard`() {
         editSavedNote()
         renderComposer()
         val field = composeTestRule.onNodeWithTag("note_content_field")
@@ -2164,7 +2164,7 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     @Test
-    fun `swiping away once a delete ends while a refused swipe rolls back asks to discard a chosen color`() {
+    fun `Back once a delete ends while a refused swipe rolls back asks to discard a chosen color`() {
         draft = draft?.copy(hexColor = "ffec5b", isDeleting = true)
         requestDismissal = { if (draft?.isBusy == false) askToDiscardOrClose() }
         renderComposer()

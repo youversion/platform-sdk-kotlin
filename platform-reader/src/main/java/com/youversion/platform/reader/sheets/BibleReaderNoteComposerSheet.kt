@@ -124,9 +124,10 @@ private val NoteViewPlaceSaver: Saver<NoteViewPlace, Any> =
  * passage, with its Private/Public control at the end, then its text, the highlight colors, and Cancel and Save. It
  * offers no Delete, since saved notes are deleted from the lists alone, and a delete confirmation asked as a note opens
  * for editing goes away. Save waits for a change. Cancel and system Back call [onBack]. The edit view opens scrolled to
- * the top. A composer or list without unsaved changes opens where the reader last scrolled one of the same kind on the
- * same passage, so Cancel returns to the note they opened; any other, such as the composer that keeps the text of an
- * edited note that is gone from the server, opens at the top, so the kept text shows.
+ * the top, then scrolls only as far as its focused text field needs to show. A composer or list without unsaved changes
+ * opens where the reader last scrolled one of the same kind on the same passage, so Cancel returns to the note they
+ * opened; any other, such as the composer that keeps the text of an edited note that is gone from the server, opens at
+ * the top, so the kept text shows.
  *
  * Swiping the sheet away, system Back outside the edit view, Close, and the composer's Cancel call [onDismissRequest]
  * rather than closing it, so the reader is asked before unsaved changes are lost; the sheet closes once the draft is
