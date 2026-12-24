@@ -1363,8 +1363,15 @@ class BibleReaderNoteComposerSheetTest {
         noteReferenceTitle = { references -> "Psalm 119:" + references.joinToString(", ") { "${it.verseStart}" } }
         draft = draft?.editing(Note("n2", null, "Long", null, verses, null, null, NoteStatus.PRIVATE, null, null))
         renderComposer()
+        val scrollAreaHeight =
+            composeTestRule
+                .onNode(
+                    SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and
+                        hasAnyDescendant(hasTestTag("note_content_field")),
+                ).fetchSemanticsNode()
+                .size.height
 
-        noteField().assertIsDisplayed()
+        assertTrue(scrollAreaHeight >= dp(48f), "the header left the fields $scrollAreaHeight px")
         listOf("note_content_field", "note_cancel_button", "note_save_button").forEach { tag ->
             composeTestRule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
         }
