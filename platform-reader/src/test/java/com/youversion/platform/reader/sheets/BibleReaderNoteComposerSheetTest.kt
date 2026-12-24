@@ -52,6 +52,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasContentDescription
@@ -1361,6 +1362,37 @@ class BibleReaderNoteComposerSheetTest {
         composeTestRule.onNodeWithTag("note_content_field").assertIsFocused()
         composeTestRule.onNodeWithText("Edit").assertIsDisplayed()
         assertEquals(0f, composerScrollRange().value())
+    }
+
+    private fun cancelLabelAlpha(): Float =
+        composeTestRule
+            .onNode(hasText("Cancel") and hasAnyAncestor(hasTestTag("note_cancel_button")), useUnmergedTree = true)
+            .textLayoutResult()
+            .layoutInput.style.color.alpha
+
+    private fun assertCancelDimsWhileSaving() {
+        assertEquals(1f, cancelLabelAlpha(), absoluteTolerance = 0.01f)
+
+        draft = draft?.copy(isSaving = true)
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("note_cancel_button").assertIsNotEnabled()
+        assertEquals(0.5f, cancelLabelAlpha(), absoluteTolerance = 0.01f)
+    }
+
+    @Test
+    fun `Cancel dims while a save is in flight in the composer`() {
+        renderComposer()
+
+        assertCancelDimsWhileSaving()
+    }
+
+    @Test
+    fun `Cancel dims while a save is in flight in an edit`() {
+        editSavedNote()
+        renderComposer()
+
+        assertCancelDimsWhileSaving()
     }
 
     @Test

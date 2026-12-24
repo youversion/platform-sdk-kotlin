@@ -495,7 +495,7 @@ private fun NoteFields(
                 colors =
                     ButtonDefaults.textButtonColors(
                         contentColor = MaterialTheme.colorScheme.onBackground,
-                        disabledContentColor = MaterialTheme.colorScheme.onBackground,
+                        disabledContentColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                     ),
                 modifier = Modifier.testTag("note_cancel_button"),
             ) {
