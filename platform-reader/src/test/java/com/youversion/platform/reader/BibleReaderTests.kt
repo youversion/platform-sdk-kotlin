@@ -32,6 +32,7 @@ import com.youversion.platform.core.domain.Storage
 import com.youversion.platform.core.highlights.domain.BibleHighlightsRepository
 import com.youversion.platform.core.languages.domain.LanguageRepository
 import io.mockk.Runs
+import io.mockk.clearAllMocks
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.just
@@ -145,6 +146,7 @@ class BibleReaderTests {
     @After
     fun tearDown() {
         PlatformKoinGraph.stop()
+        clearAllMocks()
     }
 
     private fun setReaderContent() {

@@ -4,7 +4,6 @@ import android.icu.text.MeasureFormat
 import android.icu.util.Measure
 import android.icu.util.MeasureUnit
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
@@ -73,7 +72,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -90,6 +88,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.youversion.platform.reader.audio.ReaderLyricsViewModel.Action
+import com.youversion.platform.reader.components.rememberIsReducedMotion
 import com.youversion.platform.ui.theme.readerColorScheme
 import java.text.NumberFormat
 import java.util.Locale
@@ -498,14 +497,6 @@ private fun sleepTimerLabel(duration: Duration): String {
         } else {
             NumberFormat.getInstance(locale).format(duration.inWholeMinutes)
         }
-    }
-}
-
-@Composable
-private fun rememberIsReducedMotion(): Boolean {
-    val context = LocalContext.current
-    return remember(context) {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
 }
 

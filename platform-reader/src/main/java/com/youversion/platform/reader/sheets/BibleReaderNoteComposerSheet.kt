@@ -1,124 +1,165 @@
 package com.youversion.platform.reader.sheets
 
-import android.text.format.DateUtils
-import androidx.compose.animation.animateContentSize
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.indication
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.rememberSwipeToDismissBoxState
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.youversion.platform.core.bibles.domain.BibleReference
-import com.youversion.platform.core.highlights.models.highlightRgbOrNull
 import com.youversion.platform.core.notes.models.Note
-import com.youversion.platform.core.notes.models.NoteStatus
 import com.youversion.platform.reader.domain.NoteDraft
+import com.youversion.platform.reader.domain.NoteView
+import com.youversion.platform.reader.domain.NoteViewKey
 import com.youversion.platform.reader.icons.BookmarkIcon
 import com.youversion.platform.ui.theme.readerColorScheme
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import java.util.Calendar
-import java.util.TimeZone
-import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.json.Json
 import com.youversion.platform.ui.R as UiR
 
-private const val SAVED_NOTE_COLLAPSED_MAX_LINES = 6
+private const val NOTE_TEXT_MAX_LINES = 6
+internal val NoteSheetInset = 24.dp
+private val EditEnterRise = 8.dp
 
-private val noteTimeRegex =
-    Regex("""(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:?\d{2})?""")
+/** A kind of view on a passage, naming the composer or list whose scroll position the sheet restores. */
+private data class NoteViewPlace(
+    val view: NoteView,
+    val references: List<BibleReference>,
+)
+
+/** Saves a [NoteViewPlace] as its view's name and its passage as JSON. */
+private val NoteViewPlaceSaver: Saver<NoteViewPlace, Any> =
+    listSaver(
+        save = { listOf(it.view.name, Json.encodeToString(it.references)) },
+        restore = { NoteViewPlace(NoteView.valueOf(it[0]), Json.decodeFromString(it[1])) },
+    )
 
 /**
- * The notes composer for [draft]: its passage, a text field, a Private/Public control, the highlight colors in palette
- * order, and Cancel and Save. A draft opened from a verse indicator lists the notes already saved on its verse below,
- * each titled with the passage [noteReferenceTitle] gives for its attachment.
+ * The notes sheet for [draft], showing one of three views in place as [NoteDraft.view] changes. The incoming view
+ * fades in as the one it replaces leaves at once and the sheet's height eases to fit; the edit view's fields also rise
+ * into place.
  *
- * Tapping a saved note calls [onEditSavedNote] to load it into the composer, after the reader confirms replacing any
- * unsaved changes, and focuses the text field. Swiping a saved note toward the start, or its accessibility action,
- * calls [onDeleteSavedNote] once the reader confirms. While a saved note is edited, the header shows its passage and
- * Save waits for a change.
+ * The composer shows the passage, a Private/Public control, a text field, the highlight colors in palette order, and
+ * Cancel and Save, all scrolling together, and lists the notes already saved on the passage until the reader types,
+ * dropping them at once when the reader does. The list of saved notes, which a tapped note marker opens, shows the
+ * passage and Close, kept in place, over the same notes. Each note is titled with the passage [noteReferenceTitle]
+ * gives for its attachment; while the list is empty, once the last deleted note has slid away, it alone shows a
+ * progress indicator, or an error once the notes could not be refreshed. Tapping a saved note calls [onEditSavedNote]
+ * with the view's [NoteDraft.viewKey] and its field's text, so a change the field has yet to report counts; while
+ * [NoteDraft.showsReplaceConfirmation], the reader is asked to replace unsaved changes with that note, through
+ * [onConfirmReplace], or to keep them, through [onCancelReplace]. Swiping a saved note toward the start reveals its
+ * Delete button, which, like its accessibility action, calls [onDeleteSavedNote] once the reader confirms; a deleted
+ * note slides away and the rest close the gap. Without [hasSavedNoteActions], saved notes can only be read.
  *
- * Swiping the sheet away or tapping Cancel calls [onDismissRequest] rather than closing it, so the reader is asked
- * before unsaved changes are lost; the sheet closes once the draft is gone.
+ * The edit view shows the composer's fields in the composer's order, all scrolling together: Edit over the note's
+ * passage, with its Private/Public control at the end, then its text, the highlight colors, and Cancel and Save. It
+ * offers no Delete, since saved notes are deleted from the lists alone, and a delete confirmation asked as a note opens
+ * for editing goes away. Save waits for a change. Cancel and system Back call [onBack]. The edit view opens scrolled to
+ * the top, then scrolls only as far as its focused text field needs to show. A composer or list without unsaved changes
+ * opens where the reader last scrolled one of the same kind on the same passage, so Cancel returns to the note they
+ * opened; any other, such as the composer that keeps the text of an edited note that is gone from the server, opens at
+ * the top, so the kept text shows.
+ *
+ * Swiping the sheet away, system Back outside the edit view, Close, and the composer's Cancel call [onDismissRequest]
+ * rather than closing it, so the reader is asked before unsaved changes are lost; the sheet closes once the draft is
+ * gone. A hide the sheet refuses, or one that ends with the draft still open, calls [onDismissRequest] once; later
+ * refusals call it again only once the sheet has started back, the discard question has ended, the draft is no longer
+ * busy, or a hide was allowed. The sheet starts back, expanding fully even from part way or off screen, once it has
+ * redrawn with the draft that results from the dismissal, that draft asks no discard question, and the sheet's own
+ * animation has ended. A hide it allows, even while it returns from an earlier refusal, starts it back only if it ends
+ * with the draft still open.
+ *
+ * Each field reports only its own change, so changes made before the sheet redraws cannot undo one another: the text
+ * through [onContentChange] as the reader types, the visibility the reader chose through [onVisibilityChange], and the
+ * color through [onColorChange]. Each names the [NoteDraft.viewKey] of the view it was made in. Each opening of a saved
+ * note, and the view the reader leaves it for, is a new view with its own text, so it never shows text from a view of
+ * the same kind that is still leaving. Save, Cancel and the edit view's system Back first report the enabled view's
+ * text, so they see a change the field has yet to report, such as a keyboard's undo.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BibleReaderNoteComposerSheet(
     draft: NoteDraft,
+    hasSavedNoteActions: Boolean,
     noteReferenceTitle: (List<BibleReference>) -> String,
-    onUpdate: (content: String, isPublic: Boolean, hexColor: String?) -> Unit,
+    onContentChange: (viewKey: NoteViewKey, content: String) -> Unit,
+    onVisibilityChange: (viewKey: NoteViewKey, isPublic: Boolean) -> Unit,
+    onColorChange: (viewKey: NoteViewKey, hexColor: String?) -> Unit,
     onSave: () -> Unit,
-    onEditSavedNote: (Note) -> Unit,
+    onEditSavedNote: (viewKey: NoteViewKey, content: String, note: Note) -> Unit,
+    onConfirmReplace: () -> Unit,
+    onCancelReplace: () -> Unit,
     onDeleteSavedNote: (Note) -> Unit,
+    onBack: () -> Unit,
     onDismissRequest: () -> Unit,
     onConfirmDiscard: () -> Unit,
     onCancelDiscard: () -> Unit,
@@ -126,168 +167,213 @@ internal fun BibleReaderNoteComposerSheet(
 ) {
     val currentDraft by rememberUpdatedState(draft)
     val currentOnDismissRequest by rememberUpdatedState(onDismissRequest)
+    var isReturnDue by remember { mutableStateOf(false) }
+    var isDismissalReported by remember { mutableStateOf(false) }
+    val isReturnDueAsComposed by rememberUpdatedState(isReturnDue)
+
+    fun requestDismissalOnce() {
+        isReturnDue = true
+        if (!isDismissalReported) {
+            isDismissalReported = true
+            currentOnDismissRequest()
+        }
+    }
     val sheetState =
         rememberModalBottomSheetState(
             skipPartiallyExpanded = true,
             confirmValueChange = { value ->
-                if (value == SheetValue.Hidden && (currentDraft.hasChanges || currentDraft.isBusy)) {
-                    currentOnDismissRequest()
-                    false
-                } else {
-                    true
+                val isKeptOpen = value == SheetValue.Hidden && (currentDraft.hasChanges || currentDraft.isBusy)
+                if (isKeptOpen) {
+                    requestDismissalOnce()
+                } else if (value == SheetValue.Hidden) {
+                    isReturnDue = false
+                    isDismissalReported = false
                 }
+                !isKeptOpen
             },
         )
-    val focusRequester = remember { FocusRequester() }
-    var noteToEdit by remember { mutableStateOf<Note?>(null) }
     var noteToDelete by remember { mutableStateOf<Note?>(null) }
-    LaunchedEffect(draft.editingNote?.id) {
-        if (draft.editingNote != null) focusRequester.requestFocus()
+    var swipedNoteId by remember { mutableStateOf<String?>(null) }
+    var originScrollPosition by rememberSaveable { mutableIntStateOf(0) }
+    var originPlace by rememberSaveable(stateSaver = NoteViewPlaceSaver) {
+        mutableStateOf(NoteViewPlace(draft.view, draft.references))
+    }
+    LaunchedEffect(noteToDelete, draft.savedNotes, draft.view) {
+        if (noteToDelete?.let(draft::isDeletable) == false) noteToDelete = null
+    }
+    LaunchedEffect(draft.isBusy) {
+        if (!draft.isBusy) {
+            swipedNoteId = null
+            isDismissalReported = false
+        }
     }
     LaunchedEffect(draft.showsDiscardConfirmation) {
-        if (!draft.showsDiscardConfirmation && !sheetState.isVisible) {
-            sheetState.show()
+        if (!draft.showsDiscardConfirmation) isDismissalReported = false
+    }
+    LaunchedEffect(sheetState) {
+        while (true) {
+            snapshotFlow {
+                isReturnDue && isReturnDueAsComposed && !currentDraft.showsDiscardConfirmation &&
+                    sheetState.hasExpandedState && !sheetState.isAnimationRunning
+            }.first { it }
+            isReturnDue = false
+            isDismissalReported = false
+            try {
+                sheetState.show()
+            } catch (cancellation: CancellationException) {
+                ensureActive()
+            }
         }
     }
 
     ModalBottomSheet(
         sheetState = sheetState,
-        onDismissRequest = onDismissRequest,
+        onDismissRequest = ::requestDismissalOnce,
         containerColor = MaterialTheme.colorScheme.background,
         modifier = Modifier.testTag("note_composer_sheet"),
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            NoteHeader(
-                referenceTitle =
-                    draft.editingNote
-                        ?.references
-                        ?.takeIf { it.isNotEmpty() }
-                        ?.let(noteReferenceTitle)
-                        ?: draft.referenceTitle,
-                isPublic = draft.isPublic,
-                isEnabled = !draft.isBusy,
-                onToggleVisibility = { onUpdate(draft.content, !draft.isPublic, draft.hexColor) },
-            )
-            NoteTextField(
-                content = draft.content,
-                isEnabled = !draft.isBusy,
-                focusRequester = focusRequester,
-                onContentChange = { onUpdate(it, draft.isPublic, draft.hexColor) },
-            )
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()).alpha(if (draft.isBusy) 0.5f else 1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                HighlightColor.entries.forEach { highlightColor ->
-                    val isSelected =
-                        draft.hexColor?.let(::highlightRgbOrNull) == highlightRgbOrNull(highlightColor.hexColor)
-                    HighlightColorButton(
-                        swatch = HighlightSwatch(highlightColor.hexColor, highlightColor, isSelected),
-                        contentDescription = stringResource(highlightColor.nameResId),
-                        onClick = {
-                            if (!draft.isBusy) {
-                                onUpdate(
-                                    draft.content,
-                                    draft.isPublic,
-                                    highlightColor.hexColor.takeUnless { isSelected },
-                                )
-                            }
-                        },
+        AnimatedContent(
+            targetState = draft,
+            contentKey = { it.viewKey },
+            transitionSpec = { noteSheetViewTransform() },
+            label = "note_sheet_view",
+        ) { shown ->
+            val isShown = transition.targetState == EnterExitState.Visible
+            val isEnabled = isShown && !shown.isBusy
+            val textState = remember { TextFieldState(shown.content, TextRange(shown.content.length)) }
+
+            fun afterReportingText(action: () -> Unit): () -> Unit =
+                {
+                    if (isEnabled) onContentChange(shown.viewKey, textState.text.toString())
+                    action()
+                }
+            BackHandler(enabled = isShown && shown.view == NoteView.EDIT, onBack = afterReportingText(onBack))
+            val onCancel = afterReportingText(if (shown.view == NoteView.EDIT) onBack else onDismissRequest)
+            val place = NoteViewPlace(shown.view, shown.references)
+            val scrollState =
+                rememberScrollState(if (place == originPlace && !shown.hasChanges) originScrollPosition else 0)
+            val riseOffsetPx = with(LocalDensity.current) { EditEnterRise.roundToPx() }
+            LaunchedEffect(scrollState.isScrollInProgress) {
+                if (scrollState.isScrollInProgress) swipedNoteId = null
+            }
+            LaunchedEffect(scrollState, isShown, place) {
+                if (isShown && shown.view != NoteView.EDIT) {
+                    originPlace = place
+                    snapshotFlow { scrollState.value }.collect { originScrollPosition = it }
+                }
+            }
+            Column(modifier = Modifier.hiddenOnceLeaving(this)) {
+                if (shown.view == NoteView.SAVED_NOTES) {
+                    SavedNotesHeader(
+                        referenceTitle = shown.referenceTitle,
+                        isEnabled = isEnabled,
+                        onClose = onDismissRequest,
                     )
                 }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(
-                    onClick = onDismissRequest,
-                    enabled = !draft.isBusy,
-                    colors =
-                        ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.onBackground,
-                            disabledContentColor = MaterialTheme.colorScheme.onBackground,
-                        ),
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier =
+                        Modifier
+                            .weight(1f, fill = false)
+                            .fillMaxWidth()
+                            .verticalScroll(scrollState)
+                            .padding(top = if (shown.view == NoteView.SAVED_NOTES) 16.dp else 0.dp, bottom = 16.dp),
                 ) {
-                    Text(stringResource(UiR.string.cancel))
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                Button(
-                    onClick = onSave,
-                    enabled = draft.isSaveAllowed,
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.onBackground,
-                            contentColor = MaterialTheme.colorScheme.background,
-                            disabledContainerColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                            disabledContentColor = MaterialTheme.colorScheme.background,
-                        ),
-                    modifier = Modifier.testTag("note_save_button"),
-                ) {
-                    if (draft.isSaving) {
-                        CircularProgressIndicator(
-                            color = MaterialTheme.colorScheme.background,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(16.dp),
+                    if (shown.view != NoteView.SAVED_NOTES) {
+                        NoteFieldsHeader(
+                            title =
+                                stringResource(
+                                    if (shown.view == NoteView.EDIT) UiR.string.notes_edit else UiR.string.notes_save,
+                                ),
+                            referenceTitle = shown.editingReferences?.let(noteReferenceTitle) ?: shown.referenceTitle,
+                            isPublic = shown.isPublic,
+                            isEnabled = isEnabled,
+                            onToggleVisibility = { onVisibilityChange(shown.viewKey, !shown.isPublic) },
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        NoteFields(
+                            draft = shown,
+                            textState = textState,
+                            isEnabled = isEnabled,
+                            isFocusRequested =
+                                shown.view == NoteView.EDIT && transition.currentState == EnterExitState.Visible,
+                            onContentChange = { onContentChange(shown.viewKey, it) },
+                            onColorChange = { onColorChange(shown.viewKey, it) },
+                            onSave = afterReportingText(onSave),
+                            onCancel = onCancel,
+                            modifier =
+                                if (shown.view == NoteView.EDIT) {
+                                    Modifier.animateEnterExit(
+                                        enter = slideInVertically(noteSheetTween()) { riseOffsetPx },
+                                        exit = ExitTransition.None,
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                        )
                     }
-                    Text(stringResource(UiR.string.notes_save), fontWeight = FontWeight.Bold)
-                }
-            }
-            if (draft.savedNotes.isNotEmpty()) {
-                Text(
-                    text = stringResource(UiR.string.notes_previously_saved),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                draft.savedNotes.forEach { note ->
-                    key(note.id) {
-                        SavedNoteCard(
-                            note = note,
-                            referenceTitle = noteReferenceTitle(note.references.orEmpty()),
-                            isEnabled = !draft.isBusy,
-                            onClick = {
-                                when {
-                                    draft.editingNote?.id == note.id -> focusRequester.requestFocus()
-                                    draft.hasChanges -> noteToEdit = note
-                                    else -> onEditSavedNote(note)
-                                }
-                            },
-                            onDelete = { noteToDelete = note },
-                        )
+                    if (shown.view != NoteView.EDIT) {
+                        SavedNotesSection(
+                            draft = shown,
+                            isShown = shown.showsSavedNotes,
+                            noteReferenceTitle = noteReferenceTitle,
+                            isEnabled = isEnabled,
+                            isInteractive = hasSavedNoteActions,
+                            swipedNoteId = swipedNoteId,
+                            onSwipe = { swipedNoteId = it },
+                            onEdit = { note -> onEditSavedNote(shown.viewKey, textState.text.toString(), note) },
+                            onDelete = { noteToDelete = it },
+                        ) {
+                            if (shown.showsSavedNotesProgress) {
+                                val loadingLabel = stringResource(UiR.string.loading)
+                                CircularProgressIndicator(
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    modifier =
+                                        Modifier
+                                            .align(Alignment.CenterHorizontally)
+                                            .semantics { contentDescription = loadingLabel }
+                                            .testTag("saved_notes_progress"),
+                                )
+                            }
+                            if (shown.showsSavedNotesError) {
+                                Text(
+                                    text = stringResource(UiR.string.generic_request_error_body),
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier =
+                                        Modifier
+                                            .padding(horizontal = NoteSheetInset)
+                                            .semantics { liveRegion = LiveRegionMode.Assertive },
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
     }
 
-    noteToEdit?.let { note ->
+    if (draft.showsReplaceConfirmation) {
         ConfirmationDialog(
             title = stringResource(UiR.string.notes_replace_title),
             message = stringResource(UiR.string.notes_replace_message),
             confirmLabel = stringResource(UiR.string.notes_replace),
-            onConfirm = {
-                noteToEdit = null
-                onEditSavedNote(note)
-            },
-            onCancel = { noteToEdit = null },
+            onConfirm = onConfirmReplace,
+            onCancel = onCancelReplace,
         )
     }
 
-    noteToDelete?.let { note ->
+    noteToDelete?.takeIf(draft::isDeletable)?.let { note ->
         ConfirmationDialog(
             title = stringResource(UiR.string.notes_delete_title),
-            message = stringResource(UiR.string.notes_delete_message),
+            message = stringResource(UiR.string.notes_delete_permanent_message),
             confirmLabel = stringResource(UiR.string.notes_delete),
             onConfirm = {
                 noteToDelete = null
                 onDeleteSavedNote(note)
             },
-            onCancel = { noteToDelete = null },
+            onCancel = {
+                noteToDelete = null
+                swipedNoteId = null
+            },
         )
     }
 
@@ -308,6 +394,211 @@ internal fun BibleReaderNoteComposerSheet(
             text = { Text(stringResource(UiR.string.generic_request_error_body)) },
             confirmButton = {
                 TextButton(onClick = onDismissSaveError) { Text(stringResource(UiR.string.ok)) }
+            },
+        )
+    }
+}
+
+/** A note's [title] over its passage, [referenceTitle], with its Private/Public control at the end. */
+@Composable
+private fun NoteFieldsHeader(
+    title: String,
+    referenceTitle: String,
+    isPublic: Boolean,
+    isEnabled: Boolean,
+    onToggleVisibility: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 36.dp)
+                .padding(horizontal = NoteSheetInset),
+    ) {
+        Row(
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            Icon(
+                imageVector = BookmarkIcon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.size(24.dp),
+            )
+            Column {
+                Text(
+                    text = title,
+                    fontSize = 16.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    text = referenceTitle,
+                    fontSize = 13.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.readerColorScheme.readerTextMutedColor,
+                )
+            }
+        }
+        NoteVisibilityPill(isPublic = isPublic, isEnabled = isEnabled, onToggle = onToggleVisibility)
+    }
+}
+
+/**
+ * A note's text in [textState], larger in an edit than in the composer, the highlight colors, and Cancel and Save. The
+ * text field takes focus once [isFocusRequested], so an edit can wait until it is in place and the keyboard does not
+ * rise while the sheet is still changing height.
+ */
+@Composable
+private fun NoteFields(
+    draft: NoteDraft,
+    textState: TextFieldState,
+    isEnabled: Boolean,
+    isFocusRequested: Boolean,
+    onContentChange: (String) -> Unit,
+    onColorChange: (hexColor: String?) -> Unit,
+    onSave: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(isFocusRequested) {
+        if (isFocusRequested) focusRequester.requestFocus()
+    }
+    Column(
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = modifier.padding(horizontal = NoteSheetInset),
+    ) {
+        NoteTextField(
+            state = textState,
+            fontSize = if (draft.view == NoteView.EDIT) 16.sp else 13.sp,
+            lineHeight = if (draft.view == NoteView.EDIT) 20.sp else 16.sp,
+            isEnabled = isEnabled,
+            onContentChange = onContentChange,
+            modifier = Modifier.focusRequester(focusRequester),
+        )
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()).alpha(if (isEnabled) 1f else 0.5f),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            NoteColorSwatches(draft = draft, isEnabled = isEnabled, onColorChange = onColorChange)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) {
+            TextButton(
+                onClick = onCancel,
+                enabled = isEnabled,
+                colors =
+                    ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.onBackground,
+                        disabledContentColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                    ),
+                modifier = Modifier.testTag("note_cancel_button"),
+            ) {
+                Text(stringResource(UiR.string.cancel), fontSize = 16.sp, lineHeight = 24.sp)
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            NoteSaveButton(draft = draft, isEnabled = isEnabled, onSave = onSave)
+        }
+    }
+}
+
+/** The list of saved notes' header: the passage they are on, and Close. */
+@Composable
+private fun SavedNotesHeader(
+    referenceTitle: String,
+    isEnabled: Boolean,
+    onClose: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(start = NoteSheetInset, end = 16.dp),
+    ) {
+        Icon(
+            imageVector = BookmarkIcon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.size(24.dp),
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = referenceTitle,
+            fontSize = 16.sp,
+            lineHeight = 20.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        NoteCloseButton(isEnabled = isEnabled, onClose = onClose)
+    }
+}
+
+@Composable
+private fun NoteCloseButton(
+    isEnabled: Boolean,
+    onClose: () -> Unit,
+) {
+    IconButton(onClick = onClose, enabled = isEnabled) {
+        Icon(
+            imageVector = Icons.Filled.Close,
+            contentDescription = stringResource(UiR.string.close),
+            tint = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.size(16.dp),
+        )
+    }
+}
+
+@Composable
+private fun NoteSaveButton(
+    draft: NoteDraft,
+    isEnabled: Boolean,
+    onSave: () -> Unit,
+) {
+    Button(
+        onClick = onSave,
+        enabled = isEnabled && draft.isSaveAllowed,
+        colors =
+            ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.onBackground,
+                contentColor = MaterialTheme.colorScheme.background,
+                disabledContainerColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                disabledContentColor = MaterialTheme.colorScheme.background,
+            ),
+        modifier = Modifier.testTag("note_save_button"),
+    ) {
+        if (draft.isSaving) {
+            CircularProgressIndicator(
+                color = MaterialTheme.colorScheme.background,
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+        }
+        Text(stringResource(UiR.string.notes_save), fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** The highlight colors in palette order, each choosing that color for [draft], or clearing it when chosen. */
+@Composable
+private fun NoteColorSwatches(
+    draft: NoteDraft,
+    isEnabled: Boolean,
+    onColorChange: (hexColor: String?) -> Unit,
+) {
+    HighlightColor.entries.forEach { highlightColor ->
+        val isSelected = draft.hasColor(highlightColor.hexColor)
+        HighlightColorButton(
+            swatch = HighlightSwatch(highlightColor.hexColor, highlightColor, isSelected),
+            contentDescription = stringResource(highlightColor.nameResId),
+            onClick = {
+                if (isEnabled) {
+                    onColorChange(highlightColor.hexColor.takeUnless { isSelected })
+                }
             },
         )
     }
@@ -340,372 +631,72 @@ private fun ConfirmationDialog(
     )
 }
 
-@Composable
-private fun NoteHeader(
-    referenceTitle: String,
-    isPublic: Boolean,
-    isEnabled: Boolean,
-    onToggleVisibility: () -> Unit,
-) {
-    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(
-            imageVector = BookmarkIcon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onBackground,
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(UiR.string.notes_save),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                text = referenceTitle,
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-        }
-        val interactionSource = remember { MutableInteractionSource() }
-        Box(
-            contentAlignment = Alignment.TopCenter,
-            modifier =
-                Modifier
-                    .heightIn(min = 48.dp)
-                    .alpha(if (isEnabled) 1f else 0.5f)
-                    .toggleable(
-                        value = isPublic,
-                        interactionSource = interactionSource,
-                        indication = null,
-                        enabled = isEnabled,
-                        role = Role.Switch,
-                        onValueChange = { onToggleVisibility() },
-                    ).testTag("note_visibility_toggle"),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier =
-                    Modifier
-                        .clip(CircleShape)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                        .indication(interactionSource, ripple())
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-            ) {
-                Icon(
-                    imageVector = if (isPublic) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.size(14.dp),
-                )
-                Text(
-                    text = stringResource(if (isPublic) UiR.string.notes_public else UiR.string.notes_private),
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-            }
-        }
-    }
-}
-
+/**
+ * A note's text field, editing [state] and reporting its text through [onContentChange] only while [isEnabled]: at
+ * once as the reader types, so Save, Cancel or Back right after typing sees the new text, and whenever the text
+ * changes in any other way, as a keyboard's undo does. Once enabled again, as after a failed save, it reports its text
+ * again. A disabled field reports nothing, not even the text it holds as it is disabled with text selected. It is at
+ * most six lines tall before it scrolls, and is labeled and shown empty with its placeholder.
+ *
+ * The field does not save its own copy of the text: the draft its text comes from survives a configuration change,
+ * and a saved copy could be restored into a different draft, even another account's, once the draft it came from is
+ * gone.
+ */
 @Composable
 private fun NoteTextField(
-    content: String,
+    state: TextFieldState,
+    fontSize: TextUnit,
+    lineHeight: TextUnit,
     isEnabled: Boolean,
-    focusRequester: FocusRequester,
     onContentChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onBackground)
+    val textStyle =
+        TextStyle(
+            fontSize = fontSize,
+            lineHeight = lineHeight,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
     val label = stringResource(UiR.string.notes_placeholder)
+    val isCurrentlyEnabled by rememberUpdatedState(isEnabled)
+    val currentOnContentChange by rememberUpdatedState(onContentChange)
+    val reportsTyping = remember { InputTransformation { if (isCurrentlyEnabled) currentOnContentChange(toString()) } }
+    LaunchedEffect(state, isEnabled) {
+        if (isEnabled) snapshotFlow { state.text.toString() }.collect { currentOnContentChange(it) }
+    }
     BasicTextField(
-        value = content,
-        onValueChange = onContentChange,
+        state = state,
         enabled = isEnabled,
+        inputTransformation = reportsTyping,
         textStyle = textStyle,
         cursorBrush = SolidColor(MaterialTheme.colorScheme.onBackground),
-        maxLines = 3,
+        lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = NOTE_TEXT_MAX_LINES),
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
-                .focusRequester(focusRequester)
                 .semantics { contentDescription = label }
                 .testTag("note_content_field"),
-        decorationBox = { innerTextField ->
+        decorator = { innerTextField ->
             Box(
                 modifier =
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                        .padding(12.dp),
-                contentAlignment = Alignment.CenterStart,
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(16.dp),
+                contentAlignment = Alignment.TopStart,
             ) {
-                if (content.isEmpty()) {
+                if (state.text.isEmpty()) {
                     Text(
                         text = label,
                         style = textStyle,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f),
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f),
                     )
                 }
                 innerTextField()
             }
         },
     )
-}
-
-/**
- * A saved note that opens for editing when tapped, and asks to be deleted when swiped toward the start or through its
- * accessibility action. The swipe springs back, since the note stays until the deletion succeeds.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SavedNoteCard(
-    note: Note,
-    referenceTitle: String,
-    isEnabled: Boolean,
-    onClick: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    val isPublic = note.status == NoteStatus.PUBLIC
-    val shape = RoundedCornerShape(12.dp)
-    val deleteLabel = stringResource(UiR.string.notes_delete)
-    val swipeState = rememberSwipeToDismissBoxState()
-    val scope = rememberCoroutineScope()
-    SwipeToDismissBox(
-        state = swipeState,
-        enableDismissFromStartToEnd = false,
-        gesturesEnabled = isEnabled,
-        onDismiss = {
-            onDelete()
-            scope.launch { swipeState.reset() }
-        },
-        backgroundContent = {
-            if (swipeState.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .clip(shape)
-                            .background(MaterialTheme.colorScheme.error)
-                            .padding(horizontal = 20.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Delete,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onError,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(text = deleteLabel, fontSize = 14.sp, color = MaterialTheme.colorScheme.onError)
-                }
-            }
-        },
-    ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .testTag("saved_note_card")
-                    .clip(shape)
-                    .background(MaterialTheme.colorScheme.background)
-                    .border(1.dp, MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f), shape)
-                    .clickable(enabled = isEnabled, role = Role.Button, onClick = onClick)
-                    .semantics {
-                        if (isEnabled) {
-                            customActions =
-                                listOf(
-                                    CustomAccessibilityAction(deleteLabel) {
-                                        onDelete()
-                                        true
-                                    },
-                                )
-                        }
-                    }.padding(12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = stringResource(UiR.string.notes_added_note_on, referenceTitle),
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.weight(1f),
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(
-                        imageVector = if (isPublic) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Text(
-                        text = stringResource(if (isPublic) UiR.string.notes_public else UiR.string.notes_private),
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
-            }
-            if (note.content.isNotEmpty()) {
-                SavedNoteText(text = note.content, isEnabled = isEnabled)
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                note.color?.let(::highlightRgbOrNull)?.let { rgb ->
-                    val dotColor = MaterialTheme.readerColorScheme.mixedHighlightColor(Color(0xFF000000L or rgb))
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(12.dp)
-                                .clip(CircleShape)
-                                .background(dotColor)
-                                .testTag("saved_note_color"),
-                    )
-                }
-                note.createdTime?.let(::noteTimeMillis)?.let { createdMillis -> NoteAge(createdMillis) }
-            }
-        }
-    }
-}
-
-/**
- * A saved note's [text], cut off at six lines. When it runs past six lines, a More button expands it in place and
- * becomes Less, which collapses it again, without opening the note for editing. The text's height animates between
- * the two, carrying the button with it; while collapsing, the full text stays visible behind the shrinking edge and
- * the ellipsis appears once the note has shrunk to six lines. A note that stops running past six lines, such as when
- * the drawer widens, returns to collapsed with no button. The button works only while [isEnabled] and fades to half
- * opacity otherwise, and both states survive activity recreation.
- */
-@Composable
-internal fun SavedNoteText(
-    text: String,
-    isEnabled: Boolean,
-) {
-    var isExpanded by rememberSaveable(text) { mutableStateOf(false) }
-    var isOverflowing by rememberSaveable(text) { mutableStateOf(false) }
-    var isClamped by remember(text) { mutableStateOf(!isExpanded) }
-    var collapsedHeightPx by remember(text) { mutableIntStateOf(0) }
-    val collapsingHeightModifier =
-        if (!isExpanded && !isClamped) {
-            Modifier.layout { measurable, constraints ->
-                val placeable = measurable.measure(constraints)
-                layout(placeable.width, minOf(placeable.height, collapsedHeightPx)) { placeable.place(0, 0) }
-            }
-        } else {
-            Modifier
-        }
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                .padding(12.dp),
-    ) {
-        Text(
-            text = text,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = if (isClamped) SAVED_NOTE_COLLAPSED_MAX_LINES else Int.MAX_VALUE,
-            overflow = if (isClamped) TextOverflow.Ellipsis else TextOverflow.Clip,
-            modifier =
-                Modifier
-                    .layout { measurable, constraints ->
-                        val placeable = measurable.measure(constraints)
-                        if (!isExpanded && !isClamped && placeable.height <= collapsedHeightPx) {
-                            isClamped = true
-                        }
-                        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-                    }.animateContentSize()
-                    .then(collapsingHeightModifier),
-            onTextLayout = { layout ->
-                if (layout.lineCount >= SAVED_NOTE_COLLAPSED_MAX_LINES) {
-                    collapsedHeightPx = layout.getLineBottom(SAVED_NOTE_COLLAPSED_MAX_LINES - 1).roundToInt()
-                }
-                if (isClamped) {
-                    isOverflowing = layout.hasVisualOverflow
-                } else if (layout.lineCount <= SAVED_NOTE_COLLAPSED_MAX_LINES) {
-                    isExpanded = false
-                    isClamped = true
-                    isOverflowing = false
-                }
-            },
-        )
-        if (isOverflowing) {
-            Box(
-                contentAlignment = Alignment.CenterStart,
-                modifier =
-                    Modifier
-                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        .clickable(enabled = isEnabled, role = Role.Button) {
-                            isExpanded = !isExpanded
-                            if (isExpanded) {
-                                isClamped = false
-                            }
-                        },
-            ) {
-                Text(
-                    text = stringResource(if (isExpanded) UiR.string.show_less else UiR.string.show_more),
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = if (isEnabled) 1f else 0.5f),
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        }
-    }
-}
-
-/**
- * How long ago [createdMillis] was, abbreviated as the platform formats it, such as "3 hr. ago", and refreshed every
- * minute as the Swift SDK does. Accessibility services read it unabbreviated, such as "3 hours ago".
- */
-@Composable
-private fun NoteAge(createdMillis: Long) {
-    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(DateUtils.MINUTE_IN_MILLIS)
-            nowMillis = System.currentTimeMillis()
-        }
-    }
-    val spokenAge = DateUtils.getRelativeTimeSpanString(createdMillis, nowMillis, DateUtils.MINUTE_IN_MILLIS).toString()
-    Text(
-        text =
-            DateUtils
-                .getRelativeTimeSpanString(
-                    createdMillis,
-                    nowMillis,
-                    DateUtils.MINUTE_IN_MILLIS,
-                    DateUtils.FORMAT_ABBREV_RELATIVE,
-                ).toString(),
-        fontSize = 11.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.semantics { contentDescription = spokenAge },
-    )
-}
-
-/**
- * The epoch milliseconds of an ISO 8601 [text] the server sent, such as `2026-11-27T13:08:52.204Z`, with or without
- * fractional seconds and reading a missing offset as UTC, or null when it is not one. Parsed by hand because
- * `java.time` needs API 26.
- */
-internal fun noteTimeMillis(text: String): Long? {
-    val match = noteTimeRegex.matchEntire(text) ?: return null
-    val (year, month, day, hour, minute, second, fraction, offset) = match.destructured
-    val zoneId =
-        if (offset.isEmpty() ||
-            offset == "Z"
-        ) {
-            "UTC"
-        } else {
-            "GMT" + offset.replace(Regex("(\\d{2})(\\d{2})$"), "$1:$2")
-        }
-    val calendar = Calendar.getInstance(TimeZone.getTimeZone(zoneId))
-    calendar.clear()
-    calendar.set(year.toInt(), month.toInt() - 1, day.toInt(), hour.toInt(), minute.toInt(), second.toInt())
-    return calendar.timeInMillis + fraction.padEnd(3, '0').take(3).toLong()
 }
