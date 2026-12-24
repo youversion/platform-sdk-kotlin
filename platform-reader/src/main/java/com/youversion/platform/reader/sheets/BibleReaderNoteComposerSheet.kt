@@ -131,10 +131,11 @@ private val NoteViewPlaceSaver: Saver<NoteViewPlace, Any> =
  * Swiping the sheet away, system Back outside the edit view, Close, and the composer's Cancel call [onDismissRequest]
  * rather than closing it, so the reader is asked before unsaved changes are lost; the sheet closes once the draft is
  * gone. A hide the sheet refuses, or one that ends with the draft still open, calls [onDismissRequest] once; later
- * refusals call it again only once the sheet has started back, the discard question has ended, or a hide was allowed.
- * The sheet starts back, expanding fully even from part way or off screen, once it has redrawn with the draft that
- * results from the dismissal, that draft asks no discard question, and the sheet's own animation has ended. A hide it
- * allows, even while it returns from an earlier refusal, starts it back only if it ends with the draft still open.
+ * refusals call it again only once the sheet has started back, the discard question has ended, the draft is no longer
+ * busy, or a hide was allowed. The sheet starts back, expanding fully even from part way or off screen, once it has
+ * redrawn with the draft that results from the dismissal, that draft asks no discard question, and the sheet's own
+ * animation has ended. A hide it allows, even while it returns from an earlier refusal, starts it back only if it ends
+ * with the draft still open.
  *
  * Each field reports only its own change, so changes made before the sheet redraws cannot undo one another: the text
  * through [onContentChange] as the reader types, the visibility the reader chose through [onVisibilityChange], and the
@@ -200,7 +201,10 @@ internal fun BibleReaderNoteComposerSheet(
         if (noteToDelete?.let(draft::isDeletable) == false) noteToDelete = null
     }
     LaunchedEffect(draft.isBusy) {
-        if (!draft.isBusy) swipedNoteId = null
+        if (!draft.isBusy) {
+            swipedNoteId = null
+            isDismissalReported = false
+        }
     }
     LaunchedEffect(draft.showsDiscardConfirmation) {
         if (!draft.showsDiscardConfirmation) isDismissalReported = false
