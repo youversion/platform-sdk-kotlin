@@ -9,6 +9,10 @@ import com.youversion.platform.core.search.models.TopicSearchResults
 import com.youversion.platform.core.search.models.VerseSearchResults
 import com.youversion.platform.core.search.models.VideoSearchResults
 
+/**
+ * Searches scripture, topics, images, and videos, and offers suggested and trending queries. Reach it through
+ * [com.youversion.platform.core.api.YouVersionApi.search].
+ */
 public interface SearchApi {
     /**
      * Retrieves as-you-type query suggestions matching [query] in the first supported language range.

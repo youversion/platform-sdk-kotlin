@@ -20,6 +20,10 @@ internal enum class BibleVersionDownloadStatus {
     NOT_DOWNLOADABLE,
 }
 
+/**
+ * Provides Bible versions and listings of permitted versions, reading a version from memory, then the temporary
+ * cache, then the downloaded store before fetching it from the network, and manages downloaded versions.
+ */
 public class BibleVersionRepository(
     private val memoryCache: BibleVersionCache,
     private val temporaryCache: BibleVersionCache,
@@ -31,7 +35,24 @@ public class BibleVersionRepository(
     private var versionsInLanguage: MutableMap<String, List<BibleVersion>> = mutableMapOf()
     private val fullVersionsMutex = Mutex()
 
+    /** The ids of the Bible versions downloaded for offline reading. */
+    public val downloadedVersions: List<Int>
+        get() = persistentCache.storedVersionIds
+
+    /** Holds minimal information about all Bible versions available to this app, in all languages. */
+    public var permittedVersions: List<BibleVersion>? = null
+        private set
+
+    private val permittedVersionsMutex = Mutex()
+
     // ----- Versions
+
+    /**
+     * Returns Bible version [id] from memory, the temporary cache or the downloaded store, without a network request.
+     * A version found outside memory is copied into memory.
+     *
+     * @return The version, or `null` when no cache holds an unexpired copy.
+     */
     public suspend fun versionIfCached(id: Int): BibleVersion? {
         memoryCache.version(id)?.let { return it.value }
 
@@ -48,6 +69,16 @@ public class BibleVersionRepository(
         return null
     }
 
+    /**
+     * Returns Bible version [id] with its metadata and books, from a cache when one holds it and otherwise from the
+     * network. A failure to read the caches is ignored and the version is fetched instead. A network result is kept in
+     * memory, and also in the temporary cache unless the response forbids caching. Callers asking for the same
+     * version at the same time share one request.
+     *
+     * @throws [com.youversion.platform.core.api.YouVersionNetworkException] when the version is not cached and a
+     *     server answers with an error or its response cannot be decoded.
+     * @throws java.io.IOException if the connection fails.
+     */
     public suspend fun version(id: Int): BibleVersion {
         // Try to get from cache first
         try {
@@ -69,11 +100,18 @@ public class BibleVersionRepository(
         }
     }
 
+    /** Returns whether Bible version [id] is downloaded. */
     public fun versionIsPresent(id: Int): Boolean = persistentCache.versionIsPresent(id)
 
-    public val downloadedVersions: List<Int>
-        get() = persistentCache.storedVersionIds
-
+    /**
+     * Downloads Bible version [id]'s metadata and books to the persistent store for offline reading, and removes its
+     * copy from the temporary cache. Does nothing when the version is already downloaded. Chapter content is not
+     * downloaded.
+     *
+     * @throws [com.youversion.platform.core.api.YouVersionNetworkException] when the version is not cached and a
+     *     server answers with an error or its response cannot be decoded.
+     * @throws java.io.IOException if the connection fails.
+     */
     public suspend fun downloadVersion(id: Int) {
         if (persistentCache.versionIsPresent(id)) {
             return
@@ -92,12 +130,18 @@ public class BibleVersionRepository(
         return BibleVersionDownloadStatus.NOT_DOWNLOADABLE
     }
 
+    /** Removes Bible version [id]'s metadata from memory, the temporary cache and the downloaded store. */
     public suspend fun removeVersion(id: Int) {
         memoryCache.removeVersion(id)
         temporaryCache.removeVersion(id)
         persistentCache.removeVersion(id)
     }
 
+    /**
+     * Removes expired entries from every cache tier, then removes the metadata of every version from every tier
+     * except those in [permittedIds] that [YouVersionPlatformConfiguration.excludedVersionIds] does not exclude. An
+     * empty [permittedIds] removes them all.
+     */
     public suspend fun removeUnpermittedVersions(permittedIds: Set<Int>) {
         removeExpiredContent()
         val allowedIds = permittedIds - YouVersionPlatformConfiguration.excludedVersionIds
@@ -113,6 +157,16 @@ public class BibleVersionRepository(
         persistentCache.removeExpiredEntries()
     }
 
+    /**
+     * Fetches permitted versions in one request that asks for all of them in a single page, with only their ids and
+     * language tags, filtered by the configured version and language filters. Each call makes a new request;
+     * [permittedVersionsListing] keeps its result.
+     *
+     * @param languageTag The language to list versions for, or `null` for all languages.
+     * @throws [com.youversion.platform.core.api.YouVersionNetworkException] if the server answers with an error or
+     *     the response cannot be decoded.
+     * @throws java.io.IOException if the connection fails.
+     */
     public suspend fun permittedVersions(languageTag: String? = null): List<BibleVersion> =
         YouVersionApi.bible
             .versions(
@@ -124,11 +178,6 @@ public class BibleVersionRepository(
                     ),
             ).data
             .filter { it.isPermittedByConfiguration() }
-
-    /** Holds minimal information about all Bible versions available to this app, in all languages. */
-    public var permittedVersions: List<BibleVersion>? = null
-        private set
-    private val permittedVersionsMutex = Mutex()
 
     /**
      * Returns minimal information about all Bible versions available to this app, in all languages
@@ -154,6 +203,15 @@ public class BibleVersionRepository(
         versionsInLanguage = mutableMapOf()
     }
 
+    /**
+     * Returns every permitted version in [languageTag], fetching all pages of the listing, without repeats, sorted
+     * by title in that language's collation order. The result is kept in memory per [languageTag] until
+     * [clearVersionListings] is called.
+     *
+     * @throws [com.youversion.platform.core.api.YouVersionNetworkException] if the server answers with an error or
+     *     a response cannot be decoded.
+     * @throws java.io.IOException if the connection fails.
+     */
     public suspend fun fullVersions(languageTag: String): List<BibleVersion> =
         fullVersionsMutex.withLock {
             versionsInLanguage[languageTag]?.let { return@withLock it }

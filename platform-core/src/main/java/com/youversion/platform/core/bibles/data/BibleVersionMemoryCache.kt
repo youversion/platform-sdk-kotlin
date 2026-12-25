@@ -39,13 +39,14 @@ public class BibleVersionMemoryCache(
 
     private val cacheType = "MemoryCache"
 
+    override val storedVersionIds: List<Int>
+        get() = versionCache.keys.toList()
+
     private fun cacheKey(reference: BibleReference): String = "${reference.versionId}_${reference.chapterUSFM}"
 
     private fun CachedBibleContent<*>.isExpired(): Boolean = expiresAt != null && expiresAt <= now()
 
     // ----- BibleVersionCache
-    override val storedVersionIds: List<Int>
-        get() = versionCache.keys.toList()
 
     override suspend fun version(id: Int): CachedBibleContent<BibleVersion>? =
         versionMutex.withLock {
@@ -116,13 +117,7 @@ public class BibleVersionMemoryCache(
         }
     }
 
-    override fun versionIsPresent(versionId: Int): Boolean {
-        val present = versionCache.containsKey(versionId)
-        return present
-    }
+    override fun versionIsPresent(versionId: Int): Boolean = versionCache.containsKey(versionId)
 
-    override fun chaptersArePresent(versionId: Int): Boolean {
-        val present = chapterCache.keys.any { it.startsWith("${versionId}_") }
-        return present
-    }
+    override fun chaptersArePresent(versionId: Int): Boolean = chapterCache.keys.any { it.startsWith("${versionId}_") }
 }

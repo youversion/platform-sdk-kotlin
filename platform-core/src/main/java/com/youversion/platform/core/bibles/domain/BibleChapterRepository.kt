@@ -5,6 +5,10 @@ import com.youversion.platform.core.bibles.api.BiblesEndpoints
 import com.youversion.platform.core.bibles.data.BibleVersionCache
 import com.youversion.platform.core.utilities.InFlightTasks
 
+/**
+ * Provides chapter content for Bible versions, reading it from memory, then the temporary cache, then the
+ * downloaded store, and fetching it from the network only when none of them holds it.
+ */
 public class BibleChapterRepository(
     private val memoryCache: BibleVersionCache,
     private val temporaryCache: BibleVersionCache,
@@ -12,6 +16,18 @@ public class BibleChapterRepository(
 ) {
     private val inFlightTasks = InFlightTasks<String, String>()
 
+    /**
+     * Returns the HTML content of [reference]'s chapter. Every cache keys content by chapter, so pass a reference
+     * without verses: a verse reference returns the cached chapter when there is one, and otherwise fetches only those
+     * verses and caches them as the chapter. A network result is kept in memory, and also in the temporary cache
+     * unless the response forbids caching. Callers asking for the same chapter at the same time share one request.
+     *
+     * @param reference The chapter to return, which also names the Bible version.
+     * @return The passage content as HTML.
+     * @throws [com.youversion.platform.core.api.YouVersionNetworkException] when the content is not cached and the
+     *     server answers with an error or its response cannot be decoded.
+     * @throws java.io.IOException if the connection fails.
+     */
     public suspend fun chapter(reference: BibleReference): String {
         memoryCache.chapterContent(reference)?.let {
             return it.value
@@ -43,6 +59,7 @@ public class BibleChapterRepository(
 
     private fun cacheKey(reference: BibleReference): String = "${reference.versionId}_${reference.chapterUSFM}"
 
+    /** Removes every chapter of Bible version [versionId] from memory, the temporary cache and the downloaded store. */
     public suspend fun removeVersionChapters(versionId: Int) {
         memoryCache.removeVersionChapters(versionId)
         temporaryCache.removeVersionChapters(versionId)

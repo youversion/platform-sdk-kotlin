@@ -3,6 +3,13 @@ package com.youversion.platform.core.highlights.models
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.di.PlatformInternalApi
 
+/**
+ * A highlight in its domain shape: a single verse and a color.
+ *
+ * @property bibleReference The single verse the highlight marks.
+ * @property hexColor The highlight's color as a hex string, such as `#ff00ff`. A highlight loaded from the server
+ *     has a leading `#`; one added in the app keeps the color it was given.
+ */
 public class BibleHighlight
     @PlatformInternalApi
     constructor(

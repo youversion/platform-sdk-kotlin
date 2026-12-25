@@ -4,6 +4,19 @@ import com.youversion.platform.core.di.PlatformInternalApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/**
+ * An organization on the YouVersion Platform, such as the publisher of a Bible version.
+ *
+ * @property id The organization's unique id.
+ * @property parentOrgId The id of the organization's parent organization, or `null` when it has none.
+ * @property name The organization's name.
+ * @property description What the organization is and does, or `null` when the platform sends none.
+ * @property email The organization's contact email address, or `null` when it has not provided one.
+ * @property phone The organization's contact phone number, or `null` when it has not provided one.
+ * @property primaryLanguage The organization's primary language, such as `en`.
+ * @property websiteUrl The URL of the organization's website, or `null` when the platform sends none.
+ * @property address The organization's address, or `null` when the platform sends none.
+ */
 @Serializable
 public class Organization
     @PlatformInternalApi
@@ -62,7 +75,10 @@ public class Organization
         }
 
         // ----- Companion
+
+        /** Sample values of [Organization]. */
         public companion object {
+            /** A sample organization, Biblica with id `abc123`, for previews. Each read returns a new instance. */
             public val preview: Organization
                 get() =
                     Organization(

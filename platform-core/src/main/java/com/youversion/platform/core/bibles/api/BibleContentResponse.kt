@@ -13,6 +13,16 @@ internal data class BibleContentResponse<T>(
 
 internal const val DEFAULT_CACHE_DURATION_MILLIS: Long = 7L * 24 * 60 * 60 * 1000
 
+internal val HttpResponse.isCacheable: Boolean
+    get() =
+        cacheControlDirectives.none {
+            val name = it.substringBefore('=').lowercase()
+            name == "no-cache" || name == "no-store"
+        }
+
+private val HttpResponse.cacheControlDirectives: List<String>
+    get() = headers[HttpHeaders.CacheControl]?.split(',')?.map { it.trim() } ?: emptyList()
+
 internal suspend inline fun <reified T> parseBibleContentResponse(
     response: HttpResponse,
     now: Long = System.currentTimeMillis(),
@@ -20,15 +30,8 @@ internal suspend inline fun <reified T> parseBibleContentResponse(
     BibleContentResponse(
         value = parseApiBody(response),
         expiresAt = response.cacheExpiresAt(now),
-        isCacheable = response.allowsCaching,
+        isCacheable = response.isCacheable,
     )
-
-internal val HttpResponse.allowsCaching: Boolean
-    get() =
-        cacheControlDirectives.none {
-            val name = it.substringBefore('=').lowercase()
-            name == "no-cache" || name == "no-store"
-        }
 
 internal fun HttpResponse.cacheExpiresAt(now: Long): Long {
     val maxAgeSeconds =
@@ -43,6 +46,3 @@ internal fun HttpResponse.cacheExpiresAt(now: Long): Long {
     val remainingSeconds = maxOf(0.0, maxAgeSeconds - maxOf(0.0, ageSeconds))
     return now + (remainingSeconds * 1000).toLong()
 }
-
-private val HttpResponse.cacheControlDirectives: List<String>
-    get() = headers[HttpHeaders.CacheControl]?.split(',')?.map { it.trim() } ?: emptyList()

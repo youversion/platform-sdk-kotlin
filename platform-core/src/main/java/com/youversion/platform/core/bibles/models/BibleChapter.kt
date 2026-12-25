@@ -4,6 +4,15 @@ import com.youversion.platform.core.di.PlatformInternalApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/**
+ * A chapter of a book in one Bible version, or an entry in the book's chapter list that has no verses, such as an
+ * introduction.
+ *
+ * @property id The chapter's identifier within the book, such as `1`, or `null` when the platform sends `null`.
+ * @property passageId The chapter's passage id, such as `GEN.1`, or `null` when the platform sends `null`.
+ * @property title The chapter's label, such as `1` or `Introduction`, or `null` when the platform sends `null`.
+ * @property verses The chapter's verses, or `null` when the platform sends `null`.
+ */
 @Serializable
 public class BibleChapter
     @PlatformInternalApi
@@ -13,6 +22,7 @@ public class BibleChapter
         @SerialName(CodingKey.TITLE) public val title: String?,
         @SerialName(CodingKey.VERSES) public val verses: List<BibleVerse>?,
     ) {
+        /** Whether the chapter has at least one verse. `false` when [verses] is `null` or empty. */
         public val isCanonical: Boolean
             get() = verses?.isNotEmpty() == true
 
@@ -35,10 +45,18 @@ public class BibleChapter
 
         override fun toString(): String = "BibleChapter(id=$id, passageId=$passageId, title=$title, verses=$verses)"
 
+        /** The JSON field names a [BibleChapter] is read from and written to. */
         public object CodingKey {
+            /** The field for [BibleChapter.id]. */
             public const val ID: String = "id"
+
+            /** The field for [BibleChapter.passageId]. */
             public const val PASSAGE_ID: String = "passage_id"
+
+            /** The field for [BibleChapter.title]. */
             public const val TITLE: String = "title"
+
+            /** The field for [BibleChapter.verses]. */
             public const val VERSES: String = "verses"
         }
     }

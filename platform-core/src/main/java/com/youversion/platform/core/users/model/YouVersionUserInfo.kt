@@ -4,6 +4,15 @@ import com.youversion.platform.core.di.PlatformInternalApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/**
+ * A YouVersion user's profile.
+ *
+ * @property firstName The user's first name, from the `first_name` field, or `null` when absent.
+ * @property lastName The user's last name, from the `last_name` field, or `null` when absent.
+ * @property userId The user's YouVersion user ID, from the `id` field, or `null` when absent.
+ * @property avatarUrlFormat The user's avatar URL template, from the `avatar_url` field, or `null` when absent. It
+ *     can be protocol-relative and contain `{width}` and `{height}` placeholders; [avatarUrl] resolves both.
+ */
 @Serializable
 public class YouVersionUserInfo
     @PlatformInternalApi
@@ -20,6 +29,10 @@ public class YouVersionUserInfo
             const val AVATAR_URL_FORMAT = "avatar_url"
         }
 
+        /**
+         * The URL of the user's avatar at 200 by 200 pixels, built from [avatarUrlFormat] by filling in `{width}` and
+         * `{height}` and adding `https:` to a protocol-relative URL. `null` when [avatarUrlFormat] is `null` or blank.
+         */
         public val avatarUrl: String?
             get() {
                 var urlString = avatarUrlFormat?.takeIf { it.isNotBlank() } ?: return null
@@ -53,7 +66,9 @@ public class YouVersionUserInfo
             "YouVersionUserInfo(firstName=$firstName, lastName=$lastName, userId=$userId, " +
                 "avatarUrlFormat=$avatarUrlFormat)"
 
+        /** Sample values. */
         public companion object {
+            /** A sample user, John Smith with user ID `12345` and no avatar, for Compose previews and tests. */
             public val preview: YouVersionUserInfo
                 get() =
                     YouVersionUserInfo(

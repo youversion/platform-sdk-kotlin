@@ -6,6 +6,9 @@ import io.ktor.http.URLBuilder
 import io.ktor.http.URLProtocol
 import java.util.Locale
 
+/** Ranges past the tenth have no distinct quality value left below them, so they are dropped. */
+private const val MAX_RANGES = 10
+
 internal fun buildYouVersionUrlString(block: URLBuilder.() -> Unit): String =
     HttpRequestBuilder()
         .apply {
@@ -69,10 +72,14 @@ internal fun acceptLanguage(languageRanges: List<String>): String? =
  */
 internal fun deviceLanguageRanges(): List<String> {
     val locale = Locale.getDefault()
-    return listOf(locale.toLanguageTag(), locale.language, "en")
+    return listOfNotNull(locale.toLanguageTag(), locale.languageSubtag(), "en")
         .filter { it.isNotBlank() && it != "und" }
         .distinct()
 }
 
-/** Ranges past the tenth have no distinct quality value left below them, so they are dropped. */
-private const val MAX_RANGES = 10
+/**
+ * The language subtag of this locale's language tag, in its modern form, such as `he` for `iw-IL`, or `null` when the
+ * locale names no language: an undetermined locale, or one with only a private use tag such as `x-acme`.
+ */
+internal fun Locale.languageSubtag(): String? =
+    toLanguageTag().substringBefore('-').takeUnless { it == "und" || it == "x" }

@@ -9,6 +9,13 @@ internal data class ApiResponse<T>(
     @SerialName("data") val data: T,
 )
 
+/**
+ * One page of results from a paginated request.
+ *
+ * @property data The items on this page. Can be empty even when more pages follow.
+ * @property nextPageToken The token that requests the next page, or `null` on the last page.
+ * @property totalSize The number of items across all pages, or `null` when the server does not report it.
+ */
 @Serializable
 public class PaginatedResponse<T>
     @PlatformInternalApi

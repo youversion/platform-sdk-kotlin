@@ -13,6 +13,10 @@ android {
     buildFeatures {
         buildConfig = true
     }
+
+    testOptions {
+        unitTests.all { it.systemProperty("java.locale.useOldISOCodes", "true") }
+    }
 }
 
 dependencies {

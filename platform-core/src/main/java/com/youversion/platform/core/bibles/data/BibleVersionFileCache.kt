@@ -3,6 +3,7 @@ package com.youversion.platform.core.bibles.data
 import android.content.Context
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.bibles.models.BibleVersion
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -17,7 +18,8 @@ import java.io.File
 internal class BibleVersionTemporaryCache(
     private val context: Context,
     now: () -> Long = System::currentTimeMillis,
-) : BibleVersionFileCache(isExpiring = true, now = now) {
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) : BibleVersionFileCache(isExpiring = true, ioDispatcher = ioDispatcher, now = now) {
     override val rootDir: File
         get() = context.cacheDir
 }
@@ -30,12 +32,13 @@ internal class BibleVersionTemporaryCache(
  */
 internal class BibleVersionPersistentCache(
     private val context: Context,
-) : BibleVersionFileCache(isExpiring = false) {
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) : BibleVersionFileCache(isExpiring = false, ioDispatcher = ioDispatcher) {
     override val rootDir: File
         get() = File(context.filesDir, DOWNLOADS_DIR_NAME)
 
     override suspend fun removeExpiredEntries() {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             mutex.withLock {
                 scanForVersionIds(context.filesDir).forEach {
                     File(context.filesDir, "bible_$it").deleteRecursively()
@@ -69,6 +72,7 @@ internal class BibleVersionPersistentCache(
  */
 internal abstract class BibleVersionFileCache(
     private val isExpiring: Boolean,
+    protected val ioDispatcher: CoroutineDispatcher,
     private val now: () -> Long = System::currentTimeMillis,
 ) : BibleVersionCache {
     // Use a mutex to ensure thread safety when accessing the cache. A more
@@ -78,6 +82,9 @@ internal abstract class BibleVersionFileCache(
 
     // the rootDir/
     protected abstract val rootDir: File
+
+    override val storedVersionIds: List<Int>
+        get() = scanForVersionIds(rootDir)
 
     /** @return [File] representing bible_<id>/ dir */
     private fun bibleVersionDir(id: Int): File = File(rootDir, "bible_$id")
@@ -95,11 +102,9 @@ internal abstract class BibleVersionFileCache(
     ): File = File(bibleVersionChaptersDir(versionId), usfm)
 
     // ----- BibleVersionCache
-    override val storedVersionIds: List<Int>
-        get() = scanForVersionIds(rootDir)
 
     override suspend fun version(id: Int): CachedBibleContent<BibleVersion>? =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             if (!versionIsPresent(id)) {
                 return@withContext null
             }
@@ -111,7 +116,7 @@ internal abstract class BibleVersionFileCache(
         }
 
     override suspend fun chapterContent(reference: BibleReference): CachedBibleContent<String>? =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val usfm = reference.chapterUSFM
             val file = chapterContentsFile(usfm, reference.versionId)
 
@@ -126,7 +131,7 @@ internal abstract class BibleVersionFileCache(
     override suspend fun addVersion(
         version: BibleVersion,
         expiresAt: Long?,
-    ) = withContext(Dispatchers.IO) {
+    ) = withContext(ioDispatcher) {
         mutex.withLock {
             ensureExists(bibleVersionDir(version.id))
             val file = bibleVersionMetadataFile(version.id)
@@ -139,7 +144,7 @@ internal abstract class BibleVersionFileCache(
         content: String,
         reference: BibleReference,
         expiresAt: Long?,
-    ) = withContext(Dispatchers.IO) {
+    ) = withContext(ioDispatcher) {
         val usfm = reference.chapterUSFM
 
         mutex.withLock {
@@ -151,19 +156,19 @@ internal abstract class BibleVersionFileCache(
     }
 
     override suspend fun removeVersion(versionId: Int) {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             mutex.withLock { evict(bibleVersionMetadataFile(versionId)) }
         }
     }
 
     override suspend fun removeVersionChapters(versionId: Int) {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             mutex.withLock { bibleVersionChaptersDir(versionId).deleteRecursively() }
         }
     }
 
     override suspend fun removeUnpermittedVersions(permittedIds: Set<Int>) {
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val unpermittedIds = storedVersionIds.filterNot { permittedIds.contains(it) }
             unpermittedIds.forEach { removeVersion(it) }
         }
@@ -171,7 +176,7 @@ internal abstract class BibleVersionFileCache(
 
     override suspend fun removeExpiredEntries() {
         if (!isExpiring) return
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             mutex.withLock {
                 storedVersionIds.forEach { id ->
                     val metadataFile = bibleVersionMetadataFile(id)
@@ -185,10 +190,7 @@ internal abstract class BibleVersionFileCache(
         }
     }
 
-    override fun versionIsPresent(versionId: Int): Boolean {
-        val exists = bibleVersionMetadataFile(versionId).exists()
-        return exists
-    }
+    override fun versionIsPresent(versionId: Int): Boolean = bibleVersionMetadataFile(versionId).exists()
 
     override fun chaptersArePresent(versionId: Int): Boolean {
         val hasChapters =

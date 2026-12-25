@@ -1,6 +1,7 @@
 package com.youversion.platform.core.languages.domain
 
 import com.youversion.platform.core.api.YouVersionApi
+import com.youversion.platform.core.api.languageSubtag
 import com.youversion.platform.core.bibles.domain.BibleVersionRepository
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.core.languages.models.Language
@@ -15,14 +16,14 @@ public class LanguageRepository(
     private val localeCountryCode: String
         get() = Locale.getDefault().country.takeIf { it.isNotEmpty() } ?: "US"
     private val localeLanguageCode: String
-        get() = Locale.getDefault().language
+        get() = Locale.getDefault().languageSubtag().orEmpty()
 
     /** The device's language preference as BCP 47 ranges, most specific first, or empty when it names no language. */
     private val languageRanges: List<String>
         get() {
             val locale = Locale.forLanguageTag(Locale.getDefault().toLanguageTag())
-            if (locale.language.isEmpty()) return emptyList()
-            val subtags = listOf(locale.language, locale.script, locale.country).filter { it.isNotEmpty() }
+            val language = locale.languageSubtag() ?: return emptyList()
+            val subtags = listOf(language, locale.script, locale.country).filter { it.isNotEmpty() }
 
             val primary = subtags.joinToString("-")
             return when (subtags.size) {
@@ -30,6 +31,10 @@ public class LanguageRepository(
                 else -> listOf(primary, subtags.dropLast(1).joinToString("-"))
             }
         }
+
+    private var suggestedLanguageTags: List<String>? = null
+
+    private var languageNames: Map<String, String> = emptyMap()
 
     /**
      * Returns a list of languages based on the given country.
@@ -64,8 +69,16 @@ public class LanguageRepository(
             .mapNotNull { it.languageTag }
             .distinct()
 
-    private var suggestedLanguageTags: List<String>? = null
-
+    /**
+     * Returns the language subtags suggested for the device's country, or for `US` when the device names no country.
+     * Falls back to `en` and `es` when the platform suggests none. When any permitted version is listed, keeps only
+     * the languages that match a permitted version's language tag, which can leave the list empty. The first result
+     * is kept for the lifetime of this repository.
+     *
+     * @throws [com.youversion.platform.core.api.YouVersionNetworkException] if the server answers with an error or
+     *     a response cannot be decoded.
+     * @throws java.io.IOException if the connection fails.
+     */
     public suspend fun suggestedLanguageTags(): List<String> {
         suggestedLanguageTags?.let { return it }
 
@@ -91,8 +104,16 @@ public class LanguageRepository(
             .mapNotNull { it.language }
             .distinct()
 
-    private var languageNames: Map<String, String> = emptyMap()
-
+    /**
+     * Fetches every language's display names and keeps one name per language subtag for [languageName]. A language
+     * with one name keeps that name; otherwise the name in the device's language is kept, then the name in
+     * [version]'s language, then the English name, then the first name listed. Does nothing once names are loaded.
+     *
+     * @param version The Bible version whose language to prefer after the device's, or `null` to skip that step.
+     * @throws [com.youversion.platform.core.api.YouVersionNetworkException] if the server answers with an error or
+     *     the response cannot be decoded.
+     * @throws java.io.IOException if the connection fails.
+     */
     public suspend fun loadLanguageNames(version: BibleVersion?) {
         if (languageNames.isNotEmpty()) return
 
@@ -113,6 +134,10 @@ public class LanguageRepository(
         languageNames = langNames
     }
 
+    /**
+     * Returns the display name for the language subtag [lang]: the name [loadLanguageNames] loaded when there is one,
+     * otherwise the language's name in the device's locale, otherwise [lang] itself.
+     */
     public fun languageName(lang: String): String {
         languageNames[lang]?.let { return it }
         val displayName = Locale.forLanguageTag(lang).getDisplayLanguage(Locale.getDefault())

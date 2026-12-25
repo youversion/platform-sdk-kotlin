@@ -71,6 +71,7 @@ public class SignInWithYouVersionResult
 
         private fun String?.redacted(): String? = this?.let { "<redacted>" }
 
+        /** Creates a [SignInWithYouVersionResult], working out its expiry date from the token's lifetime. */
         public companion object {
             /**
              * Factory function to create a [SignInWithYouVersionResult] while calculating the expiry date
