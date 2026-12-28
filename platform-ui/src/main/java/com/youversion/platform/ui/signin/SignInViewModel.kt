@@ -136,8 +136,8 @@ public class SignInViewModel internal constructor(
         @StringRes internal val confirmButtonResourceId: Int,
     ) {
         STANDARD(
-            titleResourceId = R.string.sign_out,
-            messageResourceId = R.string.sign_out_confirmation_message,
+            titleResourceId = R.string.sign_out_question,
+            messageResourceId = R.string.sign_out_explanation,
             confirmButtonResourceId = R.string.sign_out,
         ),
         UNSYNCED_HIGHLIGHTS(
