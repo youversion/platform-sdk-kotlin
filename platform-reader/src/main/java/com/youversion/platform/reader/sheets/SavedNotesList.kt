@@ -41,7 +41,8 @@ import com.youversion.platform.ui.R as UiR
 /**
  * The notes saved on [draft]'s passage under a divider and the Previously Saved heading, while [isShown], or
  * [placeholder] once none are left to show. When [isInteractive], each opens for editing through [onEdit] and swipes,
- * one at a time as [swipedNoteId] and [onSwipe] track, to reveal a Delete button that calls [onDelete]. A note the
+ * one at a time as [swipedNoteId] and [onSwipe] track, to reveal a Delete button that calls [onDelete]. A note whose
+ * id is in [expandedNoteIds] appears expanded, and [onExpandedChange] is told when one expands or collapses. A note the
  * draft deleted slides toward the start and fades as the rest close the gap, the last one under its heading, and
  * [placeholder] waits until it has left; a note gone for any other reason leaves at once, and so do all of them when
  * [isShown] turns false.
@@ -54,7 +55,9 @@ internal fun SavedNotesSection(
     isEnabled: Boolean,
     isInteractive: Boolean,
     swipedNoteId: String?,
+    expandedNoteIds: Set<String>,
     onSwipe: (String) -> Unit,
+    onExpandedChange: (noteId: String, isExpanded: Boolean) -> Unit,
     onEdit: (Note) -> Unit,
     onDelete: (Note) -> Unit,
     placeholder: @Composable () -> Unit,
@@ -74,9 +77,11 @@ internal fun SavedNotesSection(
             isEnabled = isEnabled,
             isInteractive = isInteractive,
             swipedNoteId = swipedNoteId,
+            expandedNoteIds = expandedNoteIds,
             deleteLabel = deleteLabel,
             exitDirection = exitDirection,
             onSwipe = onSwipe,
+            onExpandedChange = onExpandedChange,
             onEdit = onEdit,
             onDelete = onDelete,
             onLeft = rows::leave,
@@ -92,9 +97,11 @@ private fun SavedNoteRowsColumn(
     isEnabled: Boolean,
     isInteractive: Boolean,
     swipedNoteId: String?,
+    expandedNoteIds: Set<String>,
     deleteLabel: String,
     exitDirection: Int,
     onSwipe: (String) -> Unit,
+    onExpandedChange: (noteId: String, isExpanded: Boolean) -> Unit,
     onEdit: (Note) -> Unit,
     onDelete: (Note) -> Unit,
     onLeft: (Note) -> Unit,
@@ -135,6 +142,8 @@ private fun SavedNoteRowsColumn(
                                     onClick = { onEdit(note) },
                                     onDelete = { onDelete(note) },
                                     modifier = Modifier.padding(horizontal = NoteSheetInset),
+                                    isInitiallyExpanded = note.id in expandedNoteIds,
+                                    onExpandedChange = { onExpandedChange(note.id, it) },
                                 )
                             }
                         if (isInteractive) {

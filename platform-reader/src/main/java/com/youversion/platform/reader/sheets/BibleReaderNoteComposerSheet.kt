@@ -90,7 +90,10 @@ private const val NOTE_TEXT_MAX_LINES = 6
 internal val NoteSheetInset = 24.dp
 private val EditEnterRise = 8.dp
 
-/** A kind of view on a passage, naming the composer or list whose scroll position the sheet restores. */
+/**
+ * A kind of view on a passage, naming the composer or list whose scroll position and expanded notes the sheet
+ * restores.
+ */
 private data class NoteViewPlace(
     val view: NoteView,
     val references: List<BibleReference>,
@@ -127,7 +130,8 @@ private val NoteViewPlaceSaver: Saver<NoteViewPlace, Any> =
  * the top, then scrolls only as far as its focused text field needs to show. A composer or list without unsaved changes
  * opens where the reader last scrolled one of the same kind on the same passage, so Cancel returns to the note they
  * opened; any other, such as the composer that keeps the text of an edited note that is gone from the server, opens at
- * the top, so the kept text shows.
+ * the top, so the kept text shows. The saved notes the reader expanded stay expanded, through an edit and while typing
+ * in the composer hides them, until a composer or list of another kind or on another passage opens.
  *
  * Swiping the sheet away, system Back outside the edit view, Close, and the composer's Cancel call [onDismissRequest]
  * rather than closing it, so the reader is asked before unsaved changes are lost; the sheet closes once the draft is
@@ -198,6 +202,7 @@ internal fun BibleReaderNoteComposerSheet(
     var originPlace by rememberSaveable(stateSaver = NoteViewPlaceSaver) {
         mutableStateOf(NoteViewPlace(draft.view, draft.references))
     }
+    var expandedNoteIds by rememberSaveable { mutableStateOf(emptySet<String>()) }
     LaunchedEffect(noteToDelete, draft.savedNotes, draft.view) {
         if (noteToDelete?.let(draft::isDeletable) == false) noteToDelete = null
     }
@@ -258,6 +263,7 @@ internal fun BibleReaderNoteComposerSheet(
             }
             LaunchedEffect(scrollState, isShown, place) {
                 if (isShown && shown.view != NoteView.EDIT) {
+                    if (place != originPlace) expandedNoteIds = emptySet()
                     originPlace = place
                     snapshotFlow { scrollState.value }.collect { originScrollPosition = it }
                 }
@@ -319,7 +325,14 @@ internal fun BibleReaderNoteComposerSheet(
                             isEnabled = isEnabled,
                             isInteractive = hasSavedNoteActions,
                             swipedNoteId = swipedNoteId,
+                            expandedNoteIds = if (place == originPlace) expandedNoteIds else emptySet(),
                             onSwipe = { swipedNoteId = it },
+                            onExpandedChange = { noteId, isExpanded ->
+                                if (isShown) {
+                                    expandedNoteIds =
+                                        if (isExpanded) expandedNoteIds + noteId else expandedNoteIds - noteId
+                                }
+                            },
                             onEdit = { note -> onEditSavedNote(shown.viewKey, textState.text.toString(), note) },
                             onDelete = { noteToDelete = it },
                         ) {

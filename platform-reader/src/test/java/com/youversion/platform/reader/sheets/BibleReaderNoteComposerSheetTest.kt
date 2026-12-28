@@ -123,6 +123,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val SAVED_STATE_HOST_ID = 4242
+private const val LONG_NOTE_LINE_COUNT = 30
 
 @OptIn(PlatformInternalApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -510,13 +511,99 @@ class BibleReaderNoteComposerSheetTest {
         assertCancelKeepsScrolledPlace()
     }
 
-    private fun composerScrollRange(): ScrollAxisRange =
+    private fun scrollRangeAround(tag: String): ScrollAxisRange =
         composeTestRule
             .onNode(
                 SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and
-                    hasAnyDescendant(hasTestTag("note_content_field")),
+                    hasAnyDescendant(hasTestTag(tag)),
             ).fetchSemanticsNode()
             .config[SemanticsProperties.VerticalScrollAxisRange]
+
+    private fun composerScrollRange(): ScrollAxisRange = scrollRangeAround("note_content_field")
+
+    private fun savedNotesBelowLongNote(): List<Note> =
+        manySavedNotes().mapIndexed { index, note ->
+            if (index == 0) note.withContent((1..LONG_NOTE_LINE_COUNT).joinToString("\n") { "Long $it" }) else note
+        }
+
+    private fun longNoteText(): SemanticsNodeInteraction =
+        composeTestRule.onNodeWithText("Long 1\n", substring = true, useUnmergedTree = true)
+
+    private fun expandLongNote() {
+        composeTestRule.onNodeWithText("More").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        longNoteText().assertTextLayoutLineCount(LONG_NOTE_LINE_COUNT)
+    }
+
+    private fun assertCancelKeepsPlaceBelowExpandedNote(whileEditing: () -> Unit = {}) {
+        val tappedNote = composeTestRule.onNodeWithText("Note 4", substring = true)
+        expandLongNote()
+        tappedNote.performScrollTo()
+        val openedTop = top(tappedNote)
+        val openedScroll = scrollRangeAround("saved_note_card").value()
+        tappedNote.performClick()
+        composeTestRule.waitForIdle()
+        whileEditing()
+
+        shownCancelButton().performClick()
+        composeTestRule.waitForIdle()
+
+        tappedNote.assertIsDisplayed()
+        assertEquals(openedTop, top(tappedNote), absoluteTolerance = 1f)
+        assertEquals(openedScroll, scrollRangeAround("saved_note_card").value())
+        longNoteText().assertTextLayoutLineCount(LONG_NOTE_LINE_COUNT)
+        composeTestRule.onNodeWithText("Less").assertExists()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w320dp-h400dp")
+    fun `Cancel in an edit returns the list to its note below one still expanded`() {
+        draft = draft?.copy(savedNotes = savedNotesBelowLongNote(), isSavedNotesOnly = true)
+        renderComposer()
+
+        assertCancelKeepsPlaceBelowExpandedNote()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w320dp-h400dp")
+    fun `Cancel in an edit returns the composer to its note below one still expanded`() {
+        draft = draft?.copy(savedNotes = savedNotesBelowLongNote())
+        renderComposer()
+
+        assertCancelKeepsPlaceBelowExpandedNote()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a saved note collapsed again with Less stays collapsed after Cancel in an edit`() {
+        draft = draft?.copy(savedNotes = savedNotesBelowLongNote(), isSavedNotesOnly = true)
+        renderComposer()
+        expandLongNote()
+        composeTestRule.onNodeWithText("Less").performScrollTo().performClick()
+
+        composeTestRule.onAllNodesWithTag("saved_note_card")[1].performScrollTo().performClick()
+        shownCancelButton().performClick()
+
+        longNoteText().assertTextLayoutLineCount(6)
+        composeTestRule.onNodeWithText("Less").assertDoesNotExist()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `an expanded saved note is still expanded once the reader clears the composer's text`() {
+        draft = draft?.copy(savedNotes = savedNotesBelowLongNote())
+        renderComposer()
+        expandLongNote()
+
+        composeTestRule.onNodeWithTag("note_content_field").performTextInput("Typed")
+        longNoteText().assertDoesNotExist()
+        composeTestRule.onNodeWithTag("note_content_field").performTextClearance()
+
+        longNoteText().assertTextLayoutLineCount(LONG_NOTE_LINE_COUNT)
+        composeTestRule.onNodeWithText("Less").assertExists()
+    }
 
     private fun editLastNoteKeepingText(): Note {
         renderComposer()
@@ -795,6 +882,69 @@ class BibleReaderNoteComposerSheetTest {
         composeTestRule.onNodeWithText("Line 7", substring = true, useUnmergedTree = true).assertTextLayoutLineCount(7)
         composeTestRule.onNodeWithText("Less").performClick()
         composeTestRule.onNodeWithText("Line 7", substring = true, useUnmergedTree = true).assertTextLayoutLineCount(6)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a note that starts expanded has its full height and Less button from its first frame`() {
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.setContent {
+            BibleReaderMaterialTheme {
+                SavedNoteText(
+                    text = (1..7).joinToString("\n") { "Line $it" },
+                    isEnabled = true,
+                    isInitiallyExpanded = true,
+                )
+            }
+        }
+        val height = { sevenLineNoteText().fetchSemanticsNode().boundsInRoot.height }
+        val firstHeight = height()
+        composeTestRule.onNodeWithText("Less").assertIsDisplayed()
+
+        val laterHeights =
+            List(10) {
+                advanceFrames(1)
+                height()
+            }
+        composeTestRule.mainClock.autoAdvance = true
+
+        assertEquals(List(10) { firstHeight }, laterHeights)
+        sevenLineNoteText().assertTextLayoutLineCount(7)
+        composeTestRule.onNodeWithText("Less").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(height() < firstHeight, "${height()} $firstHeight")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a note reports each More and Less, and collapsing once its text fits six lines`() {
+        val reports = mutableListOf<Boolean>()
+        var text by mutableStateOf((1..7).joinToString("\n") { "Line $it" })
+        composeTestRule.setContent {
+            BibleReaderMaterialTheme {
+                SavedNoteText(
+                    text = text,
+                    isEnabled = true,
+                    isInitiallyExpanded = reports.lastOrNull() == true,
+                    onExpandedChange = { reports += it },
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        assertEquals(emptyList(), reports)
+
+        composeTestRule.onNodeWithText("More").performClick()
+        composeTestRule.onNodeWithText("Less").performClick()
+        composeTestRule.onNodeWithText("More").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(listOf(true, false, true), reports)
+
+        text = "Short"
+        composeTestRule.waitForIdle()
+
+        assertEquals(listOf(true, false, true, false), reports)
+        composeTestRule.onNodeWithText("Less").assertDoesNotExist()
+        composeTestRule.onNodeWithText("More").assertDoesNotExist()
     }
 
     @Test
@@ -1466,7 +1616,9 @@ class BibleReaderNoteComposerSheetTest {
                             isEnabled = true,
                             isInteractive = true,
                             swipedNoteId = null,
+                            expandedNoteIds = emptySet(),
                             onSwipe = {},
+                            onExpandedChange = { _, _ -> },
                             onEdit = {},
                             onDelete = {},
                         ) {}
@@ -2536,6 +2688,50 @@ class BibleReaderNoteComposerSheetTest {
 
         lastSavedNote().assertIsDisplayed()
         assertEquals(openedTop, top(lastSavedNote()), absoluteTolerance = 1f)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w320dp-h400dp")
+    fun `Cancel in an edit after a configuration change returns the list to its note below one still expanded`() {
+        draft = draft?.copy(savedNotes = savedNotesBelowLongNote(), isSavedNotesOnly = true)
+        renderComposerInSavedStateHost()
+
+        assertCancelKeepsPlaceBelowExpandedNote {
+            val savedState = composeTestRule.runOnIdle { savedStateHost.save() }
+            recreateHost(savedState, restoredDraft = draft)
+        }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a note expanded on one passage starts collapsed on another, and stays so after Cancel in an edit`() {
+        draft = draft?.copy(savedNotes = savedNotesBelowLongNote(), isSavedNotesOnly = true)
+        renderComposerInSavedStateHost()
+        expandLongNote()
+        lastSavedNote().performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        val savedState = composeTestRule.runOnIdle { savedStateHost.save() }
+
+        recreateHost(savedState, restoredDraft = null)
+        draft =
+            NoteDraft(
+                listOf(BibleReference(111, "JHN", 3, 17)),
+                emptySet(),
+                "John 3:17",
+                "user:a",
+                savedNotes = savedNotesBelowLongNote(),
+                isSavedNotesOnly = true,
+            )
+        composeTestRule.waitForIdle()
+        longNoteText().assertTextLayoutLineCount(6)
+
+        composeTestRule.onAllNodesWithTag("saved_note_card")[1].performScrollTo().performClick()
+        shownCancelButton().performClick()
+        composeTestRule.waitForIdle()
+
+        longNoteText().assertTextLayoutLineCount(6)
+        composeTestRule.onNodeWithText("Less").assertDoesNotExist()
     }
 
     @Test

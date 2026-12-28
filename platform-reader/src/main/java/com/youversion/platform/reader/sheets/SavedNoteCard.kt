@@ -90,7 +90,8 @@ private val noteTimeRegex =
  * color and age, a footer left out when it has neither a color nor a readable time. When [isInteractive], tapping it
  * calls [onClick] to edit it, shrinking slightly while pressed, or only dimming when animations are off, and its
  * accessibility action calls [onDelete]; otherwise it can only be read. [isEnabled] is false while the sheet is busy,
- * while the view the card is in is being left, and while the card leaves the list.
+ * while the view the card is in is being left, and while the card leaves the list. [isInitiallyExpanded] and
+ * [onExpandedChange] are its [SavedNoteText]'s.
  */
 @Composable
 internal fun SavedNoteCard(
@@ -101,6 +102,8 @@ internal fun SavedNoteCard(
     onClick: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    isInitiallyExpanded: Boolean = false,
+    onExpandedChange: (Boolean) -> Unit = {},
 ) {
     val shape = RoundedCornerShape(12.dp)
     val deleteLabel = stringResource(UiR.string.notes_delete)
@@ -180,7 +183,12 @@ internal fun SavedNoteCard(
             NoteVisibilityPill(isPublic = note.status == NoteStatus.PUBLIC)
         }
         if (note.content.isNotEmpty()) {
-            SavedNoteText(text = note.content, isEnabled = isEnabled)
+            SavedNoteText(
+                text = note.content,
+                isEnabled = isEnabled,
+                isInitiallyExpanded = isInitiallyExpanded,
+                onExpandedChange = onExpandedChange,
+            )
         }
         val colorRgb = note.color?.let(::highlightRgbOrNull)
         val createdMillis = note.createdTime?.let(::noteTimeMillis)
@@ -291,14 +299,20 @@ internal fun NoteVisibilityPill(
  * the ellipsis appears once the note has shrunk to six lines. A note that stops running past six lines, such as when
  * the drawer widens, returns to collapsed with no button. The button works only while [isEnabled] and fades to half
  * opacity otherwise, and both states survive activity recreation.
+ *
+ * A [text] shown for the first time, or in place of another, starts at its full height with its Less button when
+ * [isInitiallyExpanded], and collapsed otherwise. [onExpandedChange] is told each time the button expands or collapses
+ * the note, and when the note returns to collapsed because it fits six lines.
  */
 @Composable
 internal fun SavedNoteText(
     text: String,
     isEnabled: Boolean,
+    isInitiallyExpanded: Boolean = false,
+    onExpandedChange: (Boolean) -> Unit = {},
 ) {
-    var isExpanded by rememberSaveable(text) { mutableStateOf(false) }
-    var isOverflowing by rememberSaveable(text) { mutableStateOf(false) }
+    var isExpanded by rememberSaveable(text) { mutableStateOf(isInitiallyExpanded) }
+    var isOverflowing by rememberSaveable(text) { mutableStateOf(isInitiallyExpanded) }
     var isClamped by remember(text) { mutableStateOf(!isExpanded) }
     var collapsedHeightPx by remember(text) { mutableIntStateOf(0) }
     val collapsingHeightModifier =
@@ -345,6 +359,7 @@ internal fun SavedNoteText(
                     isExpanded = false
                     isClamped = true
                     isOverflowing = false
+                    onExpandedChange(false)
                 }
             },
         )
@@ -362,6 +377,7 @@ internal fun SavedNoteText(
                         if (isExpanded) {
                             isClamped = false
                         }
+                        onExpandedChange(isExpanded)
                     },
             )
         }
