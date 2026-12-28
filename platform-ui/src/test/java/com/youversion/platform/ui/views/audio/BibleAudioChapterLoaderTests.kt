@@ -130,6 +130,118 @@ class BibleAudioChapterLoaderTests {
         }
 
     @Test
+    fun `a preferred stable id finds the recording under a changed id and keeps the others selectable`() =
+        runTest {
+            stubCatalog(
+                audioBible("a", stableId = "stable-a"),
+                audioBible("b-new", stableId = "stable-b"),
+                audioBible("c"),
+            )
+            stubChapter("a")
+            stubChapter("b-new")
+            stubChapter("c")
+
+            val emissions =
+                loader().recordings(genesis1, null, preferredId = "b-old", preferredStableId = "stable-b").toList()
+
+            assertEquals("b-new", emissions.first().preferred?.id)
+            assertEquals(
+                listOf("b-new" to "stable-b", "a" to "stable-a", "c" to null),
+                emissions.last().recordings.map { it.id to it.stableId },
+            )
+        }
+
+    @Test
+    fun `a preferred stable id comes before a preferred id, which comes before the rest`() =
+        runTest {
+            stubCatalog(
+                audioBible("a", stableId = "stable-a"),
+                audioBible("b", stableId = "stable-b"),
+                audioBible("c", stableId = "stable-c"),
+            )
+            stubChapter("a")
+            stubChapter("b")
+            stubChapter("c")
+
+            val emissions =
+                loader().recordings(genesis1, null, preferredId = "b", preferredStableId = "stable-c").toList()
+
+            assertEquals(listOf("c", "b", "a"), emissions.last().recordings.map { it.id })
+        }
+
+    @Test
+    fun `a preferred stable id the selection leaves out falls back to the recordings it allows`() =
+        runTest {
+            stubCatalog(audioBible("a", stableId = "stable-a"), audioBible("b", stableId = "stable-b"), audioBible("c"))
+            stubChapter("a")
+            stubChapter("b")
+            stubChapter("c")
+
+            val emissions =
+                loader()
+                    .recordings(
+                        genesis1,
+                        selection = { _, audioBibles -> listOf(audioBibles[2], audioBibles[1]) },
+                        preferredId = null,
+                        preferredStableId = "stable-a",
+                    ).toList()
+
+            assertEquals(listOf("c", "b"), emissions.last().recordings.map { it.id })
+            coVerify(exactly = 0) { api.chapter("a", any(), any()) }
+        }
+
+    @Test
+    fun `a preferred stable id the catalog does not list falls back to the preferred id, then catalog order`() =
+        runTest {
+            stubCatalog(audioBible("a", stableId = "stable-a"), audioBible("b"), audioBible("c"))
+            stubChapter("a")
+            stubChapter("b")
+            stubChapter("c")
+
+            val withPreferredId =
+                loader().recordings(genesis1, null, preferredId = "c", preferredStableId = "stable-gone").toList()
+            val withoutPreferredId =
+                loader().recordings(genesis1, null, preferredId = null, preferredStableId = "stable-gone").toList()
+
+            assertEquals(listOf("c", "a", "b"), withPreferredId.last().recordings.map { it.id })
+            assertEquals(listOf("a", "b", "c"), withoutPreferredId.last().recordings.map { it.id })
+        }
+
+    @Test
+    fun `null preferences keep the catalog order when recordings have no stable id`() =
+        runTest {
+            stubCatalog(audioBible("a", stableId = "stable-a"), audioBible("b", stableId = null))
+            stubChapter("a")
+            stubChapter("b")
+
+            val emissions = loader().recordings(genesis1, null, preferredId = null, preferredStableId = null).toList()
+
+            assertEquals(listOf("a", "b"), emissions.last().recordings.map { it.id })
+        }
+
+    @Test
+    fun `blank preferences keep the catalog order when recordings have the same blank ids`() =
+        runTest {
+            listOf("", " ").forEach { blank ->
+                stubCatalog(
+                    audioBible("a", stableId = "stable-a"),
+                    audioBible("b", stableId = null),
+                    audioBible("c", stableId = blank),
+                    audioBible(blank),
+                )
+                coEvery { api.chapter(any(), "GEN", "1") } returns audioChapter("https://example.test/chapter.mp3")
+
+                val stableIdEmissions =
+                    loader().recordings(genesis1, null, preferredId = null, preferredStableId = blank).toList()
+                val idEmissions =
+                    loader().recordings(genesis1, null, preferredId = blank, preferredStableId = null).toList()
+
+                assertEquals(listOf("a", "b", "c", blank), stableIdEmissions.last().recordings.map { it.id })
+                assertEquals(listOf("a", "b", "c", blank), idEmissions.last().recordings.map { it.id })
+            }
+        }
+
+    @Test
     fun `the selection sees the reference and the whole catalog in server order and orders the candidates`() =
         runTest {
             stubCatalog(audioBible("a"), audioBible("b"), nextPageToken = "next")
