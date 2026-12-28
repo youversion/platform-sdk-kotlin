@@ -14,6 +14,7 @@ internal class UserSettingsRepository(
         // holds the extra leading, so it gets a key of its own rather than a conversion on read.
         private const val KEY_BIBLE_READER_LINE_SPACING_FRACTION =
             "bible-reader-view--line-spacing-fraction"
+        private const val KEY_BIBLE_READER_AUDIO_BIBLE_STABLE_ID = "bible-reader-view--audio-bible-stable-id"
     }
 
     var readerThemeId: Int?
@@ -31,4 +32,9 @@ internal class UserSettingsRepository(
     var readerLineSpacingFraction: Float?
         get() = storage.getFloatOrNull(KEY_BIBLE_READER_LINE_SPACING_FRACTION)
         set(value) = storage.putFloat(KEY_BIBLE_READER_LINE_SPACING_FRACTION, value)
+
+    /** The stable id last saved for an Audio Bible recording the user chose, or `null` when none is saved. */
+    var readerAudioBibleStableId: String?
+        get() = storage.getStringOrNull(KEY_BIBLE_READER_AUDIO_BIBLE_STABLE_ID)
+        set(value) = storage.putString(KEY_BIBLE_READER_AUDIO_BIBLE_STABLE_ID, value)
 }

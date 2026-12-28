@@ -7,6 +7,7 @@ import com.youversion.platform.core.audiobibles.models.AudioBibleSelection
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.reader.domain.BibleReaderRepository
+import com.youversion.platform.reader.domain.UserSettingsRepository
 import com.youversion.platform.ui.views.audio.BibleAudioChapterLoader
 import com.youversion.platform.ui.views.audio.BibleAudioChapterRecording
 import com.youversion.platform.ui.views.audio.BibleAudioPlaybackPhase
@@ -38,6 +39,11 @@ import kotlin.time.Duration
  * allow it. A pause withdraws permission to open the next chapter, including a pause from outside Lyrics, such as
  * headphones unplugged or audio focus lost.
  *
+ * Only a narrator the user selects is saved to [userSettingsRepository], by its stable id. Every load prefers the
+ * saved narrator when the host's selection allows it, and a fallback to another recording leaves it saved. A selected
+ * narrator with no stable id is not saved, but in its Bible version it is preferred over the saved one until another
+ * narrator plays.
+ *
  * @param verseTexts The plain text of each verse in a chapter, keyed by verse number.
  * @param elapsedRealtime The clock the sleep deadline is measured on.
  */
@@ -47,6 +53,7 @@ internal class ReaderLyricsViewModel(
     private var selection: AudioBibleSelection?,
     private val passageHost: ReaderPassageHost,
     private val bibleReaderRepository: BibleReaderRepository,
+    private val userSettingsRepository: UserSettingsRepository,
     private val verseTexts: suspend (BibleReference) -> Map<Int, String>?,
     private val elapsedRealtime: () -> Long,
 ) : ViewModel() {
@@ -65,7 +72,7 @@ internal class ReaderLyricsViewModel(
     private var sleepJob: Job? = null
     private var textChapter: BibleReference? = null
     private var textJob: Job? = null
-    private var retainedNarrator: RetainedNarrator? = null
+    private var sessionNarrator: SessionNarrator? = null
     private var shouldAdvanceOnCompletion = false
 
     val state: StateFlow<State> = _state.asStateFlow()
@@ -165,11 +172,18 @@ internal class ReaderLyricsViewModel(
         loadJob?.cancel()
         load = Load(reference, generation)
         hasLookupFailed = false
-        val preferredId = retainedNarrator?.takeIf { it.versionId == reference.versionId }?.id
+        val session = sessionNarrator?.takeIf { it.versionId == reference.versionId }
+        val preferredId = session?.id
+        val preferredStableId =
+            if (session is SessionNarrator.ExplicitWithoutStableId) {
+                null
+            } else {
+                userSettingsRepository.readerAudioBibleStableId
+            }
         loadJob =
             viewModelScope.launch {
                 try {
-                    loader.recordings(reference, selection, preferredId).collect { found ->
+                    loader.recordings(reference, selection, preferredId, preferredStableId).collect { found ->
                         val hasFailure = found.isSettled && found.recordings.isEmpty() && found.hasLookupFailure
                         if (hasFailure) hasLookupFailed = true
                         onRecordings(generation, found.recordings, found.isSettled, hasFailure)
@@ -240,7 +254,7 @@ internal class ReaderLyricsViewModel(
             return
         }
         val playingOwnerId = transport.state.value.activeOwnerId
-        retainedNarrator = RetainedNarrator(recording.reference.versionId, recording.id)
+        retainSessionNarrator(recording.reference.versionId, recording.id)
         render(
             phase =
                 active.copy(
@@ -260,7 +274,7 @@ internal class ReaderLyricsViewModel(
         val load = load ?: return
         val reference = load.reference ?: return
         val recording = availability.recording
-        retainedNarrator = RetainedNarrator(reference.versionId, recording.id)
+        retainSessionNarrator(reference.versionId, recording.id)
         render(
             phase =
                 ReaderLyricsPhase
@@ -426,6 +440,14 @@ internal class ReaderLyricsViewModel(
         val active = active ?: return
         val media = active.media as? Media.Ready ?: return
         val recording = active.narrators.known.firstOrNull { it.id == id } ?: return
+        val versionId = recording.reference.versionId
+        val stableId = recording.stableId?.takeIf { it.isNotBlank() }
+        if (stableId != null) {
+            userSettingsRepository.readerAudioBibleStableId = stableId
+            sessionNarrator = SessionNarrator.Retained(versionId, recording.id)
+        } else {
+            sessionNarrator = SessionNarrator.ExplicitWithoutStableId(versionId, recording.id)
+        }
         if (recording == media.recording) return
         val verse = media.recording.displayedVerse(_state.value.positionMilliseconds)
         val position =
@@ -435,12 +457,19 @@ internal class ReaderLyricsViewModel(
                 ?.startMilliseconds
                 ?: recording.startMilliseconds
         val isPlaying = isOwner && transport.state.value.isPlaybackRequested
-        retainedNarrator = RetainedNarrator(recording.reference.versionId, recording.id)
         render(
             phase = active.copy(media = Media.Ready(media.generation, recording)),
             positionMilliseconds = position,
         )
         if (isOwner) start(recording, position, isSoundRequested = isPlaying)
+    }
+
+    private fun retainSessionNarrator(
+        versionId: Int,
+        id: String,
+    ) {
+        if (sessionNarrator == SessionNarrator.ExplicitWithoutStableId(versionId, id)) return
+        sessionNarrator = SessionNarrator.Retained(versionId, id)
     }
 
     private fun setSleepTimer(duration: Duration?) {
@@ -593,10 +622,20 @@ internal class ReaderLyricsViewModel(
         val generation: Long,
     )
 
-    private data class RetainedNarrator(
-        val versionId: Int,
-        val id: String,
-    )
+    private sealed interface SessionNarrator {
+        val versionId: Int
+        val id: String
+
+        data class Retained(
+            override val versionId: Int,
+            override val id: String,
+        ) : SessionNarrator
+
+        data class ExplicitWithoutStableId(
+            override val versionId: Int,
+            override val id: String,
+        ) : SessionNarrator
+    }
 
     /**
      * The plain text of each verse in [chapter], keyed by verse number.

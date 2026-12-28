@@ -52,6 +52,7 @@ internal val PlatformReaderKoinModule =
                 selection = params.getOrNull(),
                 passageHost = params.get(),
                 bibleReaderRepository = get(),
+                userSettingsRepository = get(),
                 verseTexts = { reference -> BibleVersionRendering.verseTexts(bibleChapterRepository, reference) },
                 elapsedRealtime = SystemClock::elapsedRealtime,
             )

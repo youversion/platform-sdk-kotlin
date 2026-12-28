@@ -25,6 +25,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 
+private const val STABLE_ID_KEY = "bible-reader-view--audio-bible-stable-id"
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReaderLyricsViewModelTests {
     private val mainDispatcher = UnconfinedTestDispatcher()
@@ -39,18 +41,43 @@ class ReaderLyricsViewModelTests {
         Dispatchers.resetMain()
     }
 
-    private fun lyricsTest(block: suspend ReaderLyricsFixture.(TestScope) -> Unit) =
-        runTest(mainDispatcher) {
-            val fixture = ReaderLyricsFixture(this)
-            fixture.catalog(audioBible("a"))
-            fixture.chapter("a", genesis1)
-            fixture.chapter("a", genesis2)
-            fixture.chapter("a", exodus1)
-            fixture.block(this)
-        }
+    private fun lyricsTest(
+        storage: InMemoryStorage = InMemoryStorage(),
+        block: suspend ReaderLyricsFixture.(TestScope) -> Unit,
+    ) = runTest(mainDispatcher) {
+        val fixture = ReaderLyricsFixture(this, storage)
+        fixture.catalog(audioBible("a"))
+        fixture.chapter("a", genesis1)
+        fixture.chapter("a", genesis2)
+        fixture.chapter("a", exodus1)
+        fixture.block(this)
+    }
 
     private val ReaderLyricsFixture.lastPlay: FakeBibleAudioTransport.Play
         get() = transport.plays.last()
+
+    private val ReaderLyricsFixture.savedStableId: String?
+        get() = storage.getStringOrNull(STABLE_ID_KEY)
+
+    private fun storageWithSaved(stableId: String) = InMemoryStorage(mapOf(STABLE_ID_KEY to stableId))
+
+    private fun ReaderLyricsFixture.playableCatalog(vararg audioBibles: AudioBible) {
+        catalog(*audioBibles)
+        audioBibles.forEach { audioBible ->
+            listOf(genesis1, genesis2, exodus1).forEach { chapter(audioBible.id, it) }
+        }
+    }
+
+    private fun ReaderLyricsFixture.goToNextChapter(viewModel: ReaderLyricsViewModel) {
+        viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
+        viewModel.followChapterRequests()
+    }
+
+    private val ReaderLyricsViewModel.playableRecordingId: String
+        get() =
+            assertIs<Availability.Playable>(assertIs<ReaderLyricsPhase.Idle>(state.value.phase).availability)
+                .recording
+                .id
 
     @Test
     fun `opening a playable chapter shows expanded Lyrics and starts once at offset 0`() =
@@ -832,4 +859,278 @@ class ReaderLyricsViewModelTests {
                     .map { it.id },
             )
         }
+
+    @Test
+    fun `loading, opening, and playing an automatic narrator across chapters save nothing`() =
+        lyricsTest {
+            playableCatalog(audioBible("a", stableId = "stable-a"), audioBible("b", stableId = "stable-b"))
+            val viewModel = viewModel()
+
+            viewModel.openOn(genesis1)
+            goToNextChapter(viewModel)
+            viewModel.onAction(Action.Back)
+            viewModel.onAction(Action.Open)
+
+            assertEquals(listOf("a", "a", "a"), transport.plays.map { it.recordingId })
+            assertEquals(emptyList(), storage.writtenKeys)
+        }
+
+    @Test
+    fun `restoring the saved narrator plays it across chapters without saving it again`() =
+        lyricsTest(storageWithSaved("stable-b")) {
+            playableCatalog(audioBible("a", stableId = "stable-a"), audioBible("b", stableId = "stable-b"))
+            val viewModel = viewModel()
+
+            viewModel.openOn(genesis1)
+            goToNextChapter(viewModel)
+
+            assertEquals(listOf("b", "b"), transport.plays.map { it.recordingId })
+            assertEquals(emptyList(), storage.writtenKeys)
+        }
+
+    @Test
+    fun `a selected narrator plays after a relaunch under its new id with the others still selectable`() =
+        lyricsTest { scope ->
+            playableCatalog(audioBible("a", stableId = "stable-a"), audioBible("b-old", stableId = "stable-b"))
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            viewModel.onAction(Action.SelectNarrator("b-old"))
+            assertEquals("stable-b", savedStableId)
+
+            with(ReaderLyricsFixture(scope, storage)) {
+                playableCatalog(audioBible("a", stableId = "stable-a"), audioBible("b-new", stableId = "stable-b"))
+                val relaunched = viewModel()
+                relaunched.openOn(genesis1)
+
+                assertEquals(listOf("b-new"), transport.plays.map { it.recordingId })
+                assertEquals(
+                    listOf("b-new", "a"),
+                    relaunched.active.narrators.known
+                        .map { it.id },
+                )
+
+                relaunched.onAction(Action.SelectNarrator("a"))
+                assertEquals("a", lastPlay.recordingId)
+                assertEquals("stable-a", savedStableId)
+            }
+        }
+
+    @Test
+    fun `selecting the narrator that already plays saves it without playing it again`() =
+        lyricsTest {
+            playableCatalog(audioBible("a", stableId = "stable-a"), audioBible("b", stableId = "stable-b"))
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+
+            viewModel.onAction(Action.SelectNarrator("a"))
+
+            assertEquals("stable-a", savedStableId)
+            assertEquals(1, transport.plays.size)
+        }
+
+    @Test
+    fun `selecting an unknown narrator changes neither the saved narrator nor playback`() =
+        lyricsTest(storageWithSaved("stable-a")) {
+            playableCatalog(audioBible("a", stableId = "stable-a"), audioBible("b", stableId = "stable-b"))
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+
+            viewModel.onAction(Action.SelectNarrator("unknown"))
+
+            assertEquals(emptyList(), storage.writtenKeys)
+            assertEquals("a", viewModel.active.recording?.id)
+            assertEquals(1, transport.plays.size)
+        }
+
+    private fun assertNarratorWithoutStableIdLastsForTheSession(stableId: String?) =
+        lyricsTest(storageWithSaved("stable-a")) { scope ->
+            val audioBibles = arrayOf(audioBible("a", stableId = "stable-a"), audioBible("b", stableId = stableId))
+            playableCatalog(*audioBibles)
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            assertEquals("a", lastPlay.recordingId)
+
+            viewModel.onAction(Action.SelectNarrator("b"))
+            assertEquals("b", lastPlay.recordingId)
+            goToNextChapter(viewModel)
+            assertEquals("b", lastPlay.recordingId)
+            viewModel.onAction(Action.Back)
+            viewModel.onAction(Action.Open)
+            goToNextChapter(viewModel)
+
+            assertEquals(exodus1, lastPlay.reference)
+            assertEquals("b", lastPlay.recordingId)
+            assertEquals(emptyList(), storage.writtenKeys)
+
+            with(ReaderLyricsFixture(scope, storage)) {
+                playableCatalog(*audioBibles)
+                viewModel().openOn(genesis1)
+
+                assertEquals("a", lastPlay.recordingId)
+                assertEquals("stable-a", savedStableId)
+            }
+        }
+
+    @Test
+    fun `a selected narrator with a null stable id lasts for the session and leaves the saved one`() =
+        assertNarratorWithoutStableIdLastsForTheSession(stableId = null)
+
+    @Test
+    fun `a selected narrator with an empty stable id lasts for the session and leaves the saved one`() =
+        assertNarratorWithoutStableIdLastsForTheSession(stableId = "")
+
+    @Test
+    fun `a selected narrator with a whitespace stable id lasts for the session and leaves the saved one`() =
+        assertNarratorWithoutStableIdLastsForTheSession(stableId = " ")
+
+    @Test
+    fun `selecting the playing fallback without a stable id keeps it when the saved narrator is playable again`() =
+        lyricsTest(storageWithSaved("stable-a")) {
+            playableCatalog(audioBible("a", stableId = "stable-a"), audioBible("b"))
+            noChapter("a", genesis1)
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+
+            viewModel.onAction(Action.SelectNarrator("b"))
+            goToNextChapter(viewModel)
+
+            assertEquals(listOf("b", "b"), transport.plays.map { it.recordingId })
+            assertEquals(emptyList(), storage.writtenKeys)
+        }
+
+    @Test
+    fun `a narrator selected after one without a stable id is saved and plays the next chapter`() =
+        lyricsTest(storageWithSaved("stable-a")) {
+            playableCatalog(
+                audioBible("a", stableId = "stable-a"),
+                audioBible("b"),
+                audioBible("c", stableId = "stable-c"),
+            )
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            viewModel.onAction(Action.SelectNarrator("b"))
+
+            viewModel.onAction(Action.SelectNarrator("c"))
+            goToNextChapter(viewModel)
+
+            assertEquals("c", lastPlay.recordingId)
+            assertEquals("stable-c", savedStableId)
+        }
+
+    @Test
+    fun `a selected narrator without a stable id yields to the saved one in another version and after returning`() =
+        lyricsTest(storageWithSaved("stable-a")) {
+            playableCatalog(audioBible("b"), audioBible("a", stableId = "stable-a"))
+            catalog(
+                audioBible("b", versionId = 222),
+                audioBible("a", versionId = 222, stableId = "stable-a"),
+                versionId = 222,
+            )
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            viewModel.onAction(Action.SelectNarrator("b"))
+            assertEquals("b", lastPlay.recordingId)
+
+            viewModel.openOn(BibleReference(222, "GEN", 1))
+            assertEquals("a", lastPlay.recordingId)
+            assertEquals(222, lastPlay.reference.versionId)
+
+            viewModel.openOn(genesis2)
+            assertEquals("a", lastPlay.recordingId)
+            assertEquals(genesis2, lastPlay.reference)
+            assertEquals(emptyList(), storage.writtenKeys)
+        }
+
+    @Test
+    fun `a saved narrator the selection leaves out falls back, and plays again once the selection allows it`() =
+        lyricsTest(storageWithSaved("stable-a")) {
+            playableCatalog(audioBible("a", stableId = "stable-a"), audioBible("b", stableId = "stable-b"))
+            val viewModel = viewModel(selection = { _, catalog -> catalog.filter { it.id == "b" } })
+            viewModel.openOn(genesis1)
+            assertEquals("b", lastPlay.recordingId)
+            assertEquals("stable-a", savedStableId)
+
+            viewModel.onAction(Action.UpdateAudioBibleSelection { _, catalog -> catalog.sortedByDescending { it.id } })
+            goToNextChapter(viewModel)
+
+            assertEquals("a", lastPlay.recordingId)
+            assertEquals(emptyList(), storage.writtenKeys)
+        }
+
+    @Test
+    fun `a saved narrator without the chapter falls back, and plays again on a chapter it has`() =
+        lyricsTest(storageWithSaved("stable-a")) {
+            playableCatalog(audioBible("a", stableId = "stable-a"), audioBible("b", stableId = "stable-b"))
+            noChapter("a", genesis1)
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            assertEquals("b", lastPlay.recordingId)
+            assertEquals("stable-a", savedStableId)
+
+            goToNextChapter(viewModel)
+
+            assertEquals("a", lastPlay.recordingId)
+            assertEquals(emptyList(), storage.writtenKeys)
+        }
+
+    @Test
+    fun `an untimed saved narrator falls back on a verse range, and plays again on a whole chapter`() =
+        lyricsTest(storageWithSaved("stable-a")) {
+            playableCatalog(
+                audioBible("a", hasTimings = false, stableId = "stable-a"),
+                audioBible("b", stableId = "stable-b"),
+            )
+            chapter("a", genesis2, timings = null)
+            val viewModel = viewModel()
+            viewModel.openOn(BibleReference(VERSION_ID, "GEN", 1, verseStart = 1, verseEnd = 2))
+            assertEquals("b", lastPlay.recordingId)
+            assertEquals("stable-a", savedStableId)
+
+            viewModel.openOn(genesis2)
+
+            assertEquals("a", lastPlay.recordingId)
+            assertEquals(emptyList(), storage.writtenKeys)
+        }
+
+    @Test
+    fun `a saved narrator another version does not list falls back there, and plays again on return`() =
+        lyricsTest(storageWithSaved("stable-a")) {
+            playableCatalog(audioBible("b", stableId = "stable-b"), audioBible("a", stableId = "stable-a"))
+            catalog(audioBible("c", versionId = 222, stableId = "stable-c"), versionId = 222)
+            chapter("c", genesis1)
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            assertEquals("a", lastPlay.recordingId)
+
+            viewModel.openOn(BibleReference(222, "GEN", 1))
+            assertEquals("c", lastPlay.recordingId)
+            assertEquals("stable-a", savedStableId)
+
+            viewModel.openOn(genesis2)
+            assertEquals("a", lastPlay.recordingId)
+            assertEquals(emptyList(), storage.writtenKeys)
+        }
+
+    private fun assertBlankSavedStableIdMatchesNothing(blank: String) =
+        lyricsTest(storageWithSaved(blank)) {
+            playableCatalog(
+                audioBible("a", stableId = "stable-a"),
+                audioBible("b", stableId = null),
+                audioBible("c", stableId = blank),
+            )
+            val viewModel = viewModel()
+
+            viewModel.showInReader(genesis1)
+
+            assertEquals("a", viewModel.playableRecordingId)
+            assertEquals(emptyList(), storage.writtenKeys)
+        }
+
+    @Test
+    fun `an empty saved stable id does not match a recording with a null or empty one`() =
+        assertBlankSavedStableIdMatchesNothing("")
+
+    @Test
+    fun `a whitespace saved stable id does not match a recording with a null or whitespace one`() =
+        assertBlankSavedStableIdMatchesNothing(" ")
 }
