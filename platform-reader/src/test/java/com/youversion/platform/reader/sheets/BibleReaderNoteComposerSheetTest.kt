@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -54,6 +55,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasAnySibling
@@ -686,6 +688,33 @@ class BibleReaderNoteComposerSheetTest {
 
         sevenLineNoteText().assertIsDisplayed()
         composeTestRule.onNodeWithText("More").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a saved note's short text can be laid out without a width limit`() {
+        composeTestRule.setContent {
+            BibleReaderMaterialTheme {
+                Box(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    SavedNoteText(text = "Line 1", isEnabled = true)
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithText("Line 1").assertIsDisplayed()
+        composeTestRule.onNodeWithText("More").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a saved note's text stays at the top of a space taller than it needs`() {
+        composeTestRule.setContent {
+            BibleReaderMaterialTheme {
+                Box(modifier = Modifier.size(300.dp), propagateMinConstraints = true) {
+                    SavedNoteText(text = "Line 1", isEnabled = true)
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithText("Line 1").assertTopPositionInRootIsEqualTo(16.dp)
     }
 
     private fun editLastNoteKeepingText(): Note {

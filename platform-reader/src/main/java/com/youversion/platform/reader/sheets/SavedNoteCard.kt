@@ -300,15 +300,15 @@ internal fun NoteVisibilityPill(
  * the drawer widens, returns to collapsed with no button. The button works only while [isEnabled] and fades to half
  * opacity otherwise.
  *
- * A [text] shown for the first time, in place of another, or after activity recreation starts at its full height with
- * its Less button when [isInitiallyExpanded] and it runs past six lines, and collapsed otherwise. [onExpandedChange] is
- * told each time the button expands or collapses the note, and when the note returns to collapsed because it fits six
- * lines, so the caller can save whether it is expanded.
+ * A [text] shown for the first time, in place of another, or after activity recreation starts expanded, with a Less
+ * button, when [isInitiallyExpanded] and it runs past six lines, and collapsed otherwise. [onExpandedChange] is told
+ * each time the button expands or collapses the note, and when the note returns to collapsed because it fits six lines,
+ * so the caller can save whether it is expanded.
  *
- * The button is composed from the text's own layout, in the same layout pass, so a newly shown card has its full height
- * from its first frame, and a scroll position restored around it is not cut short by a button that arrives late. A
- * [text] that replaces another in a card already shown animates to its new height instead. The note cannot be asked for
- * intrinsic sizes.
+ * The button is composed from the text's own layout, in the same layout pass, so a newly shown card has its final
+ * height from its first frame, and a scroll position restored around it is not cut short by a button that arrives late.
+ * A [text] that replaces another in a card already shown animates to its new height instead. The note cannot be asked
+ * for intrinsic sizes.
  */
 @Composable
 internal fun SavedNoteText(
