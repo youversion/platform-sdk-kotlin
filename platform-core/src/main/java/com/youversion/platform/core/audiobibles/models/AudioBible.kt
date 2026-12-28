@@ -9,6 +9,9 @@ import kotlinx.serialization.Serializable
  *
  * @property id The recording's id. It is opaque and can change between catalog responses, so later Audio Bible
  *     requests must use the id from the response in hand.
+ * @property stableId The durable key of the recording within this environment, or `null` when absent. Save it
+ *     to compare recordings or to filter the catalog by it. Use the current [id], not this key, for playback and
+ *     every other recording request.
  * @property title The display title.
  * @property isDramatized Whether the recording is dramatized.
  * @property hasTimings Whether the recording provides verse timings. It does not supply them; each
@@ -23,6 +26,7 @@ public class AudioBible
     @PlatformInternalApi
     constructor(
         @SerialName("id") public val id: String,
+        @SerialName("stable_id") public val stableId: String? = null,
         @SerialName("title") public val title: String,
         @SerialName("dramatized") public val isDramatized: Boolean,
         @SerialName("has_timings") public val hasTimings: Boolean,
@@ -35,6 +39,7 @@ public class AudioBible
             if (this === other) return true
             if (other !is AudioBible) return false
             return id == other.id &&
+                stableId == other.stableId &&
                 title == other.title &&
                 isDramatized == other.isDramatized &&
                 hasTimings == other.hasTimings &&
@@ -46,6 +51,7 @@ public class AudioBible
 
         override fun hashCode(): Int {
             var result = id.hashCode()
+            result = 31 * result + stableId.hashCode()
             result = 31 * result + title.hashCode()
             result = 31 * result + isDramatized.hashCode()
             result = 31 * result + hasTimings.hashCode()
@@ -57,6 +63,7 @@ public class AudioBible
         }
 
         override fun toString(): String =
-            "AudioBible(id=$id, title=$title, isDramatized=$isDramatized, hasTimings=$hasTimings, " +
-                "copyright=$copyright, organizationId=$organizationId, versionIds=$versionIds, languageTag=$languageTag)"
+            "AudioBible(id=$id, stableId=$stableId, title=$title, isDramatized=$isDramatized, " +
+                "hasTimings=$hasTimings, copyright=$copyright, organizationId=$organizationId, " +
+                "versionIds=$versionIds, languageTag=$languageTag)"
     }

@@ -151,7 +151,9 @@ public final class com/youversion/platform/core/api/YouVersionNetworkException$V
 
 public abstract interface class com/youversion/platform/core/audiobibles/api/AudioBiblesApi {
 	public abstract fun audioBible (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun audioBibles (Ljava/lang/Integer;Ljava/util/List;Ljava/lang/Integer;Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun audioBibles (Ljava/lang/Integer;Ljava/util/List;Ljava/lang/Integer;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun audioBibles$default (Lcom/youversion/platform/core/audiobibles/api/AudioBiblesApi;Ljava/lang/Integer;Ljava/util/List;Ljava/lang/Integer;Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun audioBibles$default (Lcom/youversion/platform/core/audiobibles/api/AudioBiblesApi;Ljava/lang/Integer;Ljava/util/List;Ljava/lang/Integer;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun book (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun books (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -161,6 +163,8 @@ public abstract interface class com/youversion/platform/core/audiobibles/api/Aud
 }
 
 public final class com/youversion/platform/core/audiobibles/api/AudioBiblesApi$DefaultImpls {
+	public static fun audioBibles (Lcom/youversion/platform/core/audiobibles/api/AudioBiblesApi;Ljava/lang/Integer;Ljava/util/List;Ljava/lang/Integer;Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun audioBibles$default (Lcom/youversion/platform/core/audiobibles/api/AudioBiblesApi;Ljava/lang/Integer;Ljava/util/List;Ljava/lang/Integer;Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun audioBibles$default (Lcom/youversion/platform/core/audiobibles/api/AudioBiblesApi;Ljava/lang/Integer;Ljava/util/List;Ljava/lang/Integer;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
@@ -172,6 +176,7 @@ public final class com/youversion/platform/core/audiobibles/models/AudioBible {
 	public final fun getId ()Ljava/lang/String;
 	public final fun getLanguageTag ()Ljava/lang/String;
 	public final fun getOrganizationId ()Ljava/lang/String;
+	public final fun getStableId ()Ljava/lang/String;
 	public final fun getTitle ()Ljava/lang/String;
 	public final fun getVersionIds ()Ljava/util/List;
 	public fun hashCode ()I
