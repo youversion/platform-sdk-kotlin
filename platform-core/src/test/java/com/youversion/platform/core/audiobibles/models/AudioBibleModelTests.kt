@@ -8,6 +8,7 @@ import kotlin.test.assertTrue
 class AudioBibleModelTests {
     private fun recording(
         id: String = "opaque.recording",
+        stableId: String? = "stable.recording",
         title: String = "Example Audio Bible",
         isDramatized: Boolean = true,
         hasTimings: Boolean = true,
@@ -17,6 +18,7 @@ class AudioBibleModelTests {
         languageTag: String = "en",
     ) = AudioBible(
         id = id,
+        stableId = stableId,
         title = title,
         isDramatized = isDramatized,
         hasTimings = hasTimings,
@@ -76,9 +78,9 @@ class AudioBibleModelTests {
         assertEquals(timing().hashCode(), timing().hashCode())
         assertEquals(chapter().hashCode(), chapter().hashCode())
         assertEquals(
-            "AudioBible(id=opaque.recording, title=Example Audio Bible, isDramatized=true, hasTimings=true, " +
-                "copyright=Example Audio Credit, organizationId=84069737-b409-40cc-95d5-c819edbe9a05, " +
-                "versionIds=[111, 222], languageTag=en)",
+            "AudioBible(id=opaque.recording, stableId=stable.recording, title=Example Audio Bible, " +
+                "isDramatized=true, hasTimings=true, copyright=Example Audio Credit, " +
+                "organizationId=84069737-b409-40cc-95d5-c819edbe9a05, versionIds=[111, 222], languageTag=en)",
             recording().toString(),
         )
         assertEquals(
@@ -99,6 +101,8 @@ class AudioBibleModelTests {
 
     @Test
     fun `test a different field changes the hash`() {
+        assertNotEquals(recording().hashCode(), recording(stableId = "other.stable").hashCode())
+        assertNotEquals(recording().hashCode(), recording(stableId = null).hashCode())
         assertNotEquals(recording().hashCode(), recording(copyright = null).hashCode())
         assertNotEquals(recording().hashCode(), recording(organizationId = null).hashCode())
         assertNotEquals(timing().hashCode(), timing(startMilliseconds = 287).hashCode())
@@ -113,6 +117,8 @@ class AudioBibleModelTests {
             variants =
                 listOf(
                     recording(id = "other.recording"),
+                    recording(stableId = "other.stable"),
+                    recording(stableId = null),
                     recording(title = "Other title"),
                     recording(isDramatized = false),
                     recording(hasTimings = false),
@@ -121,6 +127,14 @@ class AudioBibleModelTests {
                     recording(versionIds = listOf(111)),
                     recording(languageTag = "es"),
                 ),
+        )
+    }
+
+    @Test
+    fun `test audio bibles without a stable id are equal and hash alike`() {
+        assertEqualityContract(
+            create = { recording(stableId = null) },
+            variants = listOf(recording()),
         )
     }
 

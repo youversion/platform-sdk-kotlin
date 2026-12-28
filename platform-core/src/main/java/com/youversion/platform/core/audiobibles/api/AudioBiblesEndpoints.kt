@@ -34,6 +34,21 @@ internal object AudioBiblesEndpoints : AudioBiblesApi {
         languageRanges: List<String>,
         pageSize: Int?,
         pageToken: String?,
+    ): PaginatedResponse<AudioBible> =
+        audioBibles(
+            versionId = versionId,
+            languageRanges = languageRanges,
+            pageSize = pageSize,
+            pageToken = pageToken,
+            stableIds = emptyList(),
+        )
+
+    override suspend fun audioBibles(
+        versionId: Int?,
+        languageRanges: List<String>,
+        pageSize: Int?,
+        pageToken: String?,
+        stableIds: List<String>,
     ): PaginatedResponse<AudioBible> {
         versionId?.let { require(it > 0) { "versionId must be positive" } }
         require(languageRanges.all { it.isNotBlank() }) { "languageRanges must not contain blank values" }
@@ -42,6 +57,7 @@ internal object AudioBiblesEndpoints : AudioBiblesApi {
         val url =
             buildYouVersionUrlString {
                 path(AUDIO_BIBLES_PATH)
+                stableIds.forEach { stableId -> parameters.append("stable_ids[]", stableId) }
                 parameter("bible_id", versionId)
                 languageRanges(languageRanges)
                 pageSize(pageSize)

@@ -11,6 +11,9 @@ import com.youversion.platform.core.audiobibles.models.AudioBible
 import com.youversion.platform.core.audiobibles.models.AudioBibleChapter
 import com.youversion.platform.core.audiobibles.models.AudioBiblePlaybackSource
 import com.youversion.platform.core.audiobibles.models.AudioBibleTiming
+import com.youversion.platform.core.bibles.models.BibleBook
+import com.youversion.platform.core.bibles.models.BibleChapter
+import com.youversion.platform.core.bibles.models.BibleVersionIndex
 import com.youversion.platform.helpers.YouVersionPlatformTest
 import com.youversion.platform.helpers.respondJson
 import com.youversion.platform.helpers.startYouVersionPlatformTest
@@ -53,6 +56,15 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
             versionIds = listOf(111, 222),
             languageTag = "en",
         )
+
+    private fun recordingJson(
+        id: String,
+        stableIdField: String,
+    ): String =
+        """
+        {"id":"$id",$stableIdField"title":"Example Audio Bible","dramatized":true,"has_timings":true,
+        "bible_ids":[111],"language_tag":"en"}
+        """.trimIndent()
 
     private val indexedChapterJson =
         """
@@ -288,6 +300,261 @@ class AudioBiblesApiTests : YouVersionPlatformTest {
             )
             assertNull(page.data.single().copyright)
             assertNull(page.data.single().organizationId)
+        }
+
+    @Test
+    fun `test audio bibles decodes a present null and omitted stable id`() =
+        runTest {
+            start {
+                respondJson(
+                    """
+                    {"data":[${recordingJson("first", stableIdField = """"stable_id":"stable+first/=",""")},
+                    ${recordingJson("second", stableIdField = """"stable_id":null,""")},
+                    ${recordingJson("third", stableIdField = "")}]}
+                    """.trimIndent(),
+                )
+            }
+
+            val page = YouVersionApi.audioBibles.audioBibles()
+
+            assertEquals(
+                listOf("first" to "stable+first/=", "second" to null, "third" to null),
+                page.data.map { it.id to it.stableId },
+            )
+        }
+
+    @Test
+    fun `test audio bible decodes a present null and omitted stable id`() =
+        runTest {
+            val stableIdFields =
+                mapOf(
+                    "first" to """"stable_id":"stable+first/=",""",
+                    "second" to """"stable_id":null,""",
+                    "third" to "",
+                )
+            start { request ->
+                val id = request.url.encodedPath.substringAfterLast("/")
+                respondJson(recordingJson(id, stableIdField = stableIdFields.getValue(id)))
+            }
+
+            val recordings = stableIdFields.keys.map { YouVersionApi.audioBibles.audioBible(audioBibleId = it) }
+
+            assertEquals(
+                listOf("first" to "stable+first/=", "second" to null, "third" to null),
+                recordings.map { it.id to it.stableId },
+            )
+        }
+
+    @Test
+    fun `test audio bibles sends each stable id unchanged and in order`() =
+        runTest {
+            val stableIds =
+                listOf("b+c", "a&b", "a/b", "100%2F", "a=b", "a b", "a?b#c", "b+c", "", " ", ".", "..", "v9:é")
+            start { request ->
+                assertEquals("/v1/audio-bibles", request.url.encodedPath)
+                assertEquals(stableIds.map { "stable_ids[]" to it }, request.query())
+                assertEquals("", request.url.fragment)
+                respondJson("""{"data":[$recordingJson]}""")
+            }
+
+            val page = YouVersionApi.audioBibles.audioBibles(stableIds = stableIds)
+
+            assertEquals(PaginatedResponse(listOf(recording)), page)
+        }
+
+    @Test
+    fun `test audio bibles percent encodes reserved characters in stable ids`() =
+        runTest {
+            start { request ->
+                assertEquals(
+                    listOf("a%2Bb", "a%26b", "a%2Fb", "a%25b", "a%3Db", "a+b", "a%3Fb"),
+                    request.url.encodedQuery
+                        .split("&")
+                        .map { it.substringAfter("=") },
+                )
+                respondJson("""{"data":[]}""")
+            }
+
+            YouVersionApi.audioBibles.audioBibles(
+                stableIds = listOf("a+b", "a&b", "a/b", "a%b", "a=b", "a b", "a?b"),
+            )
+        }
+
+    @Test
+    fun `test audio bibles with more than fifty stable ids leaves the limit to the server`() =
+        runTest {
+            val stableIds = List(51) { "stable.$it" }
+            start { request ->
+                assertEquals(stableIds, request.url.parameters.getAll("stable_ids[]"))
+                respond("", HttpStatusCode.UnprocessableEntity)
+            }
+
+            assertFailure(HttpStatusCode.UnprocessableEntity, YouVersionNetworkException.Reason.REQUEST_REJECTED) {
+                YouVersionApi.audioBibles.audioBibles(stableIds = stableIds)
+            }
+        }
+
+    @Test
+    fun `test audio bibles with empty stable ids sends only the other filters`() =
+        runTest {
+            val queries = mutableListOf<List<Pair<String, String>>>()
+            start { request ->
+                queries += request.query()
+                respondJson("""{"data":[]}""")
+            }
+
+            YouVersionApi.audioBibles.audioBibles(stableIds = emptyList())
+            YouVersionApi.audioBibles.audioBibles(stableIds = emptyList(), versionId = 111)
+
+            assertEquals(listOf(emptyList(), listOf("bible_id" to "111")), queries)
+        }
+
+    @Test
+    fun `test audio bibles without stable ids sends its arguments and no stable ids`() =
+        runTest {
+            start { request ->
+                assertEquals(
+                    listOf(
+                        "bible_id" to "111",
+                        "language_ranges[]" to "es-MX",
+                        "language_ranges[]" to "en",
+                        "page_size" to "20",
+                        "page_token" to "next",
+                    ),
+                    request.query(),
+                )
+                respondJson("""{"data":[$recordingJson]}""")
+            }
+
+            val page = YouVersionApi.audioBibles.audioBibles(111, listOf("es-MX", "en"), 20, "next")
+
+            assertEquals(PaginatedResponse(listOf(recording)), page)
+        }
+
+    @Test
+    fun `test audio bibles keeps stable ids and other filters across pages and ends on no content`() =
+        runTest {
+            val stableIds = listOf("stable+b", "stable/a")
+            val languageRanges = listOf("es-MX", "en")
+            val engine =
+                start { request ->
+                    assertEquals("/v1/audio-bibles", request.url.encodedPath)
+                    assertEquals(stableIds, request.url.parameters.getAll("stable_ids[]"))
+                    assertEquals("111", request.url.parameters["bible_id"])
+                    assertEquals(languageRanges, request.url.parameters.getAll("language_ranges[]"))
+                    when (request.url.parameters["page_token"]) {
+                        null -> {
+                            assertEquals("1", request.url.parameters["page_size"])
+                            respondJson("""{"data":[$recordingJson],"next_page_token":"next+opaque/="}""")
+                        }
+
+                        else -> {
+                            assertEquals("next+opaque/=", request.url.parameters["page_token"])
+                            assertEquals("2", request.url.parameters["page_size"])
+                            respond("", HttpStatusCode.NoContent)
+                        }
+                    }
+                }
+
+            val firstPage =
+                YouVersionApi.audioBibles.audioBibles(
+                    stableIds = stableIds,
+                    versionId = 111,
+                    languageRanges = languageRanges,
+                    pageSize = 1,
+                )
+            val nextPage =
+                YouVersionApi.audioBibles.audioBibles(
+                    stableIds = stableIds,
+                    versionId = 111,
+                    languageRanges = languageRanges,
+                    pageSize = 2,
+                    pageToken = firstPage.nextPageToken,
+                )
+
+            assertEquals(PaginatedResponse(listOf(recording), nextPageToken = "next+opaque/="), firstPage)
+            assertEquals(PaginatedResponse(emptyList()), nextPage)
+            assertEquals(2, engine.requestHistory.size)
+        }
+
+    @Test
+    fun `test audio bibles filtered by stable ids returns an empty page for no content on the first page`() =
+        runTest {
+            val engine =
+                start { request ->
+                    assertEquals(listOf("stable_ids[]" to "stable.recording"), request.query())
+                    respond("", HttpStatusCode.NoContent)
+                }
+
+            val page = YouVersionApi.audioBibles.audioBibles(stableIds = listOf("stable.recording"))
+
+            assertEquals(PaginatedResponse(emptyList()), page)
+            assertEquals(1, engine.requestHistory.size)
+        }
+
+    @Test
+    fun `test audio bibles by default passes empty stable ids on without them and keeps the other arguments`() =
+        runTest {
+            val api = AudioBiblesApiWithoutStableIds(PaginatedResponse(listOf(recording), nextPageToken = "following"))
+
+            val page =
+                api.audioBibles(
+                    versionId = 111,
+                    languageRanges = listOf("es-MX", "en"),
+                    pageSize = 20,
+                    pageToken = "next",
+                    stableIds = emptyList(),
+                )
+
+            assertEquals(PaginatedResponse(listOf(recording), nextPageToken = "following"), page)
+            assertEquals(listOf(111, listOf("es-MX", "en"), 20, "next"), api.calls.single())
+        }
+
+    @Test
+    fun `test audio bibles by default rejects stable ids instead of returning unfiltered recordings`() =
+        runTest {
+            val api = AudioBiblesApiWithoutStableIds(PaginatedResponse(listOf(recording)))
+
+            assertFailsWith<UnsupportedOperationException> {
+                api.audioBibles(stableIds = listOf("stable.recording"))
+            }
+            assertEquals(emptyList(), api.calls)
+        }
+
+    @Test
+    fun `test audio bibles filtered by stable ids surfaces server validation failures`() =
+        runTest {
+            var status = HttpStatusCode.OK
+            start { request ->
+                assertEquals(listOf("stable_ids[]" to "malformed"), request.query())
+                respondJson("""{"message":"Rejected"}""", status)
+            }
+
+            listOf(HttpStatusCode.BadRequest, HttpStatusCode.UnprocessableEntity).forEach { failure ->
+                status = failure
+                assertFailure(failure, YouVersionNetworkException.Reason.REQUEST_REJECTED) {
+                    YouVersionApi.audioBibles.audioBibles(stableIds = listOf("malformed"))
+                }
+            }
+        }
+
+    @Test
+    fun `test audio bibles filtered by stable ids rejects its other invalid arguments before sending`() =
+        runTest {
+            val engine = start { error("no request expected") }
+            val stableIds = listOf("stable.recording")
+
+            listOf<suspend () -> Unit>(
+                { YouVersionApi.audioBibles.audioBibles(stableIds = stableIds, versionId = 0) },
+                { YouVersionApi.audioBibles.audioBibles(stableIds = stableIds, versionId = -1) },
+                { YouVersionApi.audioBibles.audioBibles(stableIds = stableIds, languageRanges = listOf("en", "")) },
+                { YouVersionApi.audioBibles.audioBibles(stableIds = stableIds, languageRanges = listOf(" ")) },
+                { YouVersionApi.audioBibles.audioBibles(stableIds = stableIds, pageSize = 0) },
+                { YouVersionApi.audioBibles.audioBibles(stableIds = stableIds, pageSize = 100) },
+                { YouVersionApi.audioBibles.audioBibles(stableIds = stableIds, pageToken = "") },
+                { YouVersionApi.audioBibles.audioBibles(stableIds = stableIds, pageToken = " ") },
+            ).forEach { assertFailsWith<IllegalArgumentException> { it() } }
+            assertEquals(0, engine.requestHistory.size)
         }
 
     @Test
@@ -710,4 +977,42 @@ private class CollectingLogWriter : LogWriter() {
     ) {
         messages += message
     }
+}
+
+private class AudioBiblesApiWithoutStableIds(
+    private val page: PaginatedResponse<AudioBible>,
+) : AudioBiblesApi {
+    val calls = mutableListOf<List<Any?>>()
+
+    override suspend fun audioBibles(
+        versionId: Int?,
+        languageRanges: List<String>,
+        pageSize: Int?,
+        pageToken: String?,
+    ): PaginatedResponse<AudioBible> {
+        calls += listOf(versionId, languageRanges, pageSize, pageToken)
+        return page
+    }
+
+    override suspend fun audioBible(audioBibleId: String): AudioBible = error("not expected")
+
+    override suspend fun index(audioBibleId: String): BibleVersionIndex = error("not expected")
+
+    override suspend fun books(audioBibleId: String): List<BibleBook> = error("not expected")
+
+    override suspend fun book(
+        audioBibleId: String,
+        bookId: String,
+    ): BibleBook = error("not expected")
+
+    override suspend fun chapters(
+        audioBibleId: String,
+        bookId: String,
+    ): List<BibleChapter> = error("not expected")
+
+    override suspend fun chapter(
+        audioBibleId: String,
+        bookId: String,
+        chapterId: String,
+    ): AudioBibleChapter? = error("not expected")
 }

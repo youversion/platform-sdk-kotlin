@@ -798,10 +798,11 @@ val secondPage =
 
 - `versionId` returns only recordings of that Bible version. Leave it `null` to list recordings of every version.
 - `languageRanges` are in preference order. The server returns recordings from the first range that matches any, and `*` matches every language. An empty list does not filter by language.
-- `pageSize` (1 to 99) and `pageToken` page through the recordings. Send the same `versionId` and the same `languageRanges` in the same order with each `pageToken`. The server answers `400` when they differ. Follow `nextPageToken` until it is `null`. `totalSize` counts recordings across all pages when the server includes it.
-- Each `AudioBible` carries `versionIds`, the Bible versions whose text it reads, plus `languageTag`, `isDramatized`, `hasTimings`, `copyright`, and `organizationId`.
+- `stableIds` filters to recordings matching any of up to 50 opaque `AudioBible.stableId` values, and can be combined with `versionId` and `languageRanges`. Each value is sent unchanged; the server answers `422` for a malformed value or for more than 50.
+- `pageSize` (1 to 99) and `pageToken` page through the recordings. Send the same `stableIds`, the same `versionId`, and the same `languageRanges` in the same order with each `pageToken`. The server answers `400` when they differ. Follow `nextPageToken` until it is `null`. `totalSize` counts recordings across all pages when the server includes it.
+- Each `AudioBible` carries `stableId`, `versionIds`, the Bible versions whose text it reads, plus `languageTag`, `isDramatized`, `hasTimings`, `copyright`, and `organizationId`.
 
-Recording ids are opaque and can change between catalog responses. Use the `id` from the response in hand rather than storing it.
+Recording `id` values are opaque and can change between catalog responses. Save `stableId` (when non-null) to find or recognize a recording later, and use the current `id` from the response in hand for playback and other recording requests.
 
 #### Reading a Recording's Books and Chapters
 
