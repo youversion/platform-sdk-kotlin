@@ -13,10 +13,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -670,6 +672,20 @@ class BibleReaderNoteComposerSheetTest {
         draft = draft?.copy(savedNotes = manyLongSavedNotes())
 
         assertCancelKeepsBottom()
+    }
+
+    @Test
+    fun `a saved note's text can be laid out without a width limit`() {
+        composeTestRule.setContent {
+            BibleReaderMaterialTheme {
+                Box(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    SavedNoteText(text = (1..7).joinToString("\n") { "Line $it" }, isEnabled = true)
+                }
+            }
+        }
+
+        sevenLineNoteText().assertIsDisplayed()
+        composeTestRule.onNodeWithText("More").assertIsDisplayed()
     }
 
     private fun editLastNoteKeepingText(): Note {

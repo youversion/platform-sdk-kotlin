@@ -60,6 +60,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.youversion.platform.core.highlights.models.highlightRgbOrNull
@@ -303,8 +305,10 @@ internal fun NoteVisibilityPill(
  * told each time the button expands or collapses the note, and when the note returns to collapsed because it fits six
  * lines, so the caller can save whether it is expanded.
  *
- * The button is composed from the text's own layout, in the same layout pass, so the height is right from the first
- * frame and a scroll position restored around the note is not cut short. It cannot be asked for intrinsic sizes.
+ * The button is composed from the text's own layout, in the same layout pass, so a newly shown card has its full height
+ * from its first frame, and a scroll position restored around it is not cut short by a button that arrives late. A
+ * [text] that replaces another in a card already shown animates to its new height instead. The note cannot be asked for
+ * intrinsic sizes.
  */
 @Composable
 internal fun SavedNoteText(
@@ -397,7 +401,9 @@ internal fun SavedNoteText(
                 null
             }
         val buttonTop = textPlaceable.height + 8.dp.roundToPx()
-        layout(constraints.maxWidth, buttonPlaceable?.let { buttonTop + it.height } ?: textPlaceable.height) {
+        val width = maxOf(textPlaceable.width, buttonPlaceable?.width ?: 0)
+        val height = buttonPlaceable?.let { buttonTop + it.height } ?: textPlaceable.height
+        layout(constraints.constrainWidth(width), constraints.constrainHeight(height)) {
             textPlaceable.placeRelative(0, 0)
             buttonPlaceable?.placeRelative(0, buttonTop)
         }
