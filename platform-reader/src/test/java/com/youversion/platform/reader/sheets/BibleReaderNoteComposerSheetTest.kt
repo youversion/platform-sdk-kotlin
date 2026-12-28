@@ -604,6 +604,74 @@ class BibleReaderNoteComposerSheetTest {
         composeTestRule.onNodeWithText("Less").assertExists()
     }
 
+    private fun manyLongSavedNotes(): List<Note> = manySavedNotes().map { it.withContent(it.content + "\nLine 7") }
+
+    private fun scrollToBottom() {
+        composeTestRule
+            .onNode(
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and
+                    hasAnyDescendant(hasTestTag("saved_note_card")),
+            ).performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy -> scrollBy(0f, 100_000f) }
+        composeTestRule.waitForIdle()
+        val range = scrollRangeAround("saved_note_card")
+        assertTrue(range.maxValue() > 0f, "the notes do not scroll on this screen")
+        assertEquals(range.maxValue(), range.value())
+    }
+
+    /**
+     * Scrolls the saved notes to the very bottom, hides them with [leave], and asserts that once [comeBack] shows them
+     * again they are scrolled as they were from the first frame they exist, and settle where they were on screen.
+     */
+    private fun assertBottomKept(
+        leave: () -> Unit,
+        comeBack: () -> Unit,
+    ) {
+        scrollToBottom()
+        val openedTop = top(lastSavedNote())
+        val openedScroll = scrollRangeAround("saved_note_card").value()
+        leave()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("saved_note_card").assertDoesNotExist()
+
+        composeTestRule.mainClock.autoAdvance = false
+        comeBack()
+        advanceFramesUntil("showed its notes") {
+            composeTestRule.onAllNodesWithTag("saved_note_card").fetchSemanticsNodes().isNotEmpty()
+        }
+        repeat(10) { frame ->
+            assertEquals(openedScroll, scrollRangeAround("saved_note_card").value(), "frame $frame")
+            advanceFrames(1)
+        }
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        assertEquals(openedScroll, scrollRangeAround("saved_note_card").value())
+        assertEquals(openedTop, top(lastSavedNote()), absoluteTolerance = 1f)
+    }
+
+    private fun assertCancelKeepsBottom() {
+        renderComposer()
+        assertBottomKept(leave = { lastSavedNote().performClick() }, comeBack = { shownCancelButton().performClick() })
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w320dp-h400dp")
+    fun `Cancel in an edit returns the list of long collapsed notes to its very bottom`() {
+        draft = draft?.copy(savedNotes = manyLongSavedNotes(), isSavedNotesOnly = true)
+
+        assertCancelKeepsBottom()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w320dp-h400dp")
+    fun `Cancel in an edit returns the composer with long collapsed notes to its very bottom`() {
+        draft = draft?.copy(savedNotes = manyLongSavedNotes())
+
+        assertCancelKeepsBottom()
+    }
+
     private fun editLastNoteKeepingText(): Note {
         renderComposer()
         lastSavedNote().performScrollTo().performClick()
@@ -896,18 +964,91 @@ class BibleReaderNoteComposerSheetTest {
         assertTrue(height() < firstHeight, "${height()} $firstHeight")
     }
 
+    private fun assertFramesAfterFirstKeepHeight(note: SemanticsNodeInteraction) {
+        val firstHeight = note.fetchSemanticsNode().boundsInRoot.height
+        repeat(10) {
+            advanceFrames(1)
+            assertEquals(firstHeight, note.fetchSemanticsNode().boundsInRoot.height)
+        }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a collapsed note longer than six lines has its full height and More button from its first frame`() {
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.setContent {
+            BibleReaderMaterialTheme {
+                Box(Modifier.testTag("note")) {
+                    SavedNoteText(text = (1..7).joinToString("\n") { "Line $it" }, isEnabled = true)
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithText("More").assertIsDisplayed()
+        assertFramesAfterFirstKeepHeight(composeTestRule.onNodeWithTag("note"))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a note that starts expanded but fits six lines never shows Less, not even on its first frame`() {
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.setContent {
+            BibleReaderMaterialTheme {
+                Box(Modifier.testTag("note")) {
+                    SavedNoteText(
+                        text = (1..6).joinToString("\n") { "Line $it" },
+                        isEnabled = true,
+                        isInitiallyExpanded = true,
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithText("Less").assertDoesNotExist()
+        assertFramesAfterFirstKeepHeight(composeTestRule.onNodeWithTag("note"))
+        composeTestRule.onNodeWithText("Less").assertDoesNotExist()
+        composeTestRule.onNodeWithText("More").assertDoesNotExist()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a note narrowed past six lines gets its More button in the frame it narrows`() {
+        var noteWidth by mutableStateOf(1000.dp)
+        val text = (1..30).joinToString(" ") { "word$it" }
+        composeTestRule.setContent {
+            BibleReaderMaterialTheme {
+                Box(Modifier.requiredWidth(noteWidth)) { SavedNoteText(text = text, isEnabled = true) }
+            }
+        }
+        composeTestRule.onNodeWithText("More").assertDoesNotExist()
+        composeTestRule.mainClock.autoAdvance = false
+
+        noteWidth = 120.dp
+        advanceFramesUntil("narrowed") {
+            composeTestRule
+                .onNodeWithText("word30", substring = true, useUnmergedTree = true)
+                .textLayoutLineCount() == 6
+        }
+
+        composeTestRule.onNodeWithText("More").assertExists()
+    }
+
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `a note reports each More and Less, and collapsing once its text fits six lines`() {
         val reports = mutableListOf<Boolean>()
+        var isSavedExpanded by mutableStateOf(false)
         var text by mutableStateOf((1..7).joinToString("\n") { "Line $it" })
         composeTestRule.setContent {
             BibleReaderMaterialTheme {
                 SavedNoteText(
                     text = text,
                     isEnabled = true,
-                    isInitiallyExpanded = reports.lastOrNull() == true,
-                    onExpandedChange = { reports += it },
+                    isInitiallyExpanded = isSavedExpanded,
+                    onExpandedChange = {
+                        reports += it
+                        isSavedExpanded = it
+                    },
                 )
             }
         }
@@ -2714,6 +2855,52 @@ class BibleReaderNoteComposerSheetTest {
         composeTestRule.onNodeWithText("Less").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         longNoteText().assertTextLayoutLineCount(6)
+    }
+
+    private fun assertRecreationKeepsBottom(beforeScrolling: () -> Unit = {}) {
+        renderComposerInSavedStateHost()
+        beforeScrolling()
+        val openDraft = draft
+        assertBottomKept(
+            leave = {
+                val savedState = composeTestRule.runOnIdle { savedStateHost.save() }
+                recreateHost(savedState, restoredDraft = null)
+            },
+            comeBack = { draft = openDraft },
+        )
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w320dp-h400dp")
+    fun `recreation returns the list of long collapsed notes to its very bottom`() {
+        draft = draft?.copy(savedNotes = manyLongSavedNotes(), isSavedNotesOnly = true)
+
+        assertRecreationKeepsBottom()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w320dp-h400dp")
+    fun `recreation returns the composer with long collapsed notes to its very bottom`() {
+        draft = draft?.copy(savedNotes = manyLongSavedNotes())
+
+        assertRecreationKeepsBottom()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w320dp-h400dp")
+    fun `recreation returns the composer to its very bottom with its expanded note still expanded`() {
+        draft = draft?.copy(savedNotes = savedNotesBelowLongNote().take(1) + manyLongSavedNotes().drop(1))
+
+        assertRecreationKeepsBottom {
+            composeTestRule.onAllNodesWithText("More")[0].performScrollTo().performClick()
+            composeTestRule.waitForIdle()
+        }
+
+        longNoteText().assertTextLayoutLineCount(LONG_NOTE_LINE_COUNT)
+        composeTestRule.onNodeWithText("Less").assertExists()
     }
 
     private fun assertExpandedNoteStartsCollapsedOnAnotherPassage(beforeSaving: () -> Unit = {}) {

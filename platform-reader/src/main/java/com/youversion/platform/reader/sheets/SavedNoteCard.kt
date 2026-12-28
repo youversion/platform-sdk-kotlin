@@ -14,9 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,6 +44,7 @@ import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -303,6 +302,9 @@ internal fun NoteVisibilityPill(
  * its Less button when [isInitiallyExpanded] and it runs past six lines, and collapsed otherwise. [onExpandedChange] is
  * told each time the button expands or collapses the note, and when the note returns to collapsed because it fits six
  * lines, so the caller can save whether it is expanded.
+ *
+ * The button is composed from the text's own layout, in the same layout pass, so the height is right from the first
+ * frame and a scroll position restored around the note is not cut short. It cannot be asked for intrinsic sizes.
  */
 @Composable
 internal fun SavedNoteText(
@@ -312,7 +314,7 @@ internal fun SavedNoteText(
     onExpandedChange: (Boolean) -> Unit = {},
 ) {
     var isExpanded by remember(text) { mutableStateOf(isInitiallyExpanded) }
-    var isOverflowing by remember(text) { mutableStateOf(isInitiallyExpanded) }
+    var isOverflowing by remember(text) { mutableStateOf(false) }
     var isClamped by remember(text) { mutableStateOf(!isExpanded) }
     var collapsedHeightPx by remember(text) { mutableIntStateOf(0) }
     val collapsingHeightModifier =
@@ -324,47 +326,44 @@ internal fun SavedNoteText(
         } else {
             Modifier
         }
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(16.dp),
-    ) {
-        Text(
-            text = text,
-            fontSize = 16.sp,
-            lineHeight = 24.sp,
-            color = MaterialTheme.colorScheme.onBackground,
-            maxLines = if (isClamped) SAVED_NOTE_COLLAPSED_MAX_LINES else Int.MAX_VALUE,
-            overflow = if (isClamped) TextOverflow.Ellipsis else TextOverflow.Clip,
-            modifier =
-                Modifier
-                    .layout { measurable, constraints ->
-                        val placeable = measurable.measure(constraints)
-                        if (!isExpanded && !isClamped && placeable.height <= collapsedHeightPx) {
+    val noteText =
+        @Composable {
+            Text(
+                text = text,
+                fontSize = 16.sp,
+                lineHeight = 24.sp,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = if (isClamped) SAVED_NOTE_COLLAPSED_MAX_LINES else Int.MAX_VALUE,
+                overflow = if (isClamped) TextOverflow.Ellipsis else TextOverflow.Clip,
+                modifier =
+                    Modifier
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(constraints)
+                            if (!isExpanded && !isClamped && placeable.height <= collapsedHeightPx) {
+                                isClamped = true
+                            }
+                            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                        }.animateContentSize()
+                        .then(collapsingHeightModifier),
+                onTextLayout = { layout ->
+                    if (layout.lineCount >= SAVED_NOTE_COLLAPSED_MAX_LINES) {
+                        collapsedHeightPx = layout.getLineBottom(SAVED_NOTE_COLLAPSED_MAX_LINES - 1).roundToInt()
+                    }
+                    if (isClamped) {
+                        isOverflowing = layout.hasVisualOverflow
+                    } else {
+                        isOverflowing = layout.lineCount > SAVED_NOTE_COLLAPSED_MAX_LINES
+                        if (!isOverflowing) {
+                            isExpanded = false
                             isClamped = true
+                            onExpandedChange(false)
                         }
-                        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-                    }.animateContentSize()
-                    .then(collapsingHeightModifier),
-            onTextLayout = { layout ->
-                if (layout.lineCount >= SAVED_NOTE_COLLAPSED_MAX_LINES) {
-                    collapsedHeightPx = layout.getLineBottom(SAVED_NOTE_COLLAPSED_MAX_LINES - 1).roundToInt()
-                }
-                if (isClamped) {
-                    isOverflowing = layout.hasVisualOverflow
-                } else if (layout.lineCount <= SAVED_NOTE_COLLAPSED_MAX_LINES) {
-                    isExpanded = false
-                    isClamped = true
-                    isOverflowing = false
-                    onExpandedChange(false)
-                }
-            },
-        )
-        if (isOverflowing) {
-            Spacer(modifier = Modifier.height(8.dp))
+                    }
+                },
+            )
+        }
+    val expandButton =
+        @Composable {
             Text(
                 text = stringResource(if (isExpanded) UiR.string.show_less else UiR.string.show_more),
                 fontSize = 13.sp,
@@ -381,8 +380,32 @@ internal fun SavedNoteText(
                     },
             )
         }
+    SubcomposeLayout(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(16.dp),
+    ) { constraints ->
+        val partConstraints = constraints.copyMaxDimensions()
+        val textPlaceable = subcompose(SavedNoteTextPart.TEXT, noteText).single().measure(partConstraints)
+        val buttonPlaceable =
+            if (isOverflowing) {
+                subcompose(SavedNoteTextPart.BUTTON, expandButton).single().measure(partConstraints)
+            } else {
+                null
+            }
+        val buttonTop = textPlaceable.height + 8.dp.roundToPx()
+        layout(constraints.maxWidth, buttonPlaceable?.let { buttonTop + it.height } ?: textPlaceable.height) {
+            textPlaceable.placeRelative(0, 0)
+            buttonPlaceable?.placeRelative(0, buttonTop)
+        }
     }
 }
+
+/** The parts of a [SavedNoteText], in the order they are laid out. */
+private enum class SavedNoteTextPart { TEXT, BUTTON }
 
 /**
  * How long ago [createdMillis] was, abbreviated as the platform formats it, such as "3 hr. ago", and refreshed every
