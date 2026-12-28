@@ -37,7 +37,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -298,11 +297,12 @@ internal fun NoteVisibilityPill(
  * the two, carrying the button with it; while collapsing, the full text stays visible behind the shrinking edge and
  * the ellipsis appears once the note has shrunk to six lines. A note that stops running past six lines, such as when
  * the drawer widens, returns to collapsed with no button. The button works only while [isEnabled] and fades to half
- * opacity otherwise, and both states survive activity recreation.
+ * opacity otherwise.
  *
- * A [text] shown for the first time, or in place of another, starts at its full height with its Less button when
- * [isInitiallyExpanded], and collapsed otherwise. [onExpandedChange] is told each time the button expands or collapses
- * the note, and when the note returns to collapsed because it fits six lines.
+ * A [text] shown for the first time, in place of another, or after activity recreation starts at its full height with
+ * its Less button when [isInitiallyExpanded] and it runs past six lines, and collapsed otherwise. [onExpandedChange] is
+ * told each time the button expands or collapses the note, and when the note returns to collapsed because it fits six
+ * lines, so the caller can save whether it is expanded.
  */
 @Composable
 internal fun SavedNoteText(
@@ -311,8 +311,8 @@ internal fun SavedNoteText(
     isInitiallyExpanded: Boolean = false,
     onExpandedChange: (Boolean) -> Unit = {},
 ) {
-    var isExpanded by rememberSaveable(text) { mutableStateOf(isInitiallyExpanded) }
-    var isOverflowing by rememberSaveable(text) { mutableStateOf(isInitiallyExpanded) }
+    var isExpanded by remember(text) { mutableStateOf(isInitiallyExpanded) }
+    var isOverflowing by remember(text) { mutableStateOf(isInitiallyExpanded) }
     var isClamped by remember(text) { mutableStateOf(!isExpanded) }
     var collapsedHeightPx by remember(text) { mutableIntStateOf(0) }
     val collapsingHeightModifier =

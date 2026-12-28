@@ -59,7 +59,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
-import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -864,24 +863,6 @@ class BibleReaderNoteComposerSheetTest {
         composeTestRule.onNodeWithText("Line 7", substring = true, useUnmergedTree = true).assertTextLayoutLineCount(6)
         composeTestRule.onNodeWithText("More").assertIsDisplayed()
         assertNull(assertNotNull(draft).editingNote)
-    }
-
-    @Test
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `an expanded saved note keeps its Less button after recreation`() {
-        val restorationTester = StateRestorationTester(composeTestRule)
-        restorationTester.setContent {
-            BibleReaderMaterialTheme {
-                SavedNoteText(text = (1..7).joinToString("\n") { "Line $it" }, isEnabled = true)
-            }
-        }
-        composeTestRule.onNodeWithText("More").performClick()
-
-        restorationTester.emulateSavedInstanceStateRestore()
-
-        composeTestRule.onNodeWithText("Line 7", substring = true, useUnmergedTree = true).assertTextLayoutLineCount(7)
-        composeTestRule.onNodeWithText("Less").performClick()
-        composeTestRule.onNodeWithText("Line 7", substring = true, useUnmergedTree = true).assertTextLayoutLineCount(6)
     }
 
     @Test
@@ -2705,12 +2686,41 @@ class BibleReaderNoteComposerSheetTest {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `a note expanded on one passage starts collapsed on another, and stays so after Cancel in an edit`() {
+    @Config(qualifiers = "w320dp-h400dp")
+    fun `an expanded saved note keeps its Less button and the list its place from the first frame after recreation`() {
         draft = draft?.copy(savedNotes = savedNotesBelowLongNote(), isSavedNotesOnly = true)
         renderComposerInSavedStateHost()
         expandLongNote()
-        lastSavedNote().performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Note 4", substring = true).performScrollTo()
+        val savedScroll = scrollRangeAround("saved_note_card").value()
+        assertTrue(savedScroll > 0f, "the list does not scroll on this screen")
+        val openDraft = draft
+        val savedState = composeTestRule.runOnIdle { savedStateHost.save() }
+        recreateHost(savedState, restoredDraft = null)
+
+        composeTestRule.mainClock.autoAdvance = false
+        draft = openDraft
+        advanceFramesUntil("showed its notes") {
+            composeTestRule.onAllNodesWithTag("saved_note_card").fetchSemanticsNodes().isNotEmpty()
+        }
+        repeat(10) {
+            longNoteText().assertTextLayoutLineCount(LONG_NOTE_LINE_COUNT)
+            composeTestRule.onNodeWithText("Less").assertExists()
+            assertEquals(savedScroll, scrollRangeAround("saved_note_card").value())
+            advanceFrames(1)
+        }
+        composeTestRule.mainClock.autoAdvance = true
+
+        composeTestRule.onNodeWithText("Less").performScrollTo().performClick()
         composeTestRule.waitForIdle()
+        longNoteText().assertTextLayoutLineCount(6)
+    }
+
+    private fun assertExpandedNoteStartsCollapsedOnAnotherPassage(beforeSaving: () -> Unit = {}) {
+        draft = draft?.copy(savedNotes = savedNotesBelowLongNote(), isSavedNotesOnly = true)
+        renderComposerInSavedStateHost()
+        expandLongNote()
+        beforeSaving()
         val savedState = composeTestRule.runOnIdle { savedStateHost.save() }
 
         recreateHost(savedState, restoredDraft = null)
@@ -2732,6 +2742,21 @@ class BibleReaderNoteComposerSheetTest {
 
         longNoteText().assertTextLayoutLineCount(6)
         composeTestRule.onNodeWithText("Less").assertDoesNotExist()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a note expanded in a list still open when saved starts collapsed on another passage, even after an edit`() {
+        assertExpandedNoteStartsCollapsedOnAnotherPassage()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a note expanded before an edit was open when saved starts collapsed on another passage, even after an edit`() {
+        assertExpandedNoteStartsCollapsedOnAnotherPassage {
+            lastSavedNote().performScrollTo().performClick()
+            composeTestRule.waitForIdle()
+        }
     }
 
     @Test

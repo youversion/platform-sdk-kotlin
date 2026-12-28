@@ -130,8 +130,9 @@ private val NoteViewPlaceSaver: Saver<NoteViewPlace, Any> =
  * the top, then scrolls only as far as its focused text field needs to show. A composer or list without unsaved changes
  * opens where the reader last scrolled one of the same kind on the same passage, so Cancel returns to the note they
  * opened; any other, such as the composer that keeps the text of an edited note that is gone from the server, opens at
- * the top, so the kept text shows. The saved notes the reader expanded stay expanded, through an edit and while typing
- * in the composer hides them, until a composer or list of another kind or on another passage opens.
+ * the top, so the kept text shows. Saved notes the reader expanded are expanded again when their list returns after an
+ * edit, cleared composer text or activity recreation, except one that has come to fit six lines. Opening a composer or
+ * list of another kind or on another passage forgets which were expanded.
  *
  * Swiping the sheet away, system Back outside the edit view, Close, and the composer's Cancel call [onDismissRequest]
  * rather than closing it, so the reader is asked before unsaved changes are lost; the sheet closes once the draft is
