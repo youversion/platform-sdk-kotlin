@@ -144,8 +144,9 @@ internal fun swipeActionShift(travel: Float): Float = max(0f, (travel - SWIPE_AC
 
 /**
  * The center of the Delete button in a row [rowHeight] tall that shows from [visibleTop] to [visibleBottom]: the middle
- * of the part that shows, moved up where the label below it, [labelHeight] tall, would leave the row. Showing the
- * button comes before keeping the label in the row, and the button leaves the row only when the row is shorter than it.
+ * of the part that shows, moved up, though not past the row's middle, where the label below it, [labelHeight] tall,
+ * would leave the row. Showing the button comes before keeping the label in the row, and the button leaves the row only
+ * when the row is shorter than it.
  */
 internal fun swipeActionCenter(
     rowHeight: Dp,
@@ -163,22 +164,29 @@ internal fun swipeActionCenter(
 
 /**
  * Moves the Delete button from the center of its row to its [swipeActionCenter] in the part of the row that the list
- * and the window show, placing it again, without recomposing, as that part changes.
+ * and the window show, placing it again, without recomposing, as that part changes. While [isActionVisible] is false,
+ * it stays at the row's center, so scrolling does not place a closed row's button again. It is also there while a
+ * parent asks for the row's baseline, when the row has no coordinates yet.
  */
-private fun Modifier.centeredOnVisiblePart(): Modifier =
+internal fun Modifier.centeredOnVisiblePart(isActionVisible: () -> Boolean): Modifier =
     layout { measurable, constraints ->
         val placeable = measurable.measure(constraints)
         layout(placeable.width, placeable.height) {
-            val visibleBounds = coordinates?.let { it.localBoundingBoxOf(it.findRootCoordinates()) }
-            val rowHeight = placeable.height.toDp()
-            val center =
-                swipeActionCenter(
-                    rowHeight = rowHeight,
-                    visibleTop = max(0.dp, visibleBounds?.top?.toDp() ?: 0.dp),
-                    visibleBottom = min(rowHeight, visibleBounds?.bottom?.toDp() ?: rowHeight),
-                    labelHeight = DeleteLabelLineHeight.toDp(),
-                )
-            placeable.place(0, (center - rowHeight / 2).roundToPx())
+            val rowCoordinates = if (isActionVisible()) coordinates else null
+            val offsetFromCenter =
+                rowCoordinates?.let {
+                    val visibleBounds = it.localBoundingBoxOf(it.findRootCoordinates())
+                    val rowHeight = placeable.height.toDp()
+                    val center =
+                        swipeActionCenter(
+                            rowHeight = rowHeight,
+                            visibleTop = max(0.dp, visibleBounds.top.toDp()),
+                            visibleBottom = min(rowHeight, visibleBounds.bottom.toDp()),
+                            labelHeight = DeleteLabelLineHeight.toDp(),
+                        )
+                    center - rowHeight / 2
+                } ?: 0.dp
+            placeable.place(0, offsetFromCenter.roundToPx())
         }
     }
 
@@ -218,7 +226,7 @@ internal fun SwipeToDeleteRow(
     Box(modifier = modifier) {
         Box(
             contentAlignment = Alignment.CenterEnd,
-            modifier = Modifier.matchParentSize().centeredOnVisiblePart(),
+            modifier = Modifier.matchParentSize().centeredOnVisiblePart { buttonAlpha != 0f },
         ) {
             Box(
                 contentAlignment = Alignment.Center,

@@ -2,12 +2,14 @@ package com.youversion.platform.reader.sheets
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,21 +53,33 @@ class SwipeToDeleteRowTest {
     private var isKeptOpen by mutableStateOf(true)
     private var layoutDirection by mutableStateOf(LayoutDirection.Ltr)
     private var deletes = 0
+    private val scrollState = ScrollState(initial = 0)
+    private var rowHeight by mutableStateOf(1000)
+    private var viewportHeight by mutableStateOf(300)
+    private var viewportTop by mutableStateOf(0)
 
-    private fun renderRow(rowHeight: Int = 100) {
+    @Composable
+    private fun DeletableRow(
+        height: Int,
+        modifier: Modifier = Modifier,
+    ) {
+        SwipeToDeleteRow(
+            label = "Delete",
+            isEnabled = isEnabled,
+            isKeptOpen = isKeptOpen,
+            onSwipeStart = {},
+            onDelete = { deletes++ },
+            modifier = modifier.testTag("swipe_row"),
+        ) {
+            Box(Modifier.fillMaxWidth().height(height.dp).testTag("row"))
+        }
+    }
+
+    private fun renderRow(height: Int = 100) {
         composeTestRule.setContent {
             BibleReaderMaterialTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
-                    SwipeToDeleteRow(
-                        label = "Delete",
-                        isEnabled = isEnabled,
-                        isKeptOpen = isKeptOpen,
-                        onSwipeStart = {},
-                        onDelete = { deletes++ },
-                        modifier = Modifier.testTag("swipe_row"),
-                    ) {
-                        Box(Modifier.fillMaxWidth().height(rowHeight.dp).testTag("row"))
-                    }
+                    DeletableRow(height)
                 }
             }
         }
@@ -228,7 +242,7 @@ class SwipeToDeleteRowTest {
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `a short row keeps its height, with Delete centered on it and its label hanging below`() {
-        renderRow(rowHeight = 30)
+        renderRow(height = 30)
         composeTestRule.onNodeWithTag("row").performTouchInput { swipeLeft() }
 
         val row = unclippedBounds("swipe_row")
@@ -245,7 +259,7 @@ class SwipeToDeleteRowTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `at a large font scale the label grows below Delete without moving it`() {
         RuntimeEnvironment.setFontScale(2f)
-        renderRow(rowHeight = 30)
+        renderRow(height = 30)
         composeTestRule.onNodeWithTag("row").performTouchInput { swipeLeft() }
 
         val row = unclippedBounds("swipe_row")
@@ -256,11 +270,6 @@ class SwipeToDeleteRowTest {
         assertEquals(button.bottom + dp(4f), label.top, absoluteTolerance = 1f)
         assertTrue(label.height > dp(20f), "the label grows with the font: $label")
     }
-
-    private val scrollState = ScrollState(initial = 0)
-    private var rowHeight by mutableStateOf(1000)
-    private var viewportHeight by mutableStateOf(300)
-    private var viewportTop by mutableStateOf(0)
 
     /** The row with 100dp above and below it, scrolling in a viewport [viewportHeight] dp tall. */
     private fun renderRowInViewport() {
@@ -276,16 +285,7 @@ class SwipeToDeleteRowTest {
                                 .verticalScroll(scrollState)
                                 .padding(vertical = 100.dp),
                         ) {
-                            SwipeToDeleteRow(
-                                label = "Delete",
-                                isEnabled = isEnabled,
-                                isKeptOpen = isKeptOpen,
-                                onSwipeStart = {},
-                                onDelete = { deletes++ },
-                                modifier = Modifier.testTag("swipe_row"),
-                            ) {
-                                Box(Modifier.fillMaxWidth().height(rowHeight.dp).testTag("row"))
-                            }
+                            DeletableRow(rowHeight)
                         }
                     }
                 }
@@ -306,6 +306,9 @@ class SwipeToDeleteRowTest {
     }
 
     private fun button(): Rect = unclippedBounds("saved_note_delete_action")
+
+    private fun shownButton(): Rect =
+        composeTestRule.onNodeWithTag("saved_note_delete_action").fetchSemanticsNode().boundsInRoot
 
     private fun visibleRow(): Rect =
         unclippedBounds("swipe_row")
@@ -387,9 +390,6 @@ class SwipeToDeleteRowTest {
         renderRowInViewport()
         scrollTo(400f)
         swipeOpen()
-        val shownButton = {
-            composeTestRule.onNodeWithTag("saved_note_delete_action").fetchSemanticsNode().boundsInRoot
-        }
         val restingCenter = shownButton().center.y
         composeTestRule.mainClock.autoAdvance = false
 
@@ -406,5 +406,96 @@ class SwipeToDeleteRowTest {
         assertEquals(0f, rowLeft(), absoluteTolerance = 1f)
         assertTrue(shownCenters.size >= 5, "Delete left at once: $shownCenters")
         assertTrue(shownCenters.all { abs(it - restingCenter) <= 1f }, "$restingCenter $shownCenters")
+    }
+
+    /** Asserts on the top of Delete, which is its center while it is scaled down to nothing. */
+    private fun assertHiddenDeleteCenteredOnWholeRow() {
+        composeTestRule.waitForIdle()
+        assertEquals(unclippedBounds("swipe_row").center.y, button().top, absoluteTolerance = 1f)
+    }
+
+    @Test
+    fun `Delete rests at the center of the whole row until the row opens and once it has closed`() {
+        renderRowInViewport()
+        scrollTo(400f)
+        assertHiddenDeleteCenteredOnWholeRow()
+
+        swipeOpen()
+        assertDeleteCenteredOnVisibleRow("open")
+        isKeptOpen = false
+
+        assertHiddenDeleteCenteredOnWholeRow()
+    }
+
+    @Test
+    fun `scrolling places Delete again only while it can be seen`() {
+        var isActionVisible by mutableStateOf(false)
+        var placements = 0
+        composeTestRule.setContent {
+            Box(Modifier.height(300.dp).verticalScroll(scrollState)) {
+                Box(
+                    Modifier.fillMaxWidth().height(1000.dp).centeredOnVisiblePart {
+                        placements++
+                        isActionVisible
+                    },
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val hiddenPlacements = placements
+        scrollTo(100f)
+        assertEquals(hiddenPlacements, placements)
+        isActionVisible = true
+        composeTestRule.waitForIdle()
+        val visiblePlacements = placements
+        scrollTo(200f)
+        assertTrue(placements > visiblePlacements, "Delete follows the scroll while it can be seen")
+    }
+
+    @Test
+    fun `Delete is centered on the part of a tall row that shows from the first frame it can be seen`() {
+        renderRowInViewport()
+        scrollTo(400f)
+        composeTestRule.mainClock.autoAdvance = false
+        val shownButtons = mutableListOf<Rect>()
+        val advanceFrame = {
+            composeTestRule.mainClock.advanceTimeByFrame()
+            shownButton().takeUnless { it.isEmpty }?.let { shownButtons += it }
+        }
+
+        composeTestRule.onNodeWithTag("row").performTouchInput {
+            down(center)
+            moveBy(Offset(-touchSlop(), 0f))
+        }
+        repeat(10) {
+            composeTestRule.onNodeWithTag("row").performTouchInput { moveBy(Offset(-dp(6f), 0f)) }
+            advanceFrame()
+        }
+        composeTestRule.onNodeWithTag("row").performTouchInput { up() }
+        repeat(30) { advanceFrame() }
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        assertEquals(-dp(SWIPE_ACTION_WIDTH), rowLeft(), absoluteTolerance = 1f)
+        assertTrue(shownButtons.first().height < dp(5f), "Delete is seen as it starts to grow: $shownButtons")
+        assertTrue(shownButtons.all { abs(it.center.y - visibleRow().center.y) <= 1f }, "$shownButtons")
+    }
+
+    @Test
+    fun `Delete stays centered on the part that shows when a row aligned by its baseline is measured again`() {
+        composeTestRule.setContent {
+            BibleReaderMaterialTheme {
+                Box(Modifier.testTag("viewport").verticalScroll(scrollState)) {
+                    Row { DeletableRow(rowHeight, Modifier.alignByBaseline()) }
+                }
+            }
+        }
+        swipeOpen()
+
+        rowHeight = 900
+
+        assertDeleteCenteredOnVisibleRow("a shorter row")
+        assertDeletesWhenTapped()
     }
 }
