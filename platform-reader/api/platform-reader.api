@@ -1,4 +1,19 @@
+public final class com/youversion/platform/reader/BibleReaderAudioMode {
+	public static final field $stable I
+	public static final field Companion Lcom/youversion/platform/reader/BibleReaderAudioMode$Companion;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/youversion/platform/reader/BibleReaderAudioMode$Companion {
+	public final fun getDrawer ()Lcom/youversion/platform/reader/BibleReaderAudioMode;
+	public final fun getLyrics ()Lcom/youversion/platform/reader/BibleReaderAudioMode;
+}
+
 public final class com/youversion/platform/reader/BibleReaderKt {
+	public static final fun BibleReader (Lcom/youversion/platform/core/bibles/domain/BibleReference;Lcom/youversion/platform/reader/FontDefinitionProvider;Lcom/youversion/platform/reader/BibleReaderAudioMode;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+	public static final fun BibleReader (Lcom/youversion/platform/core/bibles/domain/BibleReference;Lcom/youversion/platform/reader/FontDefinitionProvider;Ljava/util/List;Lcom/youversion/platform/reader/BibleReaderAudioMode;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 	public static final fun BibleReader (Lcom/youversion/platform/core/bibles/domain/BibleReference;Lcom/youversion/platform/reader/FontDefinitionProvider;Ljava/util/List;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 	public static final fun BibleReader (Lcom/youversion/platform/core/bibles/domain/BibleReference;Lcom/youversion/platform/reader/FontDefinitionProvider;Ljava/util/List;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 	public static final fun BibleReader (Lcom/youversion/platform/core/bibles/domain/BibleReference;Lcom/youversion/platform/reader/FontDefinitionProvider;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
@@ -30,7 +45,9 @@ public final class com/youversion/platform/reader/ComposableSingletons$BibleRead
 	public final fun getLambda$-1886664161$platform_reader_release ()Lkotlin/jvm/functions/Function2;
 	public final fun getLambda$-1979241537$platform_reader_release ()Lkotlin/jvm/functions/Function2;
 	public final fun getLambda$-2046011233$platform_reader_release ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$1275441681$platform_reader_release ()Lkotlin/jvm/functions/Function2;
 	public final fun getLambda$1383289581$platform_reader_release ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$1628656529$platform_reader_release ()Lkotlin/jvm/functions/Function2;
 	public final fun getLambda$779281517$platform_reader_release ()Lkotlin/jvm/functions/Function2;
 }
 
@@ -48,10 +65,10 @@ public abstract interface class com/youversion/platform/reader/FontDefinitionPro
 	public abstract fun fonts ()Ljava/util/List;
 }
 
-public final class com/youversion/platform/reader/audio/ComposableSingletons$ReaderLyricsKt {
-	public static final field INSTANCE Lcom/youversion/platform/reader/audio/ComposableSingletons$ReaderLyricsKt;
+public final class com/youversion/platform/reader/audio/ComposableSingletons$ReaderAudioControlsKt {
+	public static final field INSTANCE Lcom/youversion/platform/reader/audio/ComposableSingletons$ReaderAudioControlsKt;
 	public fun <init> ()V
-	public final fun getLambda$-1383854093$platform_reader_release ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$2045462404$platform_reader_release ()Lkotlin/jvm/functions/Function3;
 }
 
 public final class com/youversion/platform/reader/components/ComposableSingletons$BibleReaderBannerKt {
@@ -65,18 +82,20 @@ public final class com/youversion/platform/reader/components/ComposableSingleton
 public final class com/youversion/platform/reader/components/ComposableSingletons$BibleReaderHeaderKt {
 	public static final field INSTANCE Lcom/youversion/platform/reader/components/ComposableSingletons$BibleReaderHeaderKt;
 	public fun <init> ()V
-	public final fun getLambda$-1584646982$platform_reader_release ()Lkotlin/jvm/functions/Function2;
-	public final fun getLambda$-305464701$platform_reader_release ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$-773741479$platform_reader_release ()Lkotlin/jvm/functions/Function2;
 	public final fun getLambda$1413767408$platform_reader_release ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$1519616976$platform_reader_release ()Lkotlin/jvm/functions/Function2;
 }
 
 public final class com/youversion/platform/reader/components/ComposableSingletons$BibleReaderHeaderMenuKt {
 	public static final field INSTANCE Lcom/youversion/platform/reader/components/ComposableSingletons$BibleReaderHeaderMenuKt;
 	public fun <init> ()V
-	public final fun getLambda$-1516840373$platform_reader_release ()Lkotlin/jvm/functions/Function2;
-	public final fun getLambda$-699692492$platform_reader_release ()Lkotlin/jvm/functions/Function2;
-	public final fun getLambda$896907224$platform_reader_release ()Lkotlin/jvm/functions/Function2;
-	public final fun getLambda$970859855$platform_reader_release ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$-1345898356$platform_reader_release ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$-1723458390$platform_reader_release ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$-318676249$platform_reader_release ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$1862403687$platform_reader_release ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$455954659$platform_reader_release ()Lkotlin/jvm/functions/Function2;
+	public final fun getLambda$722211422$platform_reader_release ()Lkotlin/jvm/functions/Function2;
 }
 
 public final class com/youversion/platform/reader/components/ComposableSingletons$BibleReaderPassageSelectionKt {

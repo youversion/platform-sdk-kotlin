@@ -13,6 +13,7 @@ import com.youversion.platform.core.bibles.models.BibleBookIntro
 import com.youversion.platform.core.bibles.models.BibleChapter
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.core.domain.Storage
+import com.youversion.platform.reader.BibleReaderAudioMode
 import com.youversion.platform.reader.domain.BibleReaderRepository
 import com.youversion.platform.reader.domain.UserSettingsRepository
 import com.youversion.platform.ui.views.audio.BibleAudioChapterLoader
@@ -182,6 +183,7 @@ internal class ReaderLyricsFixture(
         selection: AudioBibleSelection? = null,
         verseTexts: suspend (BibleReference) -> Map<Int, String>? = { mapOf(1 to "In the beginning", 2 to "Empty") },
         passageHost: ReaderPassageHost = ReaderPassageHost(passages) { requestedChapters += it },
+        audioMode: BibleReaderAudioMode = BibleReaderAudioMode.Lyrics,
     ): ReaderLyricsViewModel =
         ReaderLyricsViewModel(
             transport = transport,
@@ -199,6 +201,7 @@ internal class ReaderLyricsFixture(
             userSettingsRepository = UserSettingsRepository(storage),
             verseTexts = verseTexts,
             elapsedRealtime = { elapsedRealtimeMilliseconds },
+            audioMode = audioMode,
         )
 
     /** Lets every load that is due run, without moving the clock. */
@@ -223,7 +226,7 @@ internal class ReaderLyricsFixture(
         }
     }
 
-    /** Opens Lyrics on [reference] with recording `a`. */
+    /** Opens a session on [reference] with recording `a`. */
     fun ReaderLyricsViewModel.openOn(reference: BibleReference) {
         showInReader(reference)
         onAction(ReaderLyricsViewModel.Action.Open)

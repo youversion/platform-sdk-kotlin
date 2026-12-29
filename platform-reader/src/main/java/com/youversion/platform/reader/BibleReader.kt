@@ -65,6 +65,7 @@ public fun BibleReader(
         bibleReference = bibleReference,
         fontDefinitionProvider = fontDefinitionProvider,
         verseActions = verseActions,
+        audioMode = BibleReaderAudioMode.Lyrics,
         audioBibleSelection = null,
         bottomBar = bottomBar,
     )
@@ -98,6 +99,7 @@ public fun BibleReader(
         bibleReference = bibleReference,
         fontDefinitionProvider = fontDefinitionProvider,
         verseActions = verseActions,
+        audioMode = BibleReaderAudioMode.Lyrics,
         audioBibleSelection = audioBibleSelection,
         bottomBar = bottomBar,
     )
@@ -127,6 +129,77 @@ public fun BibleReader(
         bibleReference = bibleReference,
         fontDefinitionProvider = fontDefinitionProvider,
         verseActions = BibleReaderVerseAction.defaults,
+        audioMode = BibleReaderAudioMode.Lyrics,
+        audioBibleSelection = audioBibleSelection,
+        bottomBar = bottomBar,
+    )
+}
+
+/**
+ * A complete Bible reader offering the default verse actions, [BibleReaderVerseAction.defaults], whose Play button
+ * presents the chapter's Audio Bible in [audioMode].
+ *
+ * The sign-in prompt a signed-out reader sees names the host app and shows its reason for asking, both of which come
+ * from [YouVersionPlatformConfiguration.appName] and [YouVersionPlatformConfiguration.signInPromptMessage].
+ *
+ * @param bibleReference The reference to open. When null, the reader restores the last-read reference.
+ * @param fontDefinitionProvider The fonts the host app offers in the reader's font settings.
+ * @param audioMode Whether Play opens [BibleReaderAudioMode.Lyrics] or [BibleReaderAudioMode.Drawer].
+ * @param audioBibleSelection Chooses and orders the Audio Bibles that may play a chapter, given the chapter and the
+ * version's whole catalog. The first that plays the chapter starts, and the rest are offered as other narrators. When
+ * null, the reader chooses.
+ * @param bottomBar The host app's own bottom bar, drawn below the reader.
+ */
+@Composable
+public fun BibleReader(
+    bibleReference: BibleReference? = null,
+    fontDefinitionProvider: FontDefinitionProvider? = null,
+    audioMode: BibleReaderAudioMode,
+    audioBibleSelection: AudioBibleSelection? = null,
+    bottomBar: @Composable () -> Unit = {},
+) {
+    BibleReaderContent(
+        bibleReference = bibleReference,
+        fontDefinitionProvider = fontDefinitionProvider,
+        verseActions = BibleReaderVerseAction.defaults,
+        audioMode = audioMode,
+        audioBibleSelection = audioBibleSelection,
+        bottomBar = bottomBar,
+    )
+}
+
+/**
+ * A complete Bible reader offering [verseActions] for a verse selection, whose Play button presents the chapter's
+ * Audio Bible in [audioMode].
+ *
+ * The sign-in prompt a signed-out reader sees names the host app and shows its reason for asking, both of which come
+ * from [YouVersionPlatformConfiguration.appName] and [YouVersionPlatformConfiguration.signInPromptMessage].
+ *
+ * @param bibleReference The reference to open. When null, the reader restores the last-read reference.
+ * @param fontDefinitionProvider The fonts the host app offers in the reader's font settings.
+ * @param verseActions The actions offered for a verse selection, in order. Leave out a built-in action to hide it,
+ * add [BibleReaderVerseAction]s of the host app's own, or pass an empty list to show no action sheet. IDs must be
+ * unique: a list that repeats one throws [IllegalArgumentException].
+ * @param audioMode Whether Play opens [BibleReaderAudioMode.Lyrics] or [BibleReaderAudioMode.Drawer].
+ * @param audioBibleSelection Chooses and orders the Audio Bibles that may play a chapter, given the chapter and the
+ * version's whole catalog. The first that plays the chapter starts, and the rest are offered as other narrators. When
+ * null, the reader chooses.
+ * @param bottomBar The host app's own bottom bar, drawn below the reader.
+ */
+@Composable
+public fun BibleReader(
+    bibleReference: BibleReference? = null,
+    fontDefinitionProvider: FontDefinitionProvider? = null,
+    verseActions: List<BibleReaderVerseAction>,
+    audioMode: BibleReaderAudioMode,
+    audioBibleSelection: AudioBibleSelection? = null,
+    bottomBar: @Composable () -> Unit = {},
+) {
+    BibleReaderContent(
+        bibleReference = bibleReference,
+        fontDefinitionProvider = fontDefinitionProvider,
+        verseActions = verseActions,
+        audioMode = audioMode,
         audioBibleSelection = audioBibleSelection,
         bottomBar = bottomBar,
     )
@@ -138,6 +211,7 @@ private fun BibleReaderContent(
     bibleReference: BibleReference?,
     fontDefinitionProvider: FontDefinitionProvider?,
     verseActions: List<BibleReaderVerseAction>,
+    audioMode: BibleReaderAudioMode,
     audioBibleSelection: AudioBibleSelection?,
     bottomBar: @Composable () -> Unit,
 ) {
@@ -171,10 +245,12 @@ private fun BibleReaderContent(
                             bibleReaderViewModel.onAction(BibleReaderViewModel.Action.SelectReference(reference))
                         },
                     ),
+                    audioMode,
                 )
             }
         SideEffect {
             lyricsViewModel.onAction(ReaderLyricsViewModel.Action.UpdateAudioBibleSelection(audioBibleSelection))
+            lyricsViewModel.onAction(ReaderLyricsViewModel.Action.UpdateAudioMode(audioMode))
         }
 
         val navController = rememberNavController()

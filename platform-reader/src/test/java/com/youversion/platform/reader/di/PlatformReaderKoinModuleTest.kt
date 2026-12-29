@@ -9,6 +9,7 @@ import com.youversion.platform.core.bibles.domain.BibleVersionRepository
 import com.youversion.platform.core.domain.Storage
 import com.youversion.platform.core.highlights.domain.BibleHighlightsRepository
 import com.youversion.platform.core.languages.domain.LanguageRepository
+import com.youversion.platform.reader.BibleReaderAudioMode
 import com.youversion.platform.reader.BibleReaderViewModel
 import com.youversion.platform.reader.audio.Availability
 import com.youversion.platform.reader.audio.FakeBibleAudioTransport
@@ -168,6 +169,20 @@ class PlatformReaderKoinModuleTest {
 
         assertNotSame(withSelection, withoutSelection)
         assertEquals(ReaderLyricsPhase.Idle(Availability.Checking()), withoutSelection.state.value.phase)
+    }
+
+    @Test
+    fun `ReaderLyricsViewModel resolves with an audio mode, with and without a selection`() {
+        val koin = createKoin()
+        val transport = FakeBibleAudioTransport()
+        val selection: AudioBibleSelection = { _, audioBibles -> audioBibles }
+        val passageHost = ReaderPassageHost(emptyFlow()) {}
+
+        listOf(selection, null).forEach { hostSelection ->
+            koin.get<ReaderLyricsViewModel> {
+                parametersOf(transport, hostSelection, passageHost, BibleReaderAudioMode.Drawer)
+            }
+        }
     }
 
     @Test

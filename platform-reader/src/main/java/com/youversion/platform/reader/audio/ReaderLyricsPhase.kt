@@ -43,18 +43,20 @@ internal data class SleepTimerChoice(
     val isArmed: Boolean,
 )
 
-/** Whether Lyrics is open, and what it is playing when it is. */
+/** Whether an audio session is open, as Lyrics or as the audio drawer, and what it is playing when it is. */
 internal sealed interface ReaderLyricsPhase {
-    /** Lyrics is closed, and [availability] says whether the reader's chapter can open it. */
+    /** No session is open, and [availability] says whether the reader's chapter can open one. */
     data class Idle(
         val availability: Availability,
     ) : ReaderLyricsPhase
 
     /**
-     * Lyrics is open on [reference].
+     * A session is open on [reference].
      *
+     * @property controls Whether the full controls show. For the drawer, whether the drawer itself shows.
      * @property nextChapter The chapter after [reference], or `null` at the end of the Bible.
      * @property previousChapter The chapter before [reference], or `null` at the start of the Bible.
+     * @property presentation Whether the session shows as Lyrics or as the audio drawer.
      */
     data class Active(
         val reference: BibleReference,
@@ -64,6 +66,7 @@ internal sealed interface ReaderLyricsPhase {
         val sleep: Sleep,
         val nextChapter: BibleReference?,
         val previousChapter: BibleReference?,
+        val presentation: AudioPresentation = AudioPresentation.Lyrics,
     ) : ReaderLyricsPhase {
         /** Whether [reference] is a whole chapter, which has chapter controls and a sleep timer. */
         val isWholeChapter: Boolean
@@ -79,7 +82,10 @@ internal sealed interface ReaderLyricsPhase {
     }
 }
 
-/** How much of the Lyrics controls shows. */
+/** Where an open session shows: over the reader as Lyrics, or below the chapter's text as the audio drawer. */
+internal enum class AudioPresentation { Lyrics, Drawer }
+
+/** How much of the audio controls shows. */
 internal enum class Controls { Expanded, Collapsed }
 
 /** Whether the listener wants to hear the chapter that is loading. */
@@ -88,7 +94,7 @@ internal enum class TransportIntent { Playing, Paused }
 /** How the reader's Play button shows. */
 internal enum class PlayButtonState { Hidden, Disabled, Enabled }
 
-/** Whether the reader's chapter has audio that can open Lyrics. */
+/** Whether the reader's chapter has audio that can open a session. */
 internal sealed interface Availability {
     /**
      * The recordings are being looked up.
@@ -110,7 +116,7 @@ internal sealed interface Availability {
     ) : Availability
 }
 
-/** The audio of the chapter Lyrics shows. */
+/** The audio of the chapter an open session is on. */
 internal sealed interface Media {
     /** The chapter's recordings for load [generation] are being looked up. */
     data class Loading(

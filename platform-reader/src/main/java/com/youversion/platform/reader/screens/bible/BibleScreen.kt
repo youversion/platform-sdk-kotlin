@@ -1,6 +1,12 @@
 package com.youversion.platform.reader.screens.bible
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.DragInteraction
@@ -28,6 +34,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.Composable
@@ -71,15 +78,19 @@ import com.youversion.platform.reader.BibleReaderVerseAction
 import com.youversion.platform.reader.BibleReaderViewModel
 import com.youversion.platform.reader.R
 import com.youversion.platform.reader.audio.PlayButtonState
+import com.youversion.platform.reader.audio.ReaderAudioDrawer
 import com.youversion.platform.reader.audio.ReaderAudioToolbarButton
 import com.youversion.platform.reader.audio.ReaderLyrics
 import com.youversion.platform.reader.audio.ReaderLyricsViewModel
+import com.youversion.platform.reader.audio.ReleaseOnLeave
 import com.youversion.platform.reader.components.BibleReaderBanner
 import com.youversion.platform.reader.components.BibleReaderBannerType
 import com.youversion.platform.reader.components.BibleReaderHeader
 import com.youversion.platform.reader.components.BibleReaderPassageSelection
 import com.youversion.platform.reader.components.PassageSelectionDefaults
+import com.youversion.platform.reader.components.PassageSelectionScrollBehavior
 import com.youversion.platform.reader.components.ReaderToolbarLayout
+import com.youversion.platform.reader.components.rememberIsReducedMotion
 import com.youversion.platform.reader.sheets.BibleReaderFontSettingsSheet
 import com.youversion.platform.reader.sheets.BibleReaderFootnotesSheet
 import com.youversion.platform.reader.sheets.BibleReaderIntroFootnotesSheet
@@ -135,21 +146,33 @@ internal fun BibleScreen(
     val isLyricsOpen by remember(lyricsStateHolder) {
         derivedStateOf { lyricsStateHolder?.value?.isLyricsOpen == true }
     }
-    val playButtonState by remember(lyricsStateHolder) {
-        derivedStateOf { lyricsStateHolder?.value?.playButtonState ?: PlayButtonState.Hidden }
+    val isDrawerActive by remember(lyricsStateHolder) {
+        derivedStateOf { lyricsStateHolder?.value?.isDrawerActive == true }
+    }
+    val isDrawerExpanded by remember(lyricsStateHolder) {
+        derivedStateOf { lyricsStateHolder?.value?.isDrawerExpanded == true }
     }
     val showsPlayButton by remember(lyricsStateHolder) {
         derivedStateOf { lyricsStateHolder?.value?.showsPlayButton == true }
     }
     val audioButton: (@Composable () -> Unit)? =
-        lyricsViewModel?.let { lyrics ->
+        if (lyricsStateHolder != null) {
             @Composable {
-                ReaderAudioToolbarButton(
-                    playButtonState = playButtonState,
-                    onClick = { lyrics.onAction(ReaderLyricsViewModel.Action.Open) },
+                ReaderAudioToolbarButtonHost(
+                    state = { lyricsStateHolder.value },
+                    onAction = lyricsViewModel::onAction,
                 )
             }
+        } else {
+            null
         }
+
+    if (lyricsViewModel != null) {
+        if (isLyricsOpen || isDrawerActive) {
+            ReleaseOnLeave { lyricsViewModel.onAction(ReaderLyricsViewModel.Action.Release) }
+        }
+        BackHandler(enabled = isDrawerExpanded) { lyricsViewModel.onAction(ReaderLyricsViewModel.Action.Back) }
+    }
 
     val signInState by signInViewModel.state.collectAsStateWithLifecycle()
 
@@ -332,9 +355,14 @@ internal fun BibleScreen(
         }
     }
 
-    val topScrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val topScrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(canScroll = { !isDrawerActive })
     val bottomScrollBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
-    val passageSelectionScrollBehavior = PassageSelectionDefaults.fadeAlwaysScrollBehavior()
+    val passageSelectionScrollBehavior =
+        PassageSelectionDefaults.fadeAlwaysScrollBehavior(
+            canScroll = { !isDrawerActive },
+        )
+
+    if (isDrawerActive) KeepToolbarsShown(topScrollBehavior, passageSelectionScrollBehavior)
 
     val bottomSheetState =
         rememberStandardBottomSheetState(
@@ -610,6 +638,13 @@ internal fun BibleScreen(
                                     Spacer(modifier = Modifier.height(48.dp))
                                 }
                             }
+                            if (lyricsStateHolder != null) {
+                                ReaderAudioDrawerHost(
+                                    state = { lyricsStateHolder.value },
+                                    isVisible = isDrawerExpanded && !showsVerseActionSheet,
+                                    onAction = lyricsViewModel::onAction,
+                                )
+                            }
                             BibleReaderPassageSelection(
                                 bookAndChapter = state.bookAndChapter(stringResource(R.string.intro_chapter_label)),
                                 onReferenceClick = onReferencesClick,
@@ -819,12 +854,70 @@ internal fun BibleScreen(
             )
         }
 
-        if (lyricsStateHolder != null && lyricsViewModel != null) {
+        if (lyricsStateHolder != null) {
             ReaderLyricsHost(
                 state = { lyricsStateHolder.value },
                 onAction = lyricsViewModel::onAction,
             )
         }
+    }
+}
+
+/**
+ * Shows both toolbars and keeps them there while it is composed. It resets every later offset too, because a drag on the
+ * top toolbar and a fling already settling both move a toolbar without asking whether it can scroll.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun KeepToolbarsShown(
+    topScrollBehavior: TopAppBarScrollBehavior,
+    passageSelectionScrollBehavior: PassageSelectionScrollBehavior,
+) {
+    LaunchedEffect(topScrollBehavior, passageSelectionScrollBehavior) {
+        snapshotFlow { topScrollBehavior.state.heightOffset to passageSelectionScrollBehavior.state.heightOffset }
+            .collect {
+                topScrollBehavior.state.heightOffset = 0f
+                passageSelectionScrollBehavior.state.heightOffset = 0f
+            }
+    }
+}
+
+/** Reads the lyrics state itself, so a position tick recomposes only the button and not the toolbar around it. */
+@Composable
+private fun ReaderAudioToolbarButtonHost(
+    state: () -> ReaderLyricsViewModel.State,
+    onAction: (ReaderLyricsViewModel.Action) -> Unit,
+) {
+    val lyricsState = state()
+    ReaderAudioToolbarButton(
+        playButtonState = lyricsState.playButtonState,
+        onClick = { onAction(ReaderLyricsViewModel.Action.Open) },
+        isDrawerActive = lyricsState.isDrawerActive,
+        isDrawerExpanded = lyricsState.isDrawerExpanded,
+        showsPause = lyricsState.showsPause,
+        progressFraction = lyricsState.progressFraction,
+        onTogglePlayback = { onAction(ReaderLyricsViewModel.Action.TogglePlayback) },
+    )
+}
+
+/**
+ * Slides the audio drawer up from behind the toolbar below it, and back down, as [isVisible] changes. With Reduce Motion
+ * on it fades instead. It reads the lyrics state itself, so a position tick recomposes only the drawer and not the
+ * chapter's text.
+ */
+@Composable
+private fun ReaderAudioDrawerHost(
+    state: () -> ReaderLyricsViewModel.State,
+    isVisible: Boolean,
+    onAction: (ReaderLyricsViewModel.Action) -> Unit,
+) {
+    val isReducedMotion = rememberIsReducedMotion()
+    AnimatedVisibility(
+        visible = isVisible,
+        enter = if (isReducedMotion) fadeIn() else expandVertically(expandFrom = Alignment.Top),
+        exit = if (isReducedMotion) fadeOut() else shrinkVertically(shrinkTowards = Alignment.Top),
+    ) {
+        ReaderAudioDrawer(state = state(), onAction = onAction)
     }
 }
 
