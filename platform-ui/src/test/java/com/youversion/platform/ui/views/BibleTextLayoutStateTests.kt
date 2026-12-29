@@ -32,6 +32,7 @@ import io.mockk.coEvery
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.junit.After
@@ -374,6 +375,31 @@ class BibleTextLayoutStateTests {
 
         assertAtTop(20)
         assertEquals(1, positions.size, "the list animated: $positions")
+    }
+
+    @Test
+    fun `interrupting an animated reveal does not scroll back to the target`() {
+        setContentForReveal()
+        composeTestRule.waitForIdle()
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.runOnUiThread {
+            scope.launch {
+                try {
+                    layoutState.revealVerse(listState, verse(20), leadingItemCount = 1, isAnimated = true)
+                } catch (_: CancellationException) {
+                }
+            }
+        }
+        repeat(8) { composeTestRule.mainClock.advanceTimeByFrame() }
+        composeTestRule.runOnUiThread { scope.launch { listState.scrollToItem(0) } }
+        repeat(8) { composeTestRule.mainClock.advanceTimeByFrame() }
+        val interrupted = position
+        repeat(300) { composeTestRule.mainClock.advanceTimeByFrame() }
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        assertEquals(interrupted, position)
+        assertTrue(position.first < 20, "the list returned to the target: $position")
     }
 
     @Test

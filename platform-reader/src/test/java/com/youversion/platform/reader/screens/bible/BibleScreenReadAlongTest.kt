@@ -108,6 +108,9 @@ class BibleScreenReadAlongTest {
                 if (action is BibleReaderViewModel.Action.SelectReference) {
                     readerState.update { it.copy(bibleReference = action.reference) }
                 }
+                if (action is BibleReaderViewModel.Action.ScrollTargetReached) {
+                    readerState.update { it.copy(scrollTargetReference = null) }
+                }
             }
         }
 
@@ -657,6 +660,27 @@ class BibleScreenReadAlongTest {
 
             assertAtTop(40)
             assertBarBeside(40)
+        }
+
+    @Test
+    fun `a search jump in the same chapter suspends Read Along until a seek`() =
+        readAlongTest {
+            playTo(1)
+            readerState.update {
+                it.copy(scrollTargetReference = BibleReference(VERSION_ID, "GEN", 1, 40))
+            }
+            sync()
+            verse(40).assertIsDisplayed()
+            val place = list.getUnclippedBoundsInRoot()
+
+            playTo(2)
+
+            verse(40).assertIsDisplayed()
+            verse(2).assertDoesNotExist()
+            assertEquals(place, list.getUnclippedBoundsInRoot())
+
+            stepToVerse(3)
+            assertAtTop(3)
         }
 
     @Test

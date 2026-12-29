@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.youversion.platform.core.api.PaginatedResponse
+import com.youversion.platform.core.api.YouVersionApi
 import com.youversion.platform.core.audiobibles.api.AudioBiblesApi
 import com.youversion.platform.core.audiobibles.models.AudioBibleChapter
 import com.youversion.platform.core.audiobibles.models.AudioBiblePlaybackSource
@@ -85,7 +86,11 @@ class BibleReaderAudioModeTests {
                     single<Context> { ApplicationProvider.getApplicationContext() }
                     single<Storage> { mockk(relaxed = true) }
                     single {
-                        mockk<BibleVersionRepository>(relaxed = true) { coEvery { version(any()) } returns testVersion }
+                        mockk<BibleVersionRepository>(relaxed = true) {
+                            coEvery { version(any()) } returns testVersion
+                            coEvery { permittedVersionsListing() } returns listOf(testVersion)
+                            coEvery { fullVersions(any()) } returns listOf(testVersion)
+                        }
                     }
                     single {
                         mockk<BibleChapterRepository>(relaxed = true) {
@@ -238,5 +243,41 @@ class BibleReaderAudioModeTests {
         composeTestRule.onAllNodesWithText("GEN 1").fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
         assertTrue(transport.isAudible)
         assertEquals(1, transport.plays.size)
+    }
+
+    @Test
+    fun `opening Versions, References, or Fonts and going back keeps Drawer playback`() {
+        mockkObject(YouVersionApi)
+        coEvery { YouVersionApi.hasValidToken() } returns true
+        try {
+            play { BibleReader(bibleReference = genesis1, audioMode = BibleReaderAudioMode.Drawer) }
+            assertDrawerOpen()
+
+            composeTestRule.onNodeWithText("NIV").performClick()
+            composeTestRule.onNodeWithText("Bible Versions").assertIsDisplayed()
+            composeTestRule.onNodeWithContentDescription("Back").performClick()
+            composeTestRule.waitForIdle()
+            assertDrawerOpen()
+            assertTrue(transport.isAudible)
+
+            composeTestRule.onNodeWithText("GEN 1").performClick()
+            composeTestRule.onNodeWithText("Books").assertIsDisplayed()
+            composeTestRule.onNodeWithContentDescription("Back").performClick()
+            composeTestRule.waitForIdle()
+            assertDrawerOpen()
+            assertTrue(transport.isAudible)
+
+            composeTestRule.onNodeWithContentDescription("More").performClick()
+            composeTestRule.onNodeWithText("Fonts & Settings").performClick()
+            composeTestRule.onNodeWithTag("font_display_button").performClick()
+            composeTestRule.onNodeWithText("Font").assertIsDisplayed()
+            composeTestRule.onNodeWithContentDescription("Back").performClick()
+            composeTestRule.waitForIdle()
+            assertDrawerOpen()
+            assertTrue(transport.isAudible)
+            assertEquals(1, transport.plays.size)
+        } finally {
+            unmockkObject(YouVersionApi)
+        }
     }
 }

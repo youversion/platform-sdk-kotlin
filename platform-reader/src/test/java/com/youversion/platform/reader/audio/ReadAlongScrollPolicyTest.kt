@@ -97,6 +97,30 @@ class ReadAlongScrollPolicyTest {
     }
 
     @Test
+    fun `an external scroll after the session started stops following until the verse is back or a seek`() {
+        report(isVisible = true)
+
+        policy.onExternalScroll()
+
+        assertTrue(policy.isSuspended)
+        assertFalse(report(isVisible = false, hasChangedTarget = true))
+
+        report(isVisible = true)
+        assertFalse(policy.isSuspended)
+        policy.onExternalScroll()
+        assertTrue(report(isVisible = false, seekCount = 1))
+        assertFalse(policy.isSuspended)
+    }
+
+    @Test
+    fun `an external scroll before the session's first report does not stop following`() {
+        policy.onExternalScroll()
+
+        assertFalse(policy.isSuspended)
+        assertTrue(report(isVisible = false, hasChangedTarget = true))
+    }
+
+    @Test
     fun `a seek scrolls to the verse even after the reader scrolled away, and following resumes`() {
         report(isVisible = true)
         dragAway()

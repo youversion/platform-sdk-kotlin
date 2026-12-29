@@ -43,6 +43,14 @@ internal class ReadAlongScrollPolicy {
     }
 
     /**
+     * The reader jumped away from the narrated verse without a drag, as when a search result in the same chapter is
+     * opened. Following stays suspended until the verse is back in view or the listener seeks.
+     */
+    fun onExternalScroll() {
+        if (previousSeekCount != null) isSuspended = true
+    }
+
+    /**
      * Whether to scroll to the narrated verse now.
      *
      * @param isVisible Whether the verse is in view, as [isSpanVisible] defines it.

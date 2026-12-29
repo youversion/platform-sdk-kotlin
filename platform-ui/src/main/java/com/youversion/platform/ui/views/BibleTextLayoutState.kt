@@ -62,9 +62,9 @@ public class VerseVerticalSpan(
  * Where the verses of the blocks [bibleTextBlocks] has on screen were laid out, so a host can find a verse within
  * the chapter rather than only the block holding it.
  *
- * Only blocks the list has composed are known, and table blocks never report, so a verse in either is not found.
- * Placed blocks are snapshot state, so reading [verseBounds] in composition or a snapshotFlow updates as blocks are
- * laid out.
+ * Only blocks the list has composed are known, and table blocks never report by [verseBounds], so a verse in either is
+ * not found there. [verseVerticalSpanInViewport] still measures a table block as a whole. Placed blocks are snapshot
+ * state, so reading [verseBounds] in composition or a snapshotFlow updates as blocks are laid out.
  */
 @PlatformInternalApi
 @Stable
@@ -156,14 +156,19 @@ public class BibleTextLayoutState internal constructor(
         itemIndex: Int,
     ) {
         coroutineScope {
+            var isMeasured = false
             val scrollJob = launch { listState.animateScrollToItem(itemIndex) }
             val measureJob =
                 launch {
                     snapshotFlow { verseBounds(reference) }.first { it != null }
+                    isMeasured = true
                     scrollJob.cancel()
                 }
             scrollJob.join()
             measureJob.cancel()
+            if (scrollJob.isCancelled && !isMeasured) {
+                throw CancellationException("Scroll interrupted")
+            }
         }
     }
 

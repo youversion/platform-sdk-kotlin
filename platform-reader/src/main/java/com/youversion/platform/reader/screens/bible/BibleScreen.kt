@@ -1,12 +1,7 @@
 package com.youversion.platform.reader.screens.bible
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.DragInteraction
@@ -24,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomAppBar
@@ -37,7 +31,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.Composable
@@ -48,7 +41,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -57,7 +49,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -65,7 +56,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -75,18 +65,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.youversion.platform.core.YouVersionPlatformConfiguration
-import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.core.users.model.YouVersionPermissions
 import com.youversion.platform.reader.BibleReaderSearchViewModel
 import com.youversion.platform.reader.BibleReaderVerseAction
 import com.youversion.platform.reader.BibleReaderViewModel
 import com.youversion.platform.reader.R
-import com.youversion.platform.reader.audio.PlayButtonState
-import com.youversion.platform.reader.audio.ReadAlongOverlay
-import com.youversion.platform.reader.audio.ReaderAudioDrawer
-import com.youversion.platform.reader.audio.ReaderAudioToolbarButton
-import com.youversion.platform.reader.audio.ReaderLyrics
 import com.youversion.platform.reader.audio.ReaderLyricsViewModel
 import com.youversion.platform.reader.audio.ReleaseOnLeave
 import com.youversion.platform.reader.components.BibleReaderBanner
@@ -94,9 +78,7 @@ import com.youversion.platform.reader.components.BibleReaderBannerType
 import com.youversion.platform.reader.components.BibleReaderHeader
 import com.youversion.platform.reader.components.BibleReaderPassageSelection
 import com.youversion.platform.reader.components.PassageSelectionDefaults
-import com.youversion.platform.reader.components.PassageSelectionScrollBehavior
 import com.youversion.platform.reader.components.ReaderToolbarLayout
-import com.youversion.platform.reader.components.rememberIsReducedMotion
 import com.youversion.platform.reader.sheets.BibleReaderFontSettingsSheet
 import com.youversion.platform.reader.sheets.BibleReaderFootnotesSheet
 import com.youversion.platform.reader.sheets.BibleReaderIntroFootnotesSheet
@@ -113,7 +95,6 @@ import com.youversion.platform.ui.signin.rememberSignInWithPermissionValues
 import com.youversion.platform.ui.theme.ui.BibleReaderTheme
 import com.youversion.platform.ui.views.BibleIntroText
 import com.youversion.platform.ui.views.BibleTextFootnoteMode
-import com.youversion.platform.ui.views.BibleTextLayoutState
 import com.youversion.platform.ui.views.BibleTextLoadingPhase
 import com.youversion.platform.ui.views.BibleTextOptions
 import com.youversion.platform.ui.views.SignInWithYouVersionPromptSheet
@@ -150,6 +131,7 @@ internal fun BibleScreen(
     verseActions: List<BibleReaderVerseAction> = BibleReaderVerseAction.defaults,
     bottomBar: @Composable (() -> Unit)? = null,
     lyricsViewModel: ReaderLyricsViewModel? = null,
+    handlesAudioRelease: Boolean = true,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val lyricsStateHolder = lyricsViewModel?.state?.collectAsStateWithLifecycle()
@@ -177,7 +159,7 @@ internal fun BibleScreen(
             null
         }
 
-    if (lyricsViewModel != null) {
+    if (lyricsViewModel != null && handlesAudioRelease) {
         if (isLyricsOpen || isDrawerActive) {
             ReleaseOnLeave { lyricsViewModel.onAction(ReaderLyricsViewModel.Action.Release) }
         }
@@ -662,6 +644,11 @@ internal fun BibleScreen(
                                         chapterReference = state.bibleReference,
                                         isVersionRightToLeft = chapterBlocks.isVersionRightToLeft,
                                         isDrawerExpanded = isDrawerExpanded && !showsVerseActionSheet,
+                                        isChapterLoaded = chapterBlocks.loadingPhase == BibleTextLoadingPhase.SUCCESS,
+                                        externalScrollTarget = state.scrollTargetReference,
+                                        isScrollPending = isScrollPending,
+                                        horizontalMargin = ChapterHorizontalMargin,
+                                        leadingItemCount = CHAPTER_HEADER_ITEM_COUNT,
                                         listState = chapterListState,
                                         layoutState = chapterLayout,
                                         modifier = Modifier.matchParentSize(),
@@ -884,7 +871,7 @@ internal fun BibleScreen(
             )
         }
 
-        if (lyricsStateHolder != null) {
+        if (lyricsStateHolder != null && isLyricsOpen) {
             ReaderLyricsHost(
                 state = { lyricsStateHolder.value },
                 onAction = lyricsViewModel::onAction,
@@ -892,115 +879,6 @@ internal fun BibleScreen(
         }
     }
 }
-
-/**
- * Shows both toolbars and keeps them there while it is composed. It resets every later offset too, because a drag on the
- * top toolbar and a fling already settling both move a toolbar without asking whether it can scroll.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun KeepToolbarsShown(
-    topScrollBehavior: TopAppBarScrollBehavior,
-    passageSelectionScrollBehavior: PassageSelectionScrollBehavior,
-) {
-    LaunchedEffect(topScrollBehavior, passageSelectionScrollBehavior) {
-        snapshotFlow { topScrollBehavior.state.heightOffset to passageSelectionScrollBehavior.state.heightOffset }
-            .collect {
-                topScrollBehavior.state.heightOffset = 0f
-                passageSelectionScrollBehavior.state.heightOffset = 0f
-            }
-    }
-}
-
-/** Reads the lyrics state itself, so a position tick recomposes only the button and not the toolbar around it. */
-@Composable
-private fun ReaderAudioToolbarButtonHost(
-    state: () -> ReaderLyricsViewModel.State,
-    onAction: (ReaderLyricsViewModel.Action) -> Unit,
-) {
-    val lyricsState = state()
-    ReaderAudioToolbarButton(
-        playButtonState = lyricsState.playButtonState,
-        onClick = { onAction(ReaderLyricsViewModel.Action.Open) },
-        isDrawerActive = lyricsState.isDrawerActive,
-        isDrawerExpanded = lyricsState.isDrawerExpanded,
-        showsPause = lyricsState.showsPause,
-        progressFraction = lyricsState.progressFraction,
-        onTogglePlayback = { onAction(ReaderLyricsViewModel.Action.TogglePlayback) },
-    )
-}
-
-/**
- * Reads the lyrics state itself, so a position tick within a verse recomposes neither the overlay nor the chapter's
- * text.
- */
-@Composable
-private fun ReadAlongOverlayHost(
-    lyricsState: () -> ReaderLyricsViewModel.State,
-    chapterReference: BibleReference,
-    isVersionRightToLeft: Boolean,
-    isDrawerExpanded: Boolean,
-    listState: LazyListState,
-    layoutState: BibleTextLayoutState,
-    modifier: Modifier = Modifier,
-) {
-    val currentLyricsState by rememberUpdatedState(lyricsState)
-    val verse by remember(chapterReference) {
-        derivedStateOf { currentLyricsState().readAlongVerse(chapterReference) }
-    }
-    val seekCount by remember { derivedStateOf { currentLyricsState().seekCount } }
-    ReadAlongOverlay(
-        verse = verse,
-        seekCount = seekCount,
-        chapterReference = chapterReference,
-        isVersionRightToLeft = isVersionRightToLeft,
-        isDrawerExpanded = isDrawerExpanded,
-        horizontalMargin = ChapterHorizontalMargin,
-        listState = listState,
-        layoutState = layoutState,
-        leadingItemCount = CHAPTER_HEADER_ITEM_COUNT,
-        modifier = modifier,
-    )
-}
-
-/**
- * Slides the audio drawer up from behind the toolbar below it, and back down, as [isVisible] changes. With Reduce Motion
- * on it fades instead. It reads the lyrics state itself, so a position tick recomposes only the drawer and not the
- * chapter's text.
- */
-@Composable
-private fun ReaderAudioDrawerHost(
-    state: () -> ReaderLyricsViewModel.State,
-    isVisible: Boolean,
-    onAction: (ReaderLyricsViewModel.Action) -> Unit,
-) {
-    val isReducedMotion = rememberIsReducedMotion()
-    AnimatedVisibility(
-        visible = isVisible,
-        enter = if (isReducedMotion) fadeIn() else expandVertically(expandFrom = Alignment.Top),
-        exit = if (isReducedMotion) fadeOut() else shrinkVertically(shrinkTowards = Alignment.Top),
-    ) {
-        ReaderAudioDrawer(state = state(), onAction = onAction)
-    }
-}
-
-@Composable
-private fun ReaderLyricsHost(
-    state: () -> ReaderLyricsViewModel.State,
-    onAction: (ReaderLyricsViewModel.Action) -> Unit,
-) {
-    ReaderLyrics(
-        state = state(),
-        onAction = onAction,
-    )
-}
-
-private fun Modifier.unreachableBehindLyrics(isLyricsOpen: Boolean): Modifier =
-    if (isLyricsOpen) {
-        clearAndSetSemantics {}.focusProperties { canFocus = false }
-    } else {
-        this
-    }
 
 @Composable
 private fun Copyright(version: BibleVersion?) {

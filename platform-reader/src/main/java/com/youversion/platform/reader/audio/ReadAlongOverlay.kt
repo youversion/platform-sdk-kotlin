@@ -60,6 +60,11 @@ private val BarShape = RoundedCornerShape(1.5.dp)
  * @param isDrawerExpanded Whether the audio drawer takes up room below the text.
  * @param horizontalMargin The list's margin on each side of the text.
  * @param leadingItemCount How many items [listState] has before the chapter's own.
+ * @param isChapterLoaded Whether the chapter's text has finished loading, so a verse the list has not composed yet can
+ *     be retried.
+ * @param externalScrollTarget A verse the reader is jumping to, such as a search result, or `null` when none is pending.
+ * @param isScrollPending Whether the reader is still placing [externalScrollTarget], during which Read Along does not
+ *     scroll.
  */
 @Composable
 internal fun ReadAlongOverlay(
@@ -72,15 +77,23 @@ internal fun ReadAlongOverlay(
     listState: LazyListState,
     layoutState: BibleTextLayoutState,
     leadingItemCount: Int,
+    isChapterLoaded: Boolean,
+    externalScrollTarget: BibleReference?,
+    isScrollPending: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val isReducedMotion = rememberIsReducedMotion()
-    val target = remember(listState, layoutState) { ReadAlongTarget(listState, layoutState, leadingItemCount) }
+    val target =
+        remember(listState, layoutState, leadingItemCount) {
+            ReadAlongTarget(listState, layoutState, leadingItemCount)
+        }
     val bar = remember(target) { ReadAlongBarState(target) }
     val scrollPolicy = remember { ReadAlongScrollPolicy() }
     val currentVerse by rememberUpdatedState(verse)
     val currentSeekCount by rememberUpdatedState(seekCount)
     val isCurrentDrawerExpanded by rememberUpdatedState(isDrawerExpanded)
+    val isCurrentChapterLoaded by rememberUpdatedState(isChapterLoaded)
+    val isCurrentScrollPending by rememberUpdatedState(isScrollPending)
 
     LaunchedEffect(bar, verse) { bar.moveTo(verse, isAnimated = !isReducedMotion) }
 
@@ -88,8 +101,24 @@ internal fun ReadAlongOverlay(
         scrollPolicy.resetSession()
         if (verse == null) return@LaunchedEffect
         target.follow(scrollPolicy, isAnimated = !isReducedMotion) {
-            target.sample(currentVerse, currentSeekCount, isCurrentDrawerExpanded)
+            target.sample(
+                currentVerse,
+                currentSeekCount,
+                isCurrentDrawerExpanded,
+                isCurrentChapterLoaded,
+                isCurrentScrollPending,
+            )
         }
+    }
+
+    LaunchedEffect(externalScrollTarget, chapterReference, verse != null) {
+        val targetReference = externalScrollTarget ?: return@LaunchedEffect
+        if (verse == null) return@LaunchedEffect
+        val isSameChapter =
+            targetReference.versionId == chapterReference.versionId &&
+                targetReference.bookUSFM == chapterReference.bookUSFM &&
+                targetReference.chapter == chapterReference.chapter
+        if (isSameChapter) scrollPolicy.onExternalScroll()
     }
 
     if (verse == null) return
@@ -147,6 +176,8 @@ private data class ReadAlongSample(
     val itemCount: Int,
     val span: VerseVerticalSpan?,
     val isScrollInProgress: Boolean,
+    val isChapterLoaded: Boolean,
+    val isScrollPending: Boolean,
 ) {
     val isVerseVisible: Boolean
         get() =
@@ -160,7 +191,10 @@ private data class ReadAlongSample(
 
     /** Whether the narration moved to another verse since [previous], or the drawer opened. */
     fun hasNewTargetSince(previous: ReadAlongSample?): Boolean =
-        previous == null || verse != previous.verse || (isDrawerExpanded && !previous.isDrawerExpanded)
+        previous == null ||
+            verse != previous.verse ||
+            (isDrawerExpanded && !previous.isDrawerExpanded) ||
+            (isChapterLoaded && !previous.isChapterLoaded)
 
     /** Whether the room for the text changed since [previous], as it does on each frame of the drawer sliding up. */
     fun hasNewViewportSince(previous: ReadAlongSample?): Boolean =
@@ -185,6 +219,8 @@ private class ReadAlongTarget(
         verse: BibleAudioVerse?,
         seekCount: Int,
         isDrawerExpanded: Boolean,
+        isChapterLoaded: Boolean,
+        isScrollPending: Boolean,
     ): ReadAlongSample {
         val layoutInfo = listState.layoutInfo
         return ReadAlongSample(
@@ -196,6 +232,8 @@ private class ReadAlongTarget(
             itemCount = layoutInfo.totalItemsCount,
             span = listSpanOf(verse),
             isScrollInProgress = listState.isScrollInProgress,
+            isChapterLoaded = isChapterLoaded,
+            isScrollPending = isScrollPending,
         )
     }
 
@@ -229,7 +267,7 @@ private class ReadAlongTarget(
                         isScrolling = current.isScrollInProgress && !isAutoScrolling,
                     )
                 isTargetPending = isTargetPending && !current.isVerseVisible && !shouldReveal
-                if (shouldReveal) {
+                if (shouldReveal && !current.isScrollPending) {
                     revealJob?.cancel()
                     revealJob = launch { isTargetPending = !reveal(current.verse, isAnimated) }
                 }

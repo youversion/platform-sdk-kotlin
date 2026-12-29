@@ -63,9 +63,8 @@ internal fun ReaderLyrics(
     modifier: Modifier = Modifier,
     onTextComposition: () -> Unit = {},
 ) {
-    val active = state.phase as? ReaderLyricsPhase.Active ?: return
     if (!state.isLyricsOpen) return
-    val recording = active.recording
+    val recording = state.recording
 
     BackHandler { onAction(Action.Back) }
 
@@ -96,7 +95,6 @@ internal fun ReaderLyrics(
         )
         ReaderLyricsControls(
             state = state,
-            active = active,
             onAction = onAction,
         )
     }
@@ -166,7 +164,6 @@ private fun ReaderLyricsText(
 @Composable
 private fun ReaderLyricsControls(
     state: ReaderLyricsViewModel.State,
-    active: ReaderLyricsPhase.Active,
     onAction: (Action) -> Unit,
 ) {
     if (state.isControlsCollapsed) {
@@ -187,13 +184,13 @@ private fun ReaderLyricsControls(
         AudioScrubber(
             progressFraction = state.progressFraction,
             isEnabled = state.isVerseStepEnabled,
-            scrubberKey = active.recording,
+            scrubberKey = state.recording,
             onSeek = { onAction(Action.Seek(it)) },
         )
-        AudioTransportRow(state = state, active = active, onAction = onAction)
+        AudioTransportRow(state = state, onAction = onAction)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             if (state.showsNarratorButton) NarratorButton(choices = state.narratorChoices, onAction = onAction)
-            if (active.isWholeChapter) SleepTimerButton(choices = state.sleepTimerChoices, onAction = onAction)
+            if (state.isWholeChapter) SleepTimerButton(choices = state.sleepTimerChoices, onAction = onAction)
             CollapseControlsButton(onAction = onAction)
         }
     }

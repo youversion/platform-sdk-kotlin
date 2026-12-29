@@ -61,10 +61,9 @@ internal fun ReaderAudioDrawer(
     onAction: (Action) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val active = state.phase as? ReaderLyricsPhase.Active ?: return
     if (!state.isDrawerActive) return
     val readerColors = MaterialTheme.readerColorScheme
-    val recording = active.recording
+    val recording = state.recording
     val currentOnAction by rememberUpdatedState(onAction)
     var drawerCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var scrubberCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -112,10 +111,10 @@ internal fun ReaderAudioDrawer(
             onSeek = { onAction(Action.Seek(it)) },
             modifier = Modifier.onGloballyPositioned { scrubberCoordinates = it },
         )
-        AudioTransportRow(state = state, active = active, onAction = onAction)
+        AudioTransportRow(state = state, onAction = onAction)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             if (state.showsNarratorButton) NarratorButton(choices = state.narratorChoices, onAction = onAction)
-            if (active.isWholeChapter) SleepTimerButton(choices = state.sleepTimerChoices, onAction = onAction)
+            if (state.isWholeChapter) SleepTimerButton(choices = state.sleepTimerChoices, onAction = onAction)
             if (state.showsAttributionButton && recording != null) AttributionButton(recording = recording)
             CollapseControlsButton(onAction = onAction)
         }

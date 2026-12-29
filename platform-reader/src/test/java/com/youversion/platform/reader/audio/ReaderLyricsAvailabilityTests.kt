@@ -227,6 +227,21 @@ class ReaderLyricsAvailabilityTests {
         }
 
     @Test
+    fun `closing while a chapter request is pending looks the reader's chapter up again`() =
+        lyricsTest {
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+
+            viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
+            viewModel.onAction(Action.Release)
+            settle()
+
+            assertIs<ReaderLyricsPhase.Idle>(viewModel.state.value.phase)
+            assertEquals(PlayButtonState.Enabled, viewModel.playButtonState)
+            assertTrue(viewModel.state.value.showsOpenButton)
+        }
+
+    @Test
     fun `a chapter change that closes Lyrics keeps Play disabled while the new chapter is looked up`() =
         lyricsTest {
             holdChapter("a", exodus1)

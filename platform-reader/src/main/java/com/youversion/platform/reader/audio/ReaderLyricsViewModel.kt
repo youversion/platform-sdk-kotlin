@@ -81,6 +81,7 @@ internal class ReaderLyricsViewModel(
     private var textJob: Job? = null
     private var sessionNarrator: SessionNarrator? = null
     private var shouldAdvanceOnCompletion = false
+    private var lastReaderReference: BibleReference? = null
 
     val state: StateFlow<State> = _state.asStateFlow()
 
@@ -138,6 +139,7 @@ internal class ReaderLyricsViewModel(
         chapterRequestId: Long?,
     ) {
         readerVersion = version
+        lastReaderReference = reference
         val active = active
         val pending = pendingChapterRequestId
         if (active != null && pending != null && chapterRequestId != pending) return
@@ -151,6 +153,12 @@ internal class ReaderLyricsViewModel(
                 }
             }
 
+            active != null &&
+                active.presentation == AudioPresentation.Drawer &&
+                reference != null -> {
+                alignDrawerTo(active, reference)
+            }
+
             active != null -> {
                 endSession()
                 checkAvailability(reference)
@@ -160,6 +168,35 @@ internal class ReaderLyricsViewModel(
                 checkAvailability(reference)
             }
         }
+    }
+
+    /**
+     * Keeps the drawer session on [reference] after the reader moved there, stopping the chapter that was playing and
+     * looking up the new one. Play and pause intent, the controls, and the sleep timer stay as they were.
+     */
+    private fun alignDrawerTo(
+        active: ReaderLyricsPhase.Active,
+        reference: BibleReference,
+    ) {
+        val intent = currentIntent(active)
+        transport.stop(ownerId)
+        loadJob?.cancel()
+        load = null
+        chapterRequestJob?.cancel()
+        chapterRequestJob = null
+        pendingChapterRequestId = null
+        val generation = ++loadGeneration
+        render(
+            phase =
+                active
+                    .copy(
+                        reference = reference,
+                        media = Media.Loading(generation, intent),
+                        narrators = NarratorList.Partial(emptyList()),
+                    ).withAdjacentChapters(),
+            positionMilliseconds = 0L,
+        )
+        startLoad(reference, generation)
     }
 
     private fun checkAvailability(reference: BibleReference?) {
@@ -354,8 +391,13 @@ internal class ReaderLyricsViewModel(
 
     private fun close() {
         val active = active ?: return
-        endSession()
         val media = active.media
+        val isChapterRequestPending = media is Media.Loading && load == null
+        endSession()
+        if (isChapterRequestPending) {
+            checkAvailability(lastReaderReference ?: active.reference)
+            return
+        }
         render(
             ReaderLyricsPhase.Idle(
                 when (media) {
@@ -822,6 +864,18 @@ internal class ReaderLyricsViewModel(
         /** Whether looking up the open chapter's audio failed. Play retries it. */
         val isAudioLookupFailed: Boolean
             get() = (phase as? ReaderLyricsPhase.Active)?.media is Media.Failed
+
+        /** Whether the open session is on a whole chapter, which has chapter controls and a sleep timer. */
+        val isWholeChapter: Boolean
+            get() = (phase as? ReaderLyricsPhase.Active)?.isWholeChapter == true
+
+        /** Whether the recording times its verses, so the verse controls show. */
+        val showsVerseControls: Boolean
+            get() = (phase as? ReaderLyricsPhase.Active)?.showsVerseControls == true
+
+        /** The recording that plays, or `null` while none is ready. */
+        val recording: BibleAudioChapterRecording?
+            get() = (phase as? ReaderLyricsPhase.Active)?.recording
 
         /** Whether the displayed text is the whole chapter rather than a single timed verse. */
         val isWholeChapterText: Boolean

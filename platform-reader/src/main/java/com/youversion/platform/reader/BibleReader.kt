@@ -5,7 +5,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -21,6 +23,7 @@ import com.youversion.platform.core.di.PlatformKoinGraph
 import com.youversion.platform.reader.audio.ReaderLyricsViewModel
 import com.youversion.platform.reader.audio.ReaderPassage
 import com.youversion.platform.reader.audio.ReaderPassageHost
+import com.youversion.platform.reader.audio.ReleaseOnLeave
 import com.youversion.platform.reader.di.PlatformReaderKoinModule
 import com.youversion.platform.reader.screens.bible.BibleScreen
 import com.youversion.platform.reader.screens.fonts.FontsScreen
@@ -252,6 +255,12 @@ private fun BibleReaderContent(
             lyricsViewModel.onAction(ReaderLyricsViewModel.Action.UpdateAudioBibleSelection(audioBibleSelection))
             lyricsViewModel.onAction(ReaderLyricsViewModel.Action.UpdateAudioMode(audioMode))
         }
+        val lyricsStateHolder = lyricsViewModel.state.collectAsStateWithLifecycle()
+        val hasAudioSession by remember(lyricsStateHolder) {
+            derivedStateOf {
+                lyricsStateHolder.value.isLyricsOpen || lyricsStateHolder.value.isDrawerActive
+            }
+        }
 
         val navController = rememberNavController()
         val onDestinationClick: (BibleReaderDestination) -> Unit = { destination ->
@@ -259,6 +268,9 @@ private fun BibleReaderContent(
         }
 
         BibleReaderMaterialTheme {
+            if (hasAudioSession) {
+                ReleaseOnLeave { lyricsViewModel.onAction(ReaderLyricsViewModel.Action.Release) }
+            }
             NavHost(
                 navController = navController,
                 startDestination = BibleReaderDestination.Reader.route,
@@ -283,6 +295,7 @@ private fun BibleReaderContent(
                         verseActions = verseActions,
                         bottomBar = bottomBar,
                         lyricsViewModel = lyricsViewModel,
+                        handlesAudioRelease = false,
                     )
                 }
 

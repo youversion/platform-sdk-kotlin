@@ -76,7 +76,6 @@ import com.youversion.platform.ui.R as UiR
 @Composable
 internal fun AudioTransportRow(
     state: ReaderLyricsViewModel.State,
-    active: ReaderLyricsPhase.Active,
     onAction: (Action) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -85,7 +84,7 @@ internal fun AudioTransportRow(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (active.isWholeChapter) {
+        if (state.isWholeChapter) {
             AudioIconButton(
                 icon = Icons.Filled.SkipPrevious,
                 label = stringResource(UiR.string.previous_chapter_aria_label),
@@ -93,7 +92,7 @@ internal fun AudioTransportRow(
                 onClick = { onAction(Action.GoToAdjacentChapter(isNext = false)) },
             )
         }
-        if (active.showsVerseControls) {
+        if (state.showsVerseControls) {
             VerseButton(
                 ranges = state.previousVerseRanges,
                 icon = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
@@ -102,7 +101,7 @@ internal fun AudioTransportRow(
             )
         }
         PlayPauseButton(showsPause = state.showsPause, onAction = onAction)
-        if (active.showsVerseControls) {
+        if (state.showsVerseControls) {
             VerseButton(
                 ranges = state.nextVerseRanges,
                 icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -110,7 +109,7 @@ internal fun AudioTransportRow(
                 onClick = { onAction(Action.GoToVerse(isNext = true)) },
             )
         }
-        if (active.isWholeChapter) {
+        if (state.isWholeChapter) {
             AudioIconButton(
                 icon = Icons.Filled.SkipNext,
                 label = stringResource(UiR.string.next_chapter_aria_label),

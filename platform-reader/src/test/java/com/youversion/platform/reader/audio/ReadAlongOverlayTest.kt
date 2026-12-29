@@ -11,6 +11,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -83,6 +84,21 @@ class ReadAlongOverlayTest {
             assertNull(lyrics.state.value.readAlongVerse(genesis1))
         }
     }
+
+    @Test
+    fun `a failed lookup marks no verse`() =
+        session { lyrics ->
+            lyrics.openOn(genesis1)
+            settle()
+            val held = holdChapter("a", genesis2)
+            lyrics.onAction(ReaderLyricsViewModel.Action.GoToAdjacentChapter(isNext = true))
+            lyrics.followChapterRequests()
+            held.completeExceptionally(IllegalStateException("offline"))
+            settle()
+
+            assertIs<Media.Failed>(lyrics.active.media)
+            assertNull(lyrics.state.value.readAlongVerse(genesis2))
+        }
 
     @Test
     fun `a recording without timings marks no verse`() =

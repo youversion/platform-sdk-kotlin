@@ -260,22 +260,78 @@ class ReaderLyricsDrawerTests {
         }
 
     @Test
-    fun `another chapter or version in the reader ends the session and looks up its audio`() =
+    fun `another chapter or version in the reader keeps the drawer and plays the new recording`() =
         drawerTest {
             val otherVersion = BibleReference(VERSION_ID + 1, "GEN", 1)
             catalog(audioBible("c", versionId = otherVersion.versionId), versionId = otherVersion.versionId)
             chapter("c", otherVersion)
-            listOf(genesis2 to "a", otherVersion to "c").forEach { (destination, recordingId) ->
-                val viewModel = drawerViewModel()
-                viewModel.openOn(genesis1)
+            listOf(true, false).forEach { isPlaying ->
+                listOf(genesis2 to "a", otherVersion to "c").forEach { (destination, recordingId) ->
+                    val viewModel = drawerViewModel()
+                    viewModel.openOn(genesis1)
+                    if (!isPlaying) viewModel.onAction(Action.TogglePlayback)
+                    val controls = viewModel.active.controls
 
-                viewModel.showInReader(destination)
+                    viewModel.showInReader(destination)
 
-                assertFalse(viewModel.state.value.isDrawerActive)
-                assertFalse(transport.isAudible)
-                val idle = assertIs<ReaderLyricsPhase.Idle>(viewModel.state.value.phase)
-                assertEquals(recordingId, assertIs<Availability.Playable>(idle.availability).recording.id)
+                    assertTrue(viewModel.state.value.isDrawerActive)
+                    assertEquals(controls, viewModel.active.controls)
+                    assertEquals(destination, viewModel.active.reference)
+                    assertEquals(recordingId, viewModel.active.recording?.id)
+                    assertEquals(isPlaying, transport.isAudible)
+                    assertEquals(isPlaying, viewModel.state.value.showsPause)
+                    viewModel.onAction(Action.Release)
+                }
             }
+        }
+
+    @Test
+    fun `a chapter the reader opens without audio closes the drawer and hides Play`() =
+        drawerTest {
+            noChapter("a", genesis2)
+            val viewModel = drawerViewModel()
+            viewModel.openOn(genesis1)
+
+            viewModel.showInReader(genesis2)
+
+            assertFalse(viewModel.state.value.isDrawerActive)
+            assertFalse(transport.isAudible)
+            assertEquals(ReaderLyricsPhase.Idle(Availability.Unavailable), viewModel.state.value.phase)
+            assertEquals(PlayButtonState.Hidden, viewModel.state.value.playButtonState)
+        }
+
+    @Test
+    fun `a book intro in the reader closes the drawer and hides Play`() =
+        drawerTest {
+            val viewModel = drawerViewModel()
+            viewModel.openOn(genesis1)
+
+            viewModel.showInReader(null)
+
+            assertFalse(viewModel.state.value.isDrawerActive)
+            assertFalse(transport.isAudible)
+            assertEquals(ReaderLyricsPhase.Idle(Availability.Unavailable), viewModel.state.value.phase)
+            assertEquals(PlayButtonState.Hidden, viewModel.state.value.playButtonState)
+        }
+
+    @Test
+    fun `while the reader looks up a new chapter the drawer stays and Play is disabled`() =
+        drawerTest {
+            val held = holdChapter("a", genesis2)
+            val viewModel = drawerViewModel()
+            viewModel.openOn(genesis1)
+
+            viewModel.showInReader(genesis2)
+
+            assertTrue(viewModel.state.value.isDrawerActive)
+            assertEquals(PlayButtonState.Disabled, viewModel.state.value.playButtonState)
+            assertFalse(transport.isAudible)
+
+            held.complete(audioChapter("a", genesis2))
+            settle()
+            assertEquals(genesis2, viewModel.active.reference)
+            assertTrue(transport.isAudible)
+            assertEquals(PlayButtonState.Enabled, viewModel.state.value.playButtonState)
         }
 
     @Test
