@@ -1,9 +1,11 @@
 package com.youversion.platform.reader.audio
 
+import com.youversion.platform.core.audiobibles.models.AudioBible
 import com.youversion.platform.core.audiobibles.models.AudioBibleTiming
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.reader.BibleReaderAudioMode
 import com.youversion.platform.reader.audio.ReaderLyricsViewModel.Action
+import com.youversion.platform.reader.domain.UserSettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -38,15 +40,33 @@ class ReaderLyricsDrawerTests {
         Dispatchers.resetMain()
     }
 
-    private fun drawerTest(block: suspend ReaderLyricsFixture.(TestScope) -> Unit) =
-        runTest(mainDispatcher) {
-            val fixture = ReaderLyricsFixture(this)
-            fixture.catalog(audioBible("a"))
-            fixture.chapter("a", genesis1)
-            fixture.chapter("a", genesis2)
-            fixture.chapter("a", exodus1)
-            fixture.block(this)
+    private fun drawerTest(
+        storage: InMemoryStorage = InMemoryStorage(),
+        block: suspend ReaderLyricsFixture.(TestScope) -> Unit,
+    ) = runTest(mainDispatcher) {
+        val fixture = ReaderLyricsFixture(this, storage)
+        fixture.catalog(audioBible("a"))
+        fixture.chapter("a", genesis1)
+        fixture.chapter("a", genesis2)
+        fixture.chapter("a", exodus1)
+        fixture.block(this)
+    }
+
+    private val ReaderLyricsFixture.savedStableId: String?
+        get() = UserSettingsRepository(storage).readerAudioBibleStableId
+
+    private fun storageWithSaved(stableId: String) =
+        InMemoryStorage().also {
+            UserSettingsRepository(it).readerAudioBibleStableId = stableId
+            it.writtenKeys.clear()
         }
+
+    private fun ReaderLyricsFixture.playableCatalog(vararg audioBibles: AudioBible) {
+        catalog(*audioBibles)
+        audioBibles.forEach { audioBible ->
+            listOf(genesis1, genesis2, exodus1).forEach { chapter(audioBible.id, it) }
+        }
+    }
 
     private fun ReaderLyricsFixture.drawerViewModel(): ReaderLyricsViewModel =
         viewModel(
@@ -508,5 +528,58 @@ class ReaderLyricsDrawerTests {
             viewModel.onAction(Action.UpdateAudioMode(BibleReaderAudioMode.Drawer))
 
             assertTrue(viewModel.state.value.isDrawerExpanded)
+        }
+
+    @Test
+    fun `the drawer plays the saved narrator, and follows the reader with it without saving it again`() =
+        drawerTest(storageWithSaved("stable-b")) {
+            playableCatalog(audioBible("a", stableId = "stable-a"), audioBible("b", stableId = "stable-b"))
+            noChapter("b", genesis2)
+            val viewModel = drawerViewModel()
+
+            viewModel.openOn(genesis1)
+            viewModel.showInReader(genesis2)
+            viewModel.showInReader(exodus1)
+
+            assertTrue(viewModel.state.value.isDrawerActive)
+            assertEquals(
+                listOf("b" to genesis1, "a" to genesis2, "b" to exodus1),
+                transport.plays.map { it.recordingId to it.reference },
+            )
+            assertEquals(emptyList(), storage.writtenKeys)
+        }
+
+    @Test
+    fun `a narrator selected in the drawer is saved, and plays the chapter the reader moves to`() =
+        drawerTest(storageWithSaved("stable-a")) {
+            playableCatalog(audioBible("a", stableId = "stable-a"), audioBible("b", stableId = "stable-b"))
+            val viewModel = drawerViewModel()
+            viewModel.openOn(genesis1)
+
+            viewModel.onAction(Action.SelectNarrator("b"))
+            viewModel.showInReader(genesis2)
+
+            assertEquals("stable-b", savedStableId)
+            assertEquals(listOf("a", "b", "b"), transport.plays.map { it.recordingId })
+        }
+
+    @Test
+    fun `a drawer narrator without a stable id follows the reader, then yields to the saved one when it drops out`() =
+        drawerTest(storageWithSaved("stable-a")) {
+            playableCatalog(
+                audioBible("c", stableId = "stable-c"),
+                audioBible("b"),
+                audioBible("a", stableId = "stable-a"),
+            )
+            noChapter("b", exodus1)
+            val viewModel = drawerViewModel()
+            viewModel.openOn(genesis1)
+
+            viewModel.onAction(Action.SelectNarrator("b"))
+            viewModel.showInReader(genesis2)
+            viewModel.showInReader(exodus1)
+
+            assertEquals(listOf("a", "b", "b", "a"), transport.plays.map { it.recordingId })
+            assertEquals(emptyList(), storage.writtenKeys)
         }
 }
