@@ -63,6 +63,7 @@ private val BarShape = RoundedCornerShape(1.5.dp)
  * @param isChapterLoaded Whether the chapter's text has finished loading, so a verse the list has not composed yet can
  *     be retried.
  * @param externalScrollTarget A verse the reader is jumping to, such as a search result, or `null` when none is pending.
+ * @param hasExternalFocus Whether the reader is pointing at a verse, such as a search result that has already landed.
  * @param isScrollPending Whether the reader is still placing [externalScrollTarget], during which Read Along does not
  *     scroll.
  */
@@ -79,10 +80,12 @@ internal fun ReadAlongOverlay(
     leadingItemCount: Int,
     isChapterLoaded: Boolean,
     externalScrollTarget: BibleReference?,
+    hasExternalFocus: Boolean,
     isScrollPending: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val isReducedMotion = rememberIsReducedMotion()
+    val isCurrentReducedMotion by rememberUpdatedState(isReducedMotion)
     val target =
         remember(listState, layoutState, leadingItemCount) {
             ReadAlongTarget(listState, layoutState, leadingItemCount)
@@ -94,13 +97,18 @@ internal fun ReadAlongOverlay(
     val isCurrentDrawerExpanded by rememberUpdatedState(isDrawerExpanded)
     val isCurrentChapterLoaded by rememberUpdatedState(isChapterLoaded)
     val isCurrentScrollPending by rememberUpdatedState(isScrollPending)
+    val currentExternalScrollTarget by rememberUpdatedState(externalScrollTarget)
+    val isCurrentExternalFocus by rememberUpdatedState(hasExternalFocus)
 
     LaunchedEffect(bar, verse) { bar.moveTo(verse, isAnimated = !isReducedMotion) }
 
     LaunchedEffect(target, chapterReference, verse != null) {
         scrollPolicy.resetSession()
+        if (currentExternalScrollTarget != null || isCurrentExternalFocus) {
+            scrollPolicy.suspendFollowing()
+        }
         if (verse == null) return@LaunchedEffect
-        target.follow(scrollPolicy, isAnimated = !isReducedMotion) {
+        target.follow(scrollPolicy, isAnimated = { !isCurrentReducedMotion }) {
             target.sample(
                 currentVerse,
                 currentSeekCount,
@@ -189,7 +197,10 @@ private data class ReadAlongSample(
                     viewportBottom = viewportBottom.toFloat(),
                 )
 
-    /** Whether the narration moved to another verse since [previous], or the drawer opened. */
+    /**
+     * Whether the narration moved to another verse since [previous], the drawer opened, or the chapter finished
+     * loading.
+     */
     fun hasNewTargetSince(previous: ReadAlongSample?): Boolean =
         previous == null ||
             verse != previous.verse ||
@@ -245,7 +256,7 @@ private class ReadAlongTarget(
      */
     suspend fun follow(
         policy: ReadAlongScrollPolicy,
-        isAnimated: Boolean,
+        isAnimated: () -> Boolean,
         sample: () -> ReadAlongSample,
     ) {
         coroutineScope {
@@ -254,6 +265,11 @@ private class ReadAlongTarget(
             var isTargetPending = false
             var revealJob: Job? = null
             snapshotFlow(sample).collect { current ->
+                if (current.isScrollPending) {
+                    revealJob?.cancel()
+                    previous = current
+                    return@collect
+                }
                 val isAutoScrolling = revealJob?.isActive == true
                 val isNewTarget =
                     current.hasNewTargetSince(previous) ||
@@ -267,9 +283,9 @@ private class ReadAlongTarget(
                         isScrolling = current.isScrollInProgress && !isAutoScrolling,
                     )
                 isTargetPending = isTargetPending && !current.isVerseVisible && !shouldReveal
-                if (shouldReveal && !current.isScrollPending) {
+                if (shouldReveal) {
                     revealJob?.cancel()
-                    revealJob = launch { isTargetPending = !reveal(current.verse, isAnimated) }
+                    revealJob = launch { isTargetPending = !reveal(current.verse, isAnimated()) }
                 }
             }
         }

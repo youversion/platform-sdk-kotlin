@@ -131,7 +131,7 @@ internal fun BibleScreen(
     verseActions: List<BibleReaderVerseAction> = BibleReaderVerseAction.defaults,
     bottomBar: @Composable (() -> Unit)? = null,
     lyricsViewModel: ReaderLyricsViewModel? = null,
-    handlesAudioRelease: Boolean = true,
+    shouldReleaseAudioOnLeave: Boolean = true,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val lyricsStateHolder = lyricsViewModel?.state?.collectAsStateWithLifecycle()
@@ -159,7 +159,7 @@ internal fun BibleScreen(
             null
         }
 
-    if (lyricsViewModel != null && handlesAudioRelease) {
+    if (lyricsViewModel != null && shouldReleaseAudioOnLeave) {
         if (isLyricsOpen || isDrawerActive) {
             ReleaseOnLeave { lyricsViewModel.onAction(ReaderLyricsViewModel.Action.Release) }
         }
@@ -646,6 +646,7 @@ internal fun BibleScreen(
                                         isDrawerExpanded = isDrawerExpanded && !showsVerseActionSheet,
                                         isChapterLoaded = chapterBlocks.loadingPhase == BibleTextLoadingPhase.SUCCESS,
                                         externalScrollTarget = state.scrollTargetReference,
+                                        hasExternalFocus = state.focusedReference != null,
                                         isScrollPending = isScrollPending,
                                         horizontalMargin = ChapterHorizontalMargin,
                                         leadingItemCount = CHAPTER_HEADER_ITEM_COUNT,

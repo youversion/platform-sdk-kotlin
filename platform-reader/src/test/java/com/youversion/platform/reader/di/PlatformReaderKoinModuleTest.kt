@@ -255,6 +255,7 @@ class PlatformReaderKoinModuleTest {
                 }
             waitUntilOpen(lyrics)
             lyrics.onAction(ReaderLyricsViewModel.Action.Open)
+            waitUntilTextSettled(lyrics)
             assertTrue(lyrics.state.value.isLyricsOpen)
             assertFalse(lyrics.state.value.isDrawerActive)
             drawer.onAction(ReaderLyricsViewModel.Action.Release)
@@ -280,5 +281,18 @@ class PlatformReaderKoinModuleTest {
             Thread.sleep(20)
         }
         assertTrue(viewModel.state.value.showsOpenButton)
+    }
+
+    /** Waits until Lyrics has finished loading the chapter text, or that load has failed. */
+    private fun waitUntilTextSettled(viewModel: ReaderLyricsViewModel) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (
+            viewModel.state.value.chapterText == null &&
+            !viewModel.state.value.isTextFailed &&
+            System.currentTimeMillis() < deadline
+        ) {
+            Thread.sleep(20)
+        }
+        assertTrue(viewModel.state.value.chapterText != null || viewModel.state.value.isTextFailed)
     }
 }

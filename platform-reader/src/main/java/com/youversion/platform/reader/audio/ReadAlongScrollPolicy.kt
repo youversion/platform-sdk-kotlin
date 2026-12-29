@@ -31,6 +31,14 @@ internal class ReadAlongScrollPolicy {
         isLastMarkerVisible = false
     }
 
+    /**
+     * Stops following at once, including at the start of a session, such as when a search jump opened this chapter.
+     * Following resumes when the narrated verse is back in view or the listener seeks.
+     */
+    fun suspendFollowing() {
+        isSuspended = true
+    }
+
     /** A drag of the text started. It suspends following when the narrated verse is already out of view. */
     fun onUserDragStarted() {
         isUserDragging = true

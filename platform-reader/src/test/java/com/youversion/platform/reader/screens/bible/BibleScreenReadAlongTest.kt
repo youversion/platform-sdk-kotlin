@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.width
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.youversion.platform.core.audiobibles.models.AudioBibleTiming
@@ -561,6 +562,20 @@ class BibleScreenReadAlongTest {
         }
 
     @Test
+    fun `turning reduced motion on mid-session makes the next auto-scroll jump`() =
+        readAlongTest {
+            turnOnReducedMotion()
+            composeTestRule.waitForIdle()
+
+            composeTestRule.mainClock.autoAdvance = false
+            transport.tick(39 * VERSE_MILLIS)
+            repeat(4) { composeTestRule.mainClock.advanceTimeByFrame() }
+
+            assertAtTop(40)
+            composeTestRule.mainClock.autoAdvance = true
+        }
+
+    @Test
     fun `a verse narrated before the text arrives is scrolled to once it does`() {
         val held = CompletableDeferred<List<BibleTextBlock>>()
         readAlongTest(blocks = { held.await() }) {
@@ -572,6 +587,27 @@ class BibleScreenReadAlongTest {
 
             assertAtTop(40)
             assertBarBeside(40)
+        }
+    }
+
+    @Test
+    fun `a one-block chapter whose verse starts below the viewport is revealed once the chapter loads`() {
+        val held = CompletableDeferred<List<BibleTextBlock>>()
+        readAlongTest(
+            blocks = { held.await() },
+            beforePlay = {
+                readerState.update { it.copy(fontSize = 400.sp) }
+                composeTestRule.waitForIdle()
+            },
+        ) {
+            verse(1).assertDoesNotExist()
+            bar.assertIsNotDisplayed()
+
+            held.complete(listOf(block(1)))
+            sync()
+
+            assertAtTop(1)
+            assertBarBeside(1)
         }
     }
 
@@ -671,6 +707,64 @@ class BibleScreenReadAlongTest {
             }
             sync()
             verse(40).assertIsDisplayed()
+            val place = list.getUnclippedBoundsInRoot()
+
+            playTo(2)
+
+            verse(40).assertIsDisplayed()
+            verse(2).assertDoesNotExist()
+            assertEquals(place, list.getUnclippedBoundsInRoot())
+
+            stepToVerse(3)
+            assertAtTop(3)
+        }
+
+    @Test
+    fun `a same-chapter search jump suspends Read Along even while a reveal is pending`() =
+        readAlongTest {
+            playTo(1)
+            verse(1).assertIsDisplayed()
+            composeTestRule.mainClock.autoAdvance = false
+            readerState.update {
+                it.copy(
+                    scrollTargetReference = BibleReference(VERSION_ID, "GEN", 1, 40),
+                    focusedReference = BibleReference(VERSION_ID, "GEN", 1, 40),
+                )
+            }
+            composeTestRule.mainClock.advanceTimeByFrame()
+            composeTestRule.mainClock.advanceTimeByFrame()
+            composeTestRule.mainClock.autoAdvance = true
+            sync()
+
+            verse(40).assertIsDisplayed()
+            verse(1).assertDoesNotExist()
+            val place = list.getUnclippedBoundsInRoot()
+
+            playTo(2)
+
+            verse(40).assertIsDisplayed()
+            verse(2).assertDoesNotExist()
+            assertEquals(place, list.getUnclippedBoundsInRoot())
+
+            stepToVerse(3)
+            assertAtTop(3)
+        }
+
+    @Test
+    fun `a cross-chapter search jump keeps the reader on the result while Drawer audio is active`() =
+        readAlongTest {
+            playTo(1)
+            readerState.update {
+                it.copy(
+                    bibleReference = genesis2,
+                    scrollTargetReference = BibleReference(VERSION_ID, "GEN", 2, 40),
+                    focusedReference = BibleReference(VERSION_ID, "GEN", 2, 40),
+                )
+            }
+            sync()
+
+            verse(40).assertIsDisplayed()
+            verse(1).assertDoesNotExist()
             val place = list.getUnclippedBoundsInRoot()
 
             playTo(2)

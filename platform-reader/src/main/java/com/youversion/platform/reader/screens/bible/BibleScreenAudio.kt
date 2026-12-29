@@ -80,6 +80,7 @@ internal fun ReadAlongOverlayHost(
     isDrawerExpanded: Boolean,
     isChapterLoaded: Boolean,
     externalScrollTarget: BibleReference?,
+    hasExternalFocus: Boolean,
     isScrollPending: Boolean,
     horizontalMargin: Dp,
     leadingItemCount: Int,
@@ -104,6 +105,7 @@ internal fun ReadAlongOverlayHost(
         leadingItemCount = leadingItemCount,
         isChapterLoaded = isChapterLoaded,
         externalScrollTarget = externalScrollTarget,
+        hasExternalFocus = hasExternalFocus,
         isScrollPending = isScrollPending,
         modifier = modifier,
     )
@@ -142,7 +144,7 @@ internal fun ReaderLyricsHost(
     )
 }
 
-/** Hides [isLyricsOpen] content from accessibility and focus while Lyrics covers the reader. */
+/** Hides reader content behind an open Lyrics overlay from focus and TalkBack. */
 internal fun Modifier.unreachableBehindLyrics(isLyricsOpen: Boolean): Modifier =
     if (isLyricsOpen) {
         clearAndSetSemantics {}.focusProperties { canFocus = false }

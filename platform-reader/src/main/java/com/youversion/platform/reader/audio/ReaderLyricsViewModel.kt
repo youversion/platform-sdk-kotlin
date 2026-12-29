@@ -395,7 +395,7 @@ internal class ReaderLyricsViewModel(
         val isChapterRequestPending = media is Media.Loading && load == null
         endSession()
         if (isChapterRequestPending) {
-            checkAvailability(lastReaderReference ?: active.reference)
+            checkAvailability(lastReaderReference)
             return
         }
         render(

@@ -121,6 +121,20 @@ class ReadAlongScrollPolicyTest {
     }
 
     @Test
+    fun `suspendFollowing stops following even before the session's first report`() {
+        policy.suspendFollowing()
+
+        assertTrue(policy.isSuspended)
+        assertFalse(report(isVisible = false, hasChangedTarget = true))
+
+        report(isVisible = true)
+        assertFalse(policy.isSuspended)
+        policy.suspendFollowing()
+        assertTrue(report(isVisible = false, seekCount = 1))
+        assertFalse(policy.isSuspended)
+    }
+
+    @Test
     fun `a seek scrolls to the verse even after the reader scrolled away, and following resumes`() {
         report(isVisible = true)
         dragAway()
