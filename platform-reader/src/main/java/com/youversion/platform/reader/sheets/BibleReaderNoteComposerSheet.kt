@@ -128,13 +128,14 @@ private val NoteViewPlaceSaver: Saver<NoteViewPlace, Any> =
  * offers no Delete, since saved notes are deleted from the lists alone, and a delete confirmation asked as a note opens
  * for editing goes away. Save waits for a change. Cancel and system Back call [onBack]. The edit view opens scrolled to
  * the top, then scrolls only as far as its focused text field needs to show. A composer or list without unsaved changes
- * opens where the reader last scrolled one of the same kind on the same passage, so Cancel returns to the note they
- * opened; any other, such as the composer that keeps the text of an edited note that is gone from the server, opens at
- * the top, so the kept text shows. A composer or list that scrolls, left within the status bar's height of its bottom,
- * can open up to that height short of its bottom, because the sheet is still below the status bar when the view is
- * first laid out. Saved notes the reader expanded are expanded again when the composer or list shows them again after
- * an edit, cleared composer text or activity recreation, except one that has come to fit six lines. Opening a composer
- * or list of another kind or on another passage forgets which were expanded.
+ * opens where the reader last scrolled one of the same kind on the same passage in this sheet, so Cancel returns to the
+ * note they opened; any other, such as the composer that keeps the text of an edited note that is gone from the server,
+ * opens at the top, so the kept text shows. A composer or list that scrolls, left within the status bar's height of its
+ * bottom, can open up to that height short of its bottom, because the sheet is still below the status bar when the view
+ * is first laid out. Saved notes the reader expanded are expanded again when the composer or list shows them again
+ * after an edit, cleared composer text or activity recreation, except one that has come to fit six lines. Opening a
+ * composer or list of another kind or on another passage forgets which were expanded. A sheet that closed, as it does
+ * while the reader signs in for the notes permission, opens again with its views at the top and no note expanded.
  *
  * Swiping the sheet away, system Back outside the edit view, Close, and the composer's Cancel call [onDismissRequest]
  * rather than closing it, so the reader is asked before unsaved changes are lost; the sheet closes once the draft is

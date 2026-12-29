@@ -91,9 +91,9 @@ private val noteTimeRegex =
  * color and age, a footer left out when it has neither a color nor a readable time. When [isInteractive], tapping it
  * calls [onClick] to edit it, shrinking slightly while pressed, or only dimming when animations are off, and its
  * accessibility action calls [onDelete]; otherwise it can only be read. It is outlined, at the same size, while it has
- * keyboard or D-pad focus itself, not while its More button does. [isEnabled] is false while the sheet is busy, while
- * the view the card is in is being left, and while the card leaves the list. [isInitiallyExpanded] and
- * [onExpandedChange] are its [SavedNoteText]'s.
+ * keyboard or D-pad focus itself, not while its More button does. None of its controls work unless [isEnabled], which
+ * is false while the sheet is busy, while the view the card is in is being left, and while the card leaves the list.
+ * [isInitiallyExpanded] and [onExpandedChange] are its [SavedNoteText]'s.
  */
 @Composable
 internal fun SavedNoteCard(
