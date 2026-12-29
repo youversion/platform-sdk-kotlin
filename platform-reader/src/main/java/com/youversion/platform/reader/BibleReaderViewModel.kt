@@ -835,8 +835,10 @@ internal class BibleReaderViewModel(
     /**
      * Captures the selection as a note draft and opens the composer, or holds the draft and asks the reader to sign in
      * when they have no account with the notes permission. As in the Swift SDK, a draft already held for the same
-     * passage is reused, so retrying after a cancelled grant keeps what was typed. A signed-out reader sees the sign-in prompt first; a
-     * signed-in reader goes straight to the browser, since only signing in again grants the notes permission.
+     * passage is reused, so retrying after a cancelled grant keeps what was typed. A held edit of a saved note still
+     * returns to where it was opened from, while a held list of saved notes becomes the composer. A signed-out reader
+     * sees the sign-in prompt first; a signed-in reader goes straight to the browser, since only signing in again
+     * grants the notes permission.
      */
     private fun startNote() {
         val selection = _state.value.selectedVerses
@@ -847,7 +849,12 @@ internal class BibleReaderViewModel(
         val draft =
             pendingNoteDraft
                 ?.takeIf { it.references == references }
-                ?.let { it.copy(sessionId = it.sessionId ?: currentSessionId(), isSavedNotesOnly = false) }
+                ?.let {
+                    it.copy(
+                        sessionId = it.sessionId ?: currentSessionId(),
+                        isSavedNotesOnly = it.isSavedNotesOnly && it.editingNote != null,
+                    )
+                }
                 ?: NoteDraft(
                     references = references,
                     selection = selection,

@@ -1017,6 +1017,62 @@ class BibleReaderViewModelNotesTests {
         assertEquals(listOf("n1" to NoteUpdate(content = "kept")), updates)
     }
 
+    private fun saveEditThroughCancelledGrant() {
+        openSavedNote(savedNote)
+        editFields("kept", isPublic = true, hexColor = "FFEC5B")
+        viewModel.onAction(Action.SaveNote)
+        viewModel.onAction(Action.NoteSignInCompleted)
+        assertNull(state.noteDraft)
+    }
+
+    private fun assertResumedEditDiscardsTo(view: NoteView) {
+        val resumed = assertNotNull(state.noteDraft)
+        assertEquals(NoteView.EDIT, resumed.view)
+        assertEquals("kept", resumed.content)
+        viewModel.onAction(Action.RequestNoteBack)
+        viewModel.onAction(Action.ConfirmDiscardNote)
+        assertEquals(view, assertNotNull(state.noteDraft).view)
+    }
+
+    @Test
+    fun `an edit from the list resumed by Save from the selection returns to the list once discarded`() {
+        hasWriteNotes = false
+        showSavedNotes(savedNote, otherNote)
+        saveEditThroughCancelledGrant()
+
+        viewModel.onAction(Action.StartNote)
+        assertNull(state.noteDraft)
+        hasWriteNotes = true
+        viewModel.onAction(BibleReaderViewModel.Action.WriteNotesPermissionGranted)
+
+        assertResumedEditDiscardsTo(NoteView.SAVED_NOTES)
+    }
+
+    @Test
+    fun `an edit from the list opened by Save once the grant landed returns to the list once discarded`() {
+        hasWriteNotes = false
+        showSavedNotes(savedNote, otherNote)
+        saveEditThroughCancelledGrant()
+
+        hasWriteNotes = true
+        viewModel.onAction(Action.StartNote)
+
+        assertResumedEditDiscardsTo(NoteView.SAVED_NOTES)
+    }
+
+    @Test
+    fun `an edit from the composer resumed by Save from the selection returns to the composer once discarded`() {
+        startNoteOverSavedNotes()
+        hasWriteNotes = false
+        saveEditThroughCancelledGrant()
+
+        viewModel.onAction(Action.StartNote)
+        hasWriteNotes = true
+        viewModel.onAction(BibleReaderViewModel.Action.WriteNotesPermissionGranted)
+
+        assertResumedEditDiscardsTo(NoteView.COMPOSER)
+    }
+
     @Test
     fun `a note indicator opens the list alone with or without write access`() {
         hasWriteNotes = false
