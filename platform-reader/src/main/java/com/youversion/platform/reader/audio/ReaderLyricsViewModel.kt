@@ -42,7 +42,7 @@ import kotlin.time.Duration
  * Only a narrator the user selects is saved to [userSettingsRepository], by its stable id. Every load prefers the
  * saved narrator when the host's selection allows it, and a fallback to another recording leaves it saved. A selected
  * narrator with no stable id is not saved, but in its Bible version it is preferred over the saved one until another
- * narrator plays.
+ * narrator plays or it cannot play, in which case the saved narrator is tried before other catalog entries.
  *
  * @param verseTexts The plain text of each verse in a chapter, keyed by verse number.
  * @param elapsedRealtime The clock the sleep deadline is measured on.
@@ -174,20 +174,23 @@ internal class ReaderLyricsViewModel(
         hasLookupFailed = false
         val session = sessionNarrator?.takeIf { it.versionId == reference.versionId }
         val preferredId = session?.id
-        val preferredStableId =
-            if (session is SessionNarrator.ExplicitWithoutStableId) {
-                null
-            } else {
-                userSettingsRepository.readerAudioBibleStableId
-            }
+        val preferredStableId = userSettingsRepository.readerAudioBibleStableId
+        val isPreferredIdFirst = session is SessionNarrator.ExplicitWithoutStableId
         loadJob =
             viewModelScope.launch {
                 try {
-                    loader.recordings(reference, selection, preferredId, preferredStableId).collect { found ->
-                        val hasFailure = found.isSettled && found.recordings.isEmpty() && found.hasLookupFailure
-                        if (hasFailure) hasLookupFailed = true
-                        onRecordings(generation, found.recordings, found.isSettled, hasFailure)
-                    }
+                    loader
+                        .recordings(
+                            reference,
+                            selection,
+                            preferredId,
+                            preferredStableId,
+                            isPreferredIdFirst,
+                        ).collect { found ->
+                            val hasFailure = found.isSettled && found.recordings.isEmpty() && found.hasLookupFailure
+                            if (hasFailure) hasLookupFailed = true
+                            onRecordings(generation, found.recordings, found.isSettled, hasFailure)
+                        }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

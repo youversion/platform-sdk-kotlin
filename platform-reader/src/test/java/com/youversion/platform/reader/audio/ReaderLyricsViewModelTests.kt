@@ -1018,6 +1018,65 @@ class ReaderLyricsViewModelTests {
         }
 
     @Test
+    fun `a session-only narrator the selection leaves out falls back to the saved narrator on that load`() =
+        lyricsTest(storageWithSaved("stable-a")) {
+            playableCatalog(
+                audioBible("c", stableId = "stable-c"),
+                audioBible("b"),
+                audioBible("a", stableId = "stable-a"),
+            )
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            viewModel.onAction(Action.SelectNarrator("b"))
+            assertEquals("b", lastPlay.recordingId)
+
+            viewModel.onAction(Action.UpdateAudioBibleSelection { _, catalog -> catalog.filter { it.id != "b" } })
+            goToNextChapter(viewModel)
+
+            assertEquals("a", lastPlay.recordingId)
+            assertEquals(emptyList(), storage.writtenKeys)
+        }
+
+    @Test
+    fun `a session-only narrator dropped from the catalog falls back to the saved narrator on that load`() =
+        lyricsTest(storageWithSaved("stable-a")) {
+            playableCatalog(
+                audioBible("c", stableId = "stable-c"),
+                audioBible("b"),
+                audioBible("a", stableId = "stable-a"),
+            )
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            viewModel.onAction(Action.SelectNarrator("b"))
+            assertEquals("b", lastPlay.recordingId)
+
+            playableCatalog(audioBible("c", stableId = "stable-c"), audioBible("a", stableId = "stable-a"))
+            goToNextChapter(viewModel)
+
+            assertEquals("a", lastPlay.recordingId)
+            assertEquals(emptyList(), storage.writtenKeys)
+        }
+
+    @Test
+    fun `a session-only narrator without the chapter falls back to the saved narrator on that load`() =
+        lyricsTest(storageWithSaved("stable-a")) {
+            playableCatalog(
+                audioBible("c", stableId = "stable-c"),
+                audioBible("b"),
+                audioBible("a", stableId = "stable-a"),
+            )
+            noChapter("b", genesis2)
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            viewModel.onAction(Action.SelectNarrator("b"))
+
+            goToNextChapter(viewModel)
+
+            assertEquals("a", lastPlay.recordingId)
+            assertEquals(emptyList(), storage.writtenKeys)
+        }
+
+    @Test
     fun `a selected narrator without a stable id yields to the saved one in another version and after returning`() =
         lyricsTest(storageWithSaved("stable-a")) {
             playableCatalog(audioBible("b"), audioBible("a", stableId = "stable-a"))

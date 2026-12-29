@@ -170,6 +170,66 @@ class BibleAudioChapterLoaderTests {
         }
 
     @Test
+    fun `when preferred id is first it comes before preferred stable id, which comes before the rest`() =
+        runTest {
+            stubCatalog(
+                audioBible("a", stableId = "stable-a"),
+                audioBible("b", stableId = "stable-b"),
+                audioBible("c", stableId = "stable-c"),
+            )
+            stubChapter("a")
+            stubChapter("b")
+            stubChapter("c")
+
+            val emissions =
+                loader()
+                    .recordings(
+                        genesis1,
+                        null,
+                        preferredId = "b",
+                        preferredStableId = "stable-c",
+                        isPreferredIdFirst = true,
+                    ).toList()
+
+            assertEquals(listOf("b", "c", "a"), emissions.last().recordings.map { it.id })
+        }
+
+    @Test
+    fun `when preferred id is first and absent preferred stable id still comes before catalog order`() =
+        runTest {
+            stubCatalog(
+                audioBible("a", stableId = "stable-a"),
+                audioBible("b", stableId = "stable-b"),
+                audioBible("c", stableId = "stable-c"),
+            )
+            stubChapter("a")
+            stubChapter("b")
+            stubChapter("c")
+
+            val filtered =
+                loader()
+                    .recordings(
+                        genesis1,
+                        selection = { _, audioBibles -> audioBibles.filter { it.id != "b" } },
+                        preferredId = "b",
+                        preferredStableId = "stable-c",
+                        isPreferredIdFirst = true,
+                    ).toList()
+            val gone =
+                loader()
+                    .recordings(
+                        genesis1,
+                        null,
+                        preferredId = "gone",
+                        preferredStableId = "stable-c",
+                        isPreferredIdFirst = true,
+                    ).toList()
+
+            assertEquals(listOf("c", "a"), filtered.last().recordings.map { it.id })
+            assertEquals(listOf("c", "a", "b"), gone.last().recordings.map { it.id })
+        }
+
+    @Test
     fun `a preferred stable id the selection leaves out falls back to the recordings it allows`() =
         runTest {
             stubCatalog(audioBible("a", stableId = "stable-a"), audioBible("b", stableId = "stable-b"), audioBible("c"))

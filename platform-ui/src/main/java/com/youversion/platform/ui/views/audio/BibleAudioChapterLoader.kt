@@ -67,9 +67,11 @@ public class BibleAudioChapterLoader(
      * sees [reference] and that catalog, and chooses and orders the candidates as it does for a `BibleCard`. A
      * whole chapter may be untimed; a passage needs timings that cover it exactly.
      *
-     * Among the candidates left, a recording whose stable id is [preferredStableId] comes first, then the recording
-     * whose id is [preferredId], then the rest in the order they already had. A preference that is `null`, blank, or
-     * names no candidate changes nothing, and neither preference brings back a recording [selection] left out.
+     * Among the candidates left, preference order depends on [isPreferredIdFirst]. When `false`, a recording whose
+     * stable id is [preferredStableId] comes first, then the recording whose id is [preferredId], then the rest in the
+     * order they already had. When `true`, [preferredId] comes first, then [preferredStableId], then the rest. A
+     * preference that is `null`, blank, or names no candidate changes nothing, and neither preference brings back a
+     * recording [selection] left out.
      *
      * Every candidate's chapter is requested at once. The first emission comes as soon as the preferred recording is
      * known, while later requests may still be held, and each later emission adds recordings after it without
@@ -83,10 +85,13 @@ public class BibleAudioChapterLoader(
         selection: AudioBibleSelection?,
         preferredId: String?,
         preferredStableId: String? = null,
+        isPreferredIdFirst: Boolean = false,
     ): Flow<BibleAudioChapterRecordings> =
         channelFlow {
             val targetStableId = preferredStableId?.takeIf { it.isNotBlank() }
             val targetId = preferredId?.takeIf { it.isNotBlank() }
+            val stableIdPriority = if (isPreferredIdFirst) 1 else 2
+            val idPriority = if (isPreferredIdFirst) 2 else 1
             val catalog = BibleAudioSource.catalog(reference.versionId, audioBiblesApi)
             val listed = selection?.let { BibleAudioSource.selectedEntries(reference, catalog, it) } ?: catalog
             val candidates =
@@ -94,8 +99,9 @@ public class BibleAudioChapterLoader(
                     .filter { reference.verseStart == null || it.hasTimings }
                     .sortedByDescending { entry ->
                         when {
-                            targetStableId != null && entry.stableId == targetStableId -> 2
-                            targetId != null && entry.id == targetId -> 1
+                            isPreferredIdFirst && targetId != null && entry.id == targetId -> idPriority
+                            targetStableId != null && entry.stableId == targetStableId -> stableIdPriority
+                            targetId != null && entry.id == targetId -> idPriority
                             else -> 0
                         }
                     }
