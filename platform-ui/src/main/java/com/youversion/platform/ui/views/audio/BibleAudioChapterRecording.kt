@@ -47,6 +47,8 @@ public class BibleAudioVerse internal constructor(
  * @property copyright The recording's copyright notice, or `null` when it has none.
  * @property reference The whole chapter or passage the recording plays.
  * @property verses The timed verses in playback order, empty when the recording has no timings for the chapter.
+ * @property stableId The recording's durable key, which stays the same when [id] changes, or `null` when the catalog
+ *     gives none.
  */
 @PlatformInternalApi
 public class BibleAudioChapterRecording internal constructor(
@@ -57,6 +59,7 @@ public class BibleAudioChapterRecording internal constructor(
     public val reference: BibleReference,
     internal val clip: BibleAudioClip,
     public val verses: List<BibleAudioVerse>,
+    public val stableId: String? = null,
 ) {
     /** Where the recording's span starts in the chapter audio. A whole chapter starts at `0`. */
     public val startMilliseconds: Long
@@ -105,7 +108,8 @@ public class BibleAudioChapterRecording internal constructor(
             copyright == other.copyright &&
             reference == other.reference &&
             clip == other.clip &&
-            verses == other.verses
+            verses == other.verses &&
+            stableId == other.stableId
     }
 
     override fun hashCode(): Int {
@@ -116,10 +120,11 @@ public class BibleAudioChapterRecording internal constructor(
         result = 31 * result + reference.hashCode()
         result = 31 * result + clip.hashCode()
         result = 31 * result + verses.hashCode()
+        result = 31 * result + stableId.hashCode()
         return result
     }
 
     override fun toString(): String =
         "BibleAudioChapterRecording(id=$id, title=$title, isDramatized=$isDramatized, copyright=$copyright, " +
-            "reference=$reference, clip=$clip, verses=$verses)"
+            "reference=$reference, clip=$clip, verses=$verses, stableId=$stableId)"
 }

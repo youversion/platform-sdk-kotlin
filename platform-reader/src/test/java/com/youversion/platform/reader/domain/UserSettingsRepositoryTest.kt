@@ -178,4 +178,46 @@ class UserSettingsRepositoryTest {
 
         verify { storage.putFloat("bible-reader-view--line-spacing-fraction", null) }
     }
+
+    // ----- readerAudioBibleStableId
+
+    @Test
+    fun `readerAudioBibleStableId getter returns null when storage key is absent`() {
+        val storage = mockk<Storage>()
+        every { storage.getStringOrNull("bible-reader-view--audio-bible-stable-id") } returns null
+        val repository = UserSettingsRepository(storage)
+
+        assertNull(repository.readerAudioBibleStableId)
+    }
+
+    @Test
+    fun `readerAudioBibleStableId getter returns stored string value`() {
+        val storage = mockk<Storage>()
+        every { storage.getStringOrNull("bible-reader-view--audio-bible-stable-id") } returns "stable-a"
+        val repository = UserSettingsRepository(storage)
+
+        assertEquals("stable-a", repository.readerAudioBibleStableId)
+    }
+
+    @Test
+    fun `readerAudioBibleStableId setter writes string value to storage`() {
+        val storage = mockk<Storage>()
+        every { storage.putString("bible-reader-view--audio-bible-stable-id", "stable-a") } just Runs
+        val repository = UserSettingsRepository(storage)
+
+        repository.readerAudioBibleStableId = "stable-a"
+
+        verify { storage.putString("bible-reader-view--audio-bible-stable-id", "stable-a") }
+    }
+
+    @Test
+    fun `readerAudioBibleStableId setter writes null to storage`() {
+        val storage = mockk<Storage>()
+        every { storage.putString("bible-reader-view--audio-bible-stable-id", null) } just Runs
+        val repository = UserSettingsRepository(storage)
+
+        repository.readerAudioBibleStableId = null
+
+        verify { storage.putString("bible-reader-view--audio-bible-stable-id", null) }
+    }
 }

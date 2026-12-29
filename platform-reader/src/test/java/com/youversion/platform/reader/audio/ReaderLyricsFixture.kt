@@ -12,7 +12,9 @@ import com.youversion.platform.core.bibles.models.BibleBook
 import com.youversion.platform.core.bibles.models.BibleBookIntro
 import com.youversion.platform.core.bibles.models.BibleChapter
 import com.youversion.platform.core.bibles.models.BibleVersion
+import com.youversion.platform.core.domain.Storage
 import com.youversion.platform.reader.domain.BibleReaderRepository
+import com.youversion.platform.reader.domain.UserSettingsRepository
 import com.youversion.platform.ui.views.audio.BibleAudioChapterLoader
 import io.mockk.coEvery
 import io.mockk.mockk
@@ -76,9 +78,51 @@ private fun book(
         intro = intro,
     )
 
-/** A Lyrics session over a stubbed catalog, a [FakeBibleAudioTransport], and a clock the test moves. */
+/** A [Storage] that starts with [values], keeps later writes in memory, and lists the keys written in [writtenKeys]. */
+internal class InMemoryStorage(
+    values: Map<String, Any> = emptyMap(),
+) : Storage {
+    private val values = values.toMutableMap()
+    val writtenKeys = mutableListOf<String>()
+
+    override fun putString(
+        key: String,
+        value: String?,
+    ) = put(key, value)
+
+    override fun getStringOrNull(key: String): String? = values[key] as String?
+
+    override fun putInt(
+        key: String,
+        value: Int?,
+    ) = put(key, value)
+
+    override fun getIntOrNull(key: String): Int? = values[key] as Int?
+
+    override fun putFloat(
+        key: String,
+        value: Float?,
+    ) = put(key, value)
+
+    override fun getFloatOrNull(key: String): Float? = values[key] as Float?
+
+    private fun put(
+        key: String,
+        value: Any?,
+    ) {
+        writtenKeys += key
+        if (value == null) values.remove(key) else values[key] = value
+    }
+}
+
+/**
+ * A Lyrics session over a stubbed catalog, a [FakeBibleAudioTransport], and a clock the test moves.
+ *
+ * @param storage Where the reader's settings are saved. Give two fixtures the same one to relaunch the reader.
+ */
 internal class ReaderLyricsFixture(
     private val scope: TestScope,
+    val storage: InMemoryStorage = InMemoryStorage(),
 ) {
     val api = mockk<AudioBiblesApi>()
     val transport = FakeBibleAudioTransport()
@@ -152,6 +196,7 @@ internal class ReaderLyricsFixture(
                     currentSessionId = { null },
                     sessionIdChanges = emptyFlow(),
                 ),
+            userSettingsRepository = UserSettingsRepository(storage),
             verseTexts = verseTexts,
             elapsedRealtime = { elapsedRealtimeMilliseconds },
         )
@@ -194,6 +239,7 @@ internal fun audioBible(
     versionId: Int = VERSION_ID,
     isDramatized: Boolean = false,
     copyright: String? = null,
+    stableId: String? = null,
 ): AudioBible =
     AudioBible(
         id = id,
@@ -203,4 +249,5 @@ internal fun audioBible(
         copyright = copyright,
         versionIds = listOf(versionId),
         languageTag = "en",
+        stableId = stableId,
     )

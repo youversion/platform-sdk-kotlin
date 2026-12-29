@@ -2,15 +2,20 @@ package com.youversion.platform.ui.views.audio
 
 import com.youversion.platform.core.bibles.domain.BibleReference
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 
 class BibleAudioChapterRecordingTests {
     private val chapter = BibleReference(versionId = 111, bookUSFM = "JHN", chapter = 1)
 
-    private fun recording(vararg cues: BibleAudioCue): BibleAudioChapterRecording {
+    private fun recording(
+        vararg cues: BibleAudioCue,
+        stableId: String? = null,
+    ): BibleAudioChapterRecording {
         val coverage = BibleAudioClip.cover(chapter, "https://example.test/a.mp3", "mp3", cues.toList(), 30_000)!!
-        return BibleAudioChapterRecording("niv", "NIV", false, null, chapter, coverage.clip, coverage.verses)
+        return BibleAudioChapterRecording("niv", "NIV", false, null, chapter, coverage.clip, coverage.verses, stableId)
     }
 
     private val listenersBible =
@@ -78,5 +83,29 @@ class BibleAudioChapterRecordingTests {
     fun `a verse is found by any reference its cue reads`() {
         assertEquals(listOf(3, 4), verseNumbers(listenersBible.verseContaining(BibleReference(111, "JHN", 1, 4))))
         assertNull(listenersBible.verseContaining(BibleReference(111, "JHN", 1, 6)))
+    }
+
+    @Test
+    fun `recordings with the same stable id are equal and share a hash code`() {
+        assertEquals(recording(stableId = "stable-niv"), recording(stableId = "stable-niv"))
+        assertEquals(recording(stableId = "stable-niv").hashCode(), recording(stableId = "stable-niv").hashCode())
+        assertEquals(recording(stableId = null), recording(stableId = null))
+        assertEquals(recording(stableId = null).hashCode(), recording(stableId = null).hashCode())
+    }
+
+    @Test
+    fun `recordings that differ only by stable id are not equal`() {
+        val recording = recording(stableId = "stable-niv")
+
+        assertNotEquals(recording, recording(stableId = "stable-other"))
+        assertNotEquals(recording.hashCode(), recording(stableId = "stable-other").hashCode())
+        assertNotEquals(recording, recording(stableId = null))
+        assertNotEquals(recording.hashCode(), recording(stableId = null).hashCode())
+    }
+
+    @Test
+    fun `the description names the stable id, or null without one`() {
+        assertContains(recording(stableId = "stable-niv").toString(), "stableId=stable-niv")
+        assertContains(recording(stableId = null).toString(), "stableId=null")
     }
 }

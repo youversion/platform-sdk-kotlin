@@ -12,6 +12,7 @@ internal fun audioBible(
     hasTimings: Boolean = true,
     isDramatized: Boolean = false,
     title: String = "Narrator",
+    stableId: String? = null,
 ): AudioBible =
     AudioBible(
         id = id,
@@ -20,6 +21,7 @@ internal fun audioBible(
         hasTimings = hasTimings,
         versionIds = listOf(versionId),
         languageTag = "en",
+        stableId = stableId,
     )
 
 internal fun audioBiblePage(
