@@ -107,9 +107,19 @@ class VersionsScreenTest {
 
         renderScreen()
 
-        val spanishStatistics = composeTestRule.activity.getString(R.string.yv_versions_statistics, "3", "2")
-        assertNotEquals("3 Versions in 2 Languages", spanishStatistics)
-        composeTestRule.onNodeWithText(spanishStatistics).assertIsDisplayed()
+        val resources = composeTestRule.activity.resources
+        val spanishStatistics = resources.getString(R.string.yv_versions_statistics, "3", "2")
+        val spanishVersions = resources.getQuantityString(R.plurals.yv_versions_count, 3, "3")
+        val spanishLanguages = resources.getQuantityString(R.plurals.yv_languages_count, 2, "2")
+        val spanishPlurals = resources.getString(R.string.yv_versions_in_languages, spanishVersions, spanishLanguages)
+        val hasSpanishPlurals =
+            spanishVersions != "3 Versions" &&
+                spanishLanguages != "2 Languages" &&
+                spanishPlurals != "$spanishVersions in $spanishLanguages"
+        val expected = if (hasSpanishPlurals) spanishPlurals else spanishStatistics
+
+        assertNotEquals("3 Versions in 2 Languages", expected)
+        composeTestRule.onNodeWithText(expected).assertIsDisplayed()
     }
 
     @Test
