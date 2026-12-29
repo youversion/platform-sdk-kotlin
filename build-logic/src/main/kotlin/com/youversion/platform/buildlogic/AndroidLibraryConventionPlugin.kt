@@ -51,7 +51,10 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
                 }
                 testOptions {
                     unitTests.isIncludeAndroidResources = true
-                    unitTests.all { it.jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED") }
+                    unitTests.all {
+                        it.jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED")
+                        it.maxHeapSize = "2g"
+                    }
                 }
             }
 
