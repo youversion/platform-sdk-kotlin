@@ -281,6 +281,22 @@ A custom action's callback receives the selected verses, sorted and merged into 
 
 The verse action sheet's Save action opens a notes composer for the selected verses, where the reader adds optional text, a color, and Private or Public visibility. A save with no text saves the passage alone. Saving needs `YouVersionPermissions.WRITE_NOTES`, so the reader's sign-in requests `READ_NOTES` and `WRITE_NOTES` along with its other permissions, and a reader who signed in before your app asked for notes is sent to sign in again. Leave `BibleReaderVerseAction.Save` out of `verseActions` to hide it.
 
+#### Audio
+
+When a chapter has an Audio Bible, the reader's toolbar shows a Play button. Pass `audioMode` to choose how the audio is presented:
+
+```kotlin
+BibleReader(
+    audioMode = BibleReaderAudioMode.Drawer,
+    audioBibleSelection = { _, audioBibles -> audioBibles.sortedBy { it.isDramatized } },
+)
+```
+
+- `BibleReaderAudioMode.Lyrics`, the default when `audioMode` is omitted, opens a focused view of the narrated verse over the playback controls.
+- `BibleReaderAudioMode.Drawer` keeps the full chapter in the reader and opens the playback controls in a drawer that collapses while the audio plays on. A bar in the text's margin marks the narrated verse, and the text scrolls to keep that verse in view until the user scrolls away from it.
+
+`audioBibleSelection` is optional and works with both modes. It orders the narrators offered for a chapter, and leaves out any you do not return.
+
 #### Search
 
 `BibleReader` includes search with nothing to configure. The magnifying glass in the reader header opens a full-height search sheet:

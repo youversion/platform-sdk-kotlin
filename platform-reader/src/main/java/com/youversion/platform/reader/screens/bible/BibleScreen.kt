@@ -13,8 +13,10 @@ import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomAppBar
@@ -45,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -71,6 +75,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.youversion.platform.core.YouVersionPlatformConfiguration
+import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.core.users.model.YouVersionPermissions
 import com.youversion.platform.reader.BibleReaderSearchViewModel
@@ -78,6 +83,7 @@ import com.youversion.platform.reader.BibleReaderVerseAction
 import com.youversion.platform.reader.BibleReaderViewModel
 import com.youversion.platform.reader.R
 import com.youversion.platform.reader.audio.PlayButtonState
+import com.youversion.platform.reader.audio.ReadAlongOverlay
 import com.youversion.platform.reader.audio.ReaderAudioDrawer
 import com.youversion.platform.reader.audio.ReaderAudioToolbarButton
 import com.youversion.platform.reader.audio.ReaderLyrics
@@ -107,6 +113,7 @@ import com.youversion.platform.ui.signin.rememberSignInWithPermissionValues
 import com.youversion.platform.ui.theme.ui.BibleReaderTheme
 import com.youversion.platform.ui.views.BibleIntroText
 import com.youversion.platform.ui.views.BibleTextFootnoteMode
+import com.youversion.platform.ui.views.BibleTextLayoutState
 import com.youversion.platform.ui.views.BibleTextLoadingPhase
 import com.youversion.platform.ui.views.BibleTextOptions
 import com.youversion.platform.ui.views.SignInWithYouVersionPromptSheet
@@ -123,6 +130,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 // The chapter header is the one item the list emits ahead of the blocks, so a block's scroll target is its own
 // index plus this.
 private const val CHAPTER_HEADER_ITEM_COUNT = 1
+
+// The room on each side of the chapter's text, inside the list so the Read Along bar can be drawn in it.
+private val ChapterHorizontalMargin = 32.dp
 
 // How long a host's verse action waits for the action sheet to close, so a reader that leaves mid-animation still
 // gets the action rather than losing it.
@@ -171,7 +181,6 @@ internal fun BibleScreen(
         if (isLyricsOpen || isDrawerActive) {
             ReleaseOnLeave { lyricsViewModel.onAction(ReaderLyricsViewModel.Action.Release) }
         }
-        BackHandler(enabled = isDrawerExpanded) { lyricsViewModel.onAction(ReaderLyricsViewModel.Action.Back) }
     }
 
     val signInState by signInViewModel.state.collectAsStateWithLifecycle()
@@ -382,6 +391,12 @@ internal fun BibleScreen(
     val hasVerseActions = shownVerseActions.isNotEmpty()
     val showsVerseActionSheet = state.showsVerseActionSheet && hasVerseActions
 
+    if (lyricsViewModel != null) {
+        BackHandler(enabled = isDrawerExpanded && !showsVerseActionSheet) {
+            lyricsViewModel.onAction(ReaderLyricsViewModel.Action.Back)
+        }
+    }
+
     LaunchedEffect(hasVerseActions) {
         snapshotFlow { state.showsVerseActionSheet && hasVerseActions }
             .collect { shouldShow ->
@@ -547,95 +562,110 @@ internal fun BibleScreen(
                 ) { innerPadding ->
                     Box(modifier = Modifier.padding(innerPadding)) {
                         Column {
-                            LazyColumn(
-                                state = chapterListState,
-                                modifier =
-                                    Modifier
-                                        .padding(horizontal = 32.dp)
-                                        .weight(1f)
-                                        .alpha(if (isScrollPending) 0f else 1f),
-                            ) {
-                                item {
-                                    Spacer(modifier = Modifier.height(32.dp))
-                                    val isHeaderVisible =
-                                        state.hasBookName && !(isShowingIntro && hasIntroOwnTitle)
-                                    if (isHeaderVisible) {
-                                        Text(
-                                            text = state.bookName,
-                                            style =
-                                                TextStyle(
-                                                    fontFamily = state.fontFamily,
-                                                    fontSize = state.fontSize * 1.3,
-                                                    color = BibleReaderTheme.colorScheme.textMuted,
-                                                ),
-                                            textAlign = TextAlign.Center,
-                                            modifier = Modifier.fillMaxWidth(),
-                                        )
-                                        Text(
-                                            text =
-                                                if (isShowingIntro) {
-                                                    stringResource(R.string.intro_chapter_label)
-                                                } else {
-                                                    state.chapterNumber.toString()
-                                                },
-                                            style =
-                                                TextStyle(
-                                                    fontFamily = state.fontFamily,
-                                                    fontSize = state.fontSize * 2.2,
-                                                    color = BibleReaderTheme.colorScheme.textMuted,
-                                                ),
-                                            textAlign = TextAlign.Center,
-                                            modifier = Modifier.fillMaxWidth(),
-                                        )
-                                        Spacer(modifier = Modifier.height(24.dp))
-                                    }
-                                }
-                                if (chapterBlocks != null) {
-                                    bibleTextBlocks(
-                                        state = chapterBlocks,
-                                        selectedVerses = state.selectedVerses,
-                                        focusedReference = state.focusedReference,
-                                        layoutState = chapterLayout,
-                                        onVerseTap = { reference, _ ->
-                                            viewModel.onAction(BibleReaderViewModel.Action.OnVerseTap(reference))
-                                        },
-                                        verseIndicatorStyle = noteIndicators::style,
-                                        onVerseIndicatorTap = { reference ->
-                                            viewModel.onAction(BibleReaderViewModel.Action.ShowSavedNotes(reference))
-                                        },
-                                        onFootnoteTap = { reference, footnotes ->
-                                            viewModel.onAction(
-                                                BibleReaderViewModel.Action.OpenFootnotes(
-                                                    reference = reference,
-                                                    footnotes = footnotes,
-                                                ),
-                                            )
-                                        },
-                                    )
-                                } else if (introPassageId != null) {
+                            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                LazyColumn(
+                                    state = chapterListState,
+                                    contentPadding = PaddingValues(horizontal = ChapterHorizontalMargin),
+                                    modifier =
+                                        Modifier
+                                            .fillMaxSize()
+                                            .alpha(if (isScrollPending) 0f else 1f),
+                                ) {
                                     item {
-                                        BibleIntroText(
-                                            versionId = state.bibleReference.versionId,
-                                            bookUSFM = state.introBookUSFM ?: state.bibleReference.bookUSFM,
-                                            passageId = introPassageId,
-                                            textOptions = bibleTextOptions,
-                                            onFootnoteTap = { footnotes ->
+                                        Spacer(modifier = Modifier.height(32.dp))
+                                        val isHeaderVisible =
+                                            state.hasBookName && !(isShowingIntro && hasIntroOwnTitle)
+                                        if (isHeaderVisible) {
+                                            Text(
+                                                text = state.bookName,
+                                                style =
+                                                    TextStyle(
+                                                        fontFamily = state.fontFamily,
+                                                        fontSize = state.fontSize * 1.3,
+                                                        color = BibleReaderTheme.colorScheme.textMuted,
+                                                    ),
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                            Text(
+                                                text =
+                                                    if (isShowingIntro) {
+                                                        stringResource(R.string.intro_chapter_label)
+                                                    } else {
+                                                        state.chapterNumber.toString()
+                                                    },
+                                                style =
+                                                    TextStyle(
+                                                        fontFamily = state.fontFamily,
+                                                        fontSize = state.fontSize * 2.2,
+                                                        color = BibleReaderTheme.colorScheme.textMuted,
+                                                    ),
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                            Spacer(modifier = Modifier.height(24.dp))
+                                        }
+                                    }
+                                    if (chapterBlocks != null) {
+                                        bibleTextBlocks(
+                                            state = chapterBlocks,
+                                            selectedVerses = state.selectedVerses,
+                                            focusedReference = state.focusedReference,
+                                            layoutState = chapterLayout,
+                                            onVerseTap = { reference, _ ->
+                                                viewModel.onAction(BibleReaderViewModel.Action.OnVerseTap(reference))
+                                            },
+                                            verseIndicatorStyle = noteIndicators::style,
+                                            onVerseIndicatorTap = { reference ->
                                                 viewModel.onAction(
-                                                    BibleReaderViewModel.Action.OpenIntroFootnotes(
+                                                    BibleReaderViewModel.Action.ShowSavedNotes(reference),
+                                                )
+                                            },
+                                            onFootnoteTap = { reference, footnotes ->
+                                                viewModel.onAction(
+                                                    BibleReaderViewModel.Action.OpenFootnotes(
+                                                        reference = reference,
                                                         footnotes = footnotes,
                                                     ),
                                                 )
                                             },
-                                            onStateChange = { introLoadingPhase = it },
-                                            onHasOwnTitleChange = { hasIntroOwnTitle = it },
                                         )
+                                    } else if (introPassageId != null) {
+                                        item {
+                                            BibleIntroText(
+                                                versionId = state.bibleReference.versionId,
+                                                bookUSFM = state.introBookUSFM ?: state.bibleReference.bookUSFM,
+                                                passageId = introPassageId,
+                                                textOptions = bibleTextOptions,
+                                                onFootnoteTap = { footnotes ->
+                                                    viewModel.onAction(
+                                                        BibleReaderViewModel.Action.OpenIntroFootnotes(
+                                                            footnotes = footnotes,
+                                                        ),
+                                                    )
+                                                },
+                                                onStateChange = { introLoadingPhase = it },
+                                                onHasOwnTitleChange = { hasIntroOwnTitle = it },
+                                            )
+                                        }
+                                    }
+                                    item {
+                                        if (loadingPhase == BibleTextLoadingPhase.SUCCESS) {
+                                            Copyright(version = state.bibleVersion)
+                                        }
+                                        Spacer(modifier = Modifier.height(48.dp))
                                     }
                                 }
-                                item {
-                                    if (loadingPhase == BibleTextLoadingPhase.SUCCESS) {
-                                        Copyright(version = state.bibleVersion)
-                                    }
-                                    Spacer(modifier = Modifier.height(48.dp))
+                                if (lyricsStateHolder != null && chapterBlocks != null && chapterLayout != null) {
+                                    ReadAlongOverlayHost(
+                                        lyricsState = { lyricsStateHolder.value },
+                                        chapterReference = state.bibleReference,
+                                        isVersionRightToLeft = chapterBlocks.isVersionRightToLeft,
+                                        isDrawerExpanded = isDrawerExpanded && !showsVerseActionSheet,
+                                        listState = chapterListState,
+                                        layoutState = chapterLayout,
+                                        modifier = Modifier.matchParentSize(),
+                                    )
                                 }
                             }
                             if (lyricsStateHolder != null) {
@@ -897,6 +927,39 @@ private fun ReaderAudioToolbarButtonHost(
         showsPause = lyricsState.showsPause,
         progressFraction = lyricsState.progressFraction,
         onTogglePlayback = { onAction(ReaderLyricsViewModel.Action.TogglePlayback) },
+    )
+}
+
+/**
+ * Reads the lyrics state itself, so a position tick within a verse recomposes neither the overlay nor the chapter's
+ * text.
+ */
+@Composable
+private fun ReadAlongOverlayHost(
+    lyricsState: () -> ReaderLyricsViewModel.State,
+    chapterReference: BibleReference,
+    isVersionRightToLeft: Boolean,
+    isDrawerExpanded: Boolean,
+    listState: LazyListState,
+    layoutState: BibleTextLayoutState,
+    modifier: Modifier = Modifier,
+) {
+    val currentLyricsState by rememberUpdatedState(lyricsState)
+    val verse by remember(chapterReference) {
+        derivedStateOf { currentLyricsState().readAlongVerse(chapterReference) }
+    }
+    val seekCount by remember { derivedStateOf { currentLyricsState().seekCount } }
+    ReadAlongOverlay(
+        verse = verse,
+        seekCount = seekCount,
+        chapterReference = chapterReference,
+        isVersionRightToLeft = isVersionRightToLeft,
+        isDrawerExpanded = isDrawerExpanded,
+        horizontalMargin = ChapterHorizontalMargin,
+        listState = listState,
+        layoutState = layoutState,
+        leadingItemCount = CHAPTER_HEADER_ITEM_COUNT,
+        modifier = modifier,
     )
 }
 

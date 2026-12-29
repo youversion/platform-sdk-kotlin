@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.youversion.platform.core.audiobibles.models.AudioBibleSelection
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.reader.BibleReader
+import com.youversion.platform.reader.BibleReaderAudioMode
 import com.youversion.platform.reader.BibleReaderVerseAction
 import com.youversion.platform.reader.FontDefinition
 import com.youversion.platform.reader.FontDefinitionProvider
@@ -56,7 +57,8 @@ private val plainReadingsFirst: AudioBibleSelection = { _, audioBibles -> audioB
  * The custom verse action's snackbar sits just above the reader's chapter button, which rests on that bar, or on the
  * system navigation bar once the reader hides its bar on scroll.
  *
- * The reader's Lyrics mode plays the chapter's Audio Bible, preferring a plain reading over a dramatized one.
+ * The reader plays the chapter's Audio Bible in its Drawer mode, which keeps the text in sight and marks the narrated
+ * verse, preferring a plain reading over a dramatized one.
  *
  * @param bibleReference The passage to open, or null to restore the last-read passage.
  * @param onDestinationClick Called when the user picks a tab in the bottom bar.
@@ -101,6 +103,7 @@ fun BibleReaderViewTab(
             fontDefinitionProvider = fontDefinitionProvider,
             verseActions = BibleReaderVerseAction.defaults + customAction,
             audioBibleSelection = plainReadingsFirst,
+            audioMode = BibleReaderAudioMode.Drawer,
             bottomBar = {
                 MaterialTheme(colorScheme = colorScheme, typography = typography) {
                     Box(

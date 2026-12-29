@@ -908,6 +908,17 @@ internal class ReaderLyricsViewModel(
                 return if (active.recording == null) null else text.text(displayedVerse)
             }
 
+        /**
+         * The verse Read Along marks in the reader's text while it shows [chapter], or `null` when the audio drawer has
+         * no session ready to play, the session is on another chapter, or the recording has no timings.
+         */
+        fun readAlongVerse(chapter: BibleReference): BibleAudioVerse? {
+            val active = phase as? ReaderLyricsPhase.Active ?: return null
+            val isMarked =
+                isDrawerActive && isPlayButtonEnabled && active.reference.wholeChapter == chapter.wholeChapter
+            return if (isMarked) displayedVerse else null
+        }
+
         private fun adjacentVerse(isNext: Boolean): BibleAudioVerse? {
             val verse = displayedVerse ?: return null
             return (phase as? ReaderLyricsPhase.Active)?.recording?.adjacentVerse(verse, isNext)

@@ -1,0 +1,685 @@
+package com.youversion.platform.reader.screens.bible
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.youversion.platform.core.audiobibles.models.AudioBibleTiming
+import com.youversion.platform.core.bibles.domain.BibleChapterRepository
+import com.youversion.platform.core.bibles.domain.BibleIntroRepository
+import com.youversion.platform.core.bibles.domain.BibleReference
+import com.youversion.platform.core.bibles.domain.BibleVersionRepository
+import com.youversion.platform.core.bibles.models.BibleVersion
+import com.youversion.platform.core.di.PlatformKoinGraph
+import com.youversion.platform.core.highlights.domain.BibleHighlightsRepository
+import com.youversion.platform.reader.BibleReaderAudioMode
+import com.youversion.platform.reader.BibleReaderViewModel
+import com.youversion.platform.reader.audio.READER_AUDIO_DRAWER_TAG
+import com.youversion.platform.reader.audio.READ_ALONG_BAR_TAG
+import com.youversion.platform.reader.audio.ReaderLyricsFixture
+import com.youversion.platform.reader.audio.ReaderLyricsViewModel
+import com.youversion.platform.reader.audio.ReaderPassage
+import com.youversion.platform.reader.audio.ReaderPassageHost
+import com.youversion.platform.reader.audio.VERSION_ID
+import com.youversion.platform.reader.audio.audioBible
+import com.youversion.platform.reader.audio.genesis1
+import com.youversion.platform.reader.audio.genesis2
+import com.youversion.platform.reader.audio.testVersion
+import com.youversion.platform.reader.components.turnOnReducedMotion
+import com.youversion.platform.ui.views.rendering.BibleReferenceAttribute
+import com.youversion.platform.ui.views.rendering.BibleTextBlock
+import com.youversion.platform.ui.views.rendering.BibleVersionRendering
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.koin.dsl.module
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.util.UUID
+import kotlin.math.abs
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** Each verse is read for one second, so playback at `n * 1_000L` is in verse `n + 1`. */
+private const val VERSE_MILLIS = 1_000L
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w400dp-h800dp")
+class BibleScreenReadAlongTest {
+    @get:Rule
+    val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+
+    private val versionRepository = mockk<BibleVersionRepository>(relaxed = true)
+
+    private val readerState =
+        MutableStateFlow(BibleReaderViewModel.State(bibleReference = genesis1, bibleVersion = testVersion))
+
+    private val reader =
+        mockk<BibleReaderViewModel>(relaxed = true) {
+            every { state } returns readerState
+            every { onAction(any()) } answers {
+                val action = firstArg<BibleReaderViewModel.Action>()
+                if (action is BibleReaderViewModel.Action.SelectReference) {
+                    readerState.update { it.copy(bibleReference = action.reference) }
+                }
+            }
+        }
+
+    @Before
+    fun setUp() {
+        mockkObject(BibleVersionRendering)
+        PlatformKoinGraph.start(
+            listOf(
+                module {
+                    single { versionRepository }
+                    single { mockk<BibleChapterRepository>(relaxed = true) }
+                    single { mockk<BibleIntroRepository>(relaxed = true) }
+                    single { BibleHighlightsRepository(api = mockk(relaxed = true)) }
+                },
+            ),
+        )
+    }
+
+    @After
+    fun tearDown() {
+        PlatformKoinGraph.stop()
+        unmockkObject(BibleVersionRendering)
+    }
+
+    private fun block(
+        number: Int,
+        text: String = "Verse text $number",
+        headIndent: Int = 0,
+        firstLineHeadIndent: Int = 0,
+        chapter: BibleReference = genesis1,
+    ): BibleTextBlock =
+        BibleTextBlock(
+            id = UUID.randomUUID(),
+            rows = emptyList(),
+            text =
+                buildAnnotatedString {
+                    pushStringAnnotation(
+                        BibleReferenceAttribute.NAME,
+                        "$VERSION_ID:${chapter.bookUSFM}:${chapter.chapter}:$number",
+                    )
+                    append(text)
+                    pop()
+                },
+            chapter = chapter.chapter,
+            firstLineHeadIndent = firstLineHeadIndent,
+            headIndent = headIndent,
+            marginTop = 8.dp,
+            marginBottom = 0.dp,
+            alignment = TextAlign.Start,
+            footnotes = emptyList(),
+        )
+
+    private fun stubText(blocks: suspend (BibleReference) -> List<BibleTextBlock>) {
+        coEvery {
+            BibleVersionRendering.textBlocks(any(), any(), any(), any(), any(), any(), any(), any(), any())
+        } coAnswers { blocks(arg(1)) }
+    }
+
+    private fun verseTimings(
+        chapter: BibleReference,
+        passageIds: List<String> = (1..60).map { "${chapter.chapterUSFM}.$it" },
+    ): List<AudioBibleTiming> =
+        passageIds.mapIndexed { index, passageId ->
+            val start = index * VERSE_MILLIS.toInt()
+            AudioBibleTiming(passageId, start, start + VERSE_MILLIS.toInt())
+        }
+
+    /** Presses Play on a chapter of sixty one-line verses, so the drawer opens on verse 1 with Read Along. */
+    private fun readAlongTest(
+        version: BibleVersion = testVersion,
+        deviceDirection: LayoutDirection = LayoutDirection.Ltr,
+        timings: List<AudioBibleTiming> = verseTimings(genesis1),
+        blocks: suspend (BibleReference) -> List<BibleTextBlock> = { chapter ->
+            (1..60).map { block(it, chapter = chapter) }
+        },
+        prepare: () -> Unit = {},
+        beforePlay: () -> Unit = {},
+        block: suspend ReaderLyricsFixture.(ReaderLyricsViewModel) -> Unit,
+    ) = runTest {
+        coEvery { versionRepository.version(any()) } returns version
+        stubText(blocks)
+        val fixture = ReaderLyricsFixture(this)
+        fixture.catalog(audioBible("a"))
+        fixture.chapter("a", genesis1, timings, durationMilliseconds = 60 * VERSE_MILLIS.toInt())
+        fixture.chapter("a", genesis2, verseTimings(genesis2), durationMilliseconds = 60 * VERSE_MILLIS.toInt())
+        val lyrics =
+            fixture.viewModel(
+                passageHost =
+                    ReaderPassageHost(
+                        passages = readerState.map { ReaderPassage(it.audioReference, it.bibleVersion) },
+                        openChapter = { reader.onAction(BibleReaderViewModel.Action.SelectReference(it)) },
+                    ),
+                audioMode = BibleReaderAudioMode.Drawer,
+            )
+        prepare()
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides deviceDirection) {
+                BibleScreen(
+                    viewModel = reader,
+                    searchViewModel = viewModel(),
+                    signInViewModel = viewModel(),
+                    onReferencesClick = {},
+                    onVersionsClick = {},
+                    onFontsClick = {},
+                    lyricsViewModel = lyrics,
+                )
+            }
+        }
+        fixture.sync()
+        beforePlay()
+        composeTestRule.onNodeWithContentDescription("Play").performClick()
+        fixture.sync()
+        assertTrue(lyrics.state.value.isDrawerExpanded)
+        fixture.block(lyrics)
+    }
+
+    private fun ReaderLyricsFixture.sync() {
+        repeat(3) {
+            composeTestRule.waitForIdle()
+            settle()
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    private val bar: SemanticsNodeInteraction
+        get() = composeTestRule.onNodeWithTag(READ_ALONG_BAR_TAG)
+
+    private val list: SemanticsNodeInteraction
+        get() = composeTestRule.onNode(hasScrollToIndexAction())
+
+    private fun verse(number: Int): SemanticsNodeInteraction = composeTestRule.onNodeWithText("Verse text $number")
+
+    private fun drawerControl(label: String): SemanticsNodeInteraction =
+        composeTestRule.onNode(hasContentDescription(label) and hasAnyAncestor(hasTestTag(READER_AUDIO_DRAWER_TAG)))
+
+    private fun ReaderLyricsFixture.playTo(verse: Int) {
+        transport.tick((verse - 1) * VERSE_MILLIS)
+        sync()
+    }
+
+    /** Presses the drawer's arrow to verse [number], which its label names. */
+    private fun ReaderLyricsFixture.stepToVerse(number: Int) {
+        drawerControl("Verse $number").performClick()
+        sync()
+    }
+
+    private fun swipeText(isUp: Boolean) {
+        list.performTouchInput { if (isUp) swipeUp() else swipeDown() }
+        composeTestRule.waitForIdle()
+    }
+
+    private fun assertClose(
+        expected: Dp,
+        actual: Dp,
+    ) = assertTrue(abs(expected.value - actual.value) <= 1f, "expected $expected but was $actual")
+
+    /** The bar runs along the text block that holds verse [number] alone. */
+    private fun assertBarBeside(number: Int) {
+        val text = verse(number).getUnclippedBoundsInRoot()
+        val bounds = bar.getUnclippedBoundsInRoot()
+        assertClose(text.top, bounds.top)
+        assertClose(text.bottom, bounds.bottom)
+    }
+
+    private fun assertAtTop(number: Int) {
+        assertClose(list.getUnclippedBoundsInRoot().top, verse(number).getUnclippedBoundsInRoot().top)
+    }
+
+    /** The last verse whose whole block is in the list's viewport. */
+    private fun lowestVisibleVerse(): Int {
+        val visibleBottom = list.getUnclippedBoundsInRoot().bottom
+        return (1..60).last { number ->
+            composeTestRule.onAllNodes(hasText("Verse text $number")).fetchSemanticsNodes().isNotEmpty() &&
+                verse(number).getUnclippedBoundsInRoot().bottom <= visibleBottom
+        }
+    }
+
+    private val SemanticsNode.isScrolled: Boolean
+        get() = config[SemanticsProperties.VerticalScrollAxisRange].value() > 0f
+
+    private fun lineCount(text: String): Int {
+        val results = mutableListOf<TextLayoutResult>()
+        val node = composeTestRule.onNodeWithText(text).fetchSemanticsNode()
+        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        return results.first().lineCount
+    }
+
+    private fun assertBarOnLeft(bounds: DpRect) {
+        assertClose(16.dp, bounds.left - list.getUnclippedBoundsInRoot().left)
+        assertClose(3.dp, bounds.width)
+    }
+
+    private fun assertBarOnRight(bounds: DpRect) {
+        assertClose(16.dp, list.getUnclippedBoundsInRoot().right - bounds.right)
+        assertClose(3.dp, bounds.width)
+    }
+
+    @Test
+    fun `the bar marks the narrated verse in the left margin, 13dp before the text`() =
+        readAlongTest {
+            bar.assertIsDisplayed()
+            assertBarBeside(1)
+            assertBarOnLeft(bar.getUnclippedBoundsInRoot())
+            assertClose(13.dp, verse(1).getUnclippedBoundsInRoot().left - bar.getUnclippedBoundsInRoot().right)
+        }
+
+    @Test
+    fun `a left-to-right version keeps the bar on the left of a right-to-left device`() =
+        readAlongTest(deviceDirection = LayoutDirection.Rtl) {
+            assertBarBeside(1)
+            assertBarOnLeft(bar.getUnclippedBoundsInRoot())
+        }
+
+    @Test
+    fun `a right-to-left version puts the bar in the right margin of a left-to-right device`() =
+        readAlongTest(
+            version = BibleVersion(id = VERSION_ID, abbreviation = "NAV", textDirection = "rtl"),
+        ) {
+            assertBarBeside(1)
+            assertBarOnRight(bar.getUnclippedBoundsInRoot())
+        }
+
+    @Test
+    fun `indented paragraphs leave the bar where it is, and the bar leaves their wrapping alone`() {
+        val long = "And God said, Let there be light, and there was light, and it was good. "
+        val texts = (1..3).map { "$it $long$long" }
+        val lineCounts = mutableListOf<Int>()
+        val textBounds = mutableListOf<DpRect>()
+        readAlongTest(
+            blocks = {
+                listOf(
+                    block(1, texts[0]),
+                    block(2, texts[1], headIndent = 4),
+                    block(3, texts[2], firstLineHeadIndent = 1),
+                )
+            },
+            beforePlay = {
+                texts.forEach {
+                    lineCounts += lineCount(it)
+                    textBounds += composeTestRule.onNodeWithText(it).getUnclippedBoundsInRoot()
+                }
+            },
+        ) {
+            assertTrue(lineCounts.all { it > 1 }, "the paragraphs do not wrap: $lineCounts")
+            val bars =
+                (1..3).map {
+                    playTo(it)
+                    bar.getUnclippedBoundsInRoot()
+                }
+
+            assertEquals(1, bars.map { it.left to it.right }.distinct().size)
+            assertBarOnLeft(bars.first())
+            assertEquals(lineCounts, texts.map(::lineCount))
+            assertEquals(
+                textBounds.map { it.left to it.width },
+                texts.map { text ->
+                    composeTestRule.onNodeWithText(text).getUnclippedBoundsInRoot().let { it.left to it.width }
+                },
+            )
+        }
+    }
+
+    @Test
+    fun `the bar follows playback and verse steps, back to verse 1 as well`() =
+        readAlongTest {
+            playTo(2)
+            assertBarBeside(2)
+
+            stepToVerse(3)
+            assertBarBeside(3)
+
+            stepToVerse(2)
+            stepToVerse(1)
+            assertBarBeside(1)
+        }
+
+    @Test
+    fun `a grouped cue is marked from its first verse to its last`() =
+        readAlongTest(timings = verseTimings(genesis1, listOf("GEN.1.1", "GEN.1.2+GEN.1.4", "GEN.1.5"))) {
+            playTo(2)
+
+            assertClose(verse(2).getUnclippedBoundsInRoot().top, bar.getUnclippedBoundsInRoot().top)
+            assertClose(verse(4).getUnclippedBoundsInRoot().bottom, bar.getUnclippedBoundsInRoot().bottom)
+        }
+
+    /** Steps from verse 1 to 2 and returns the bar's bounds on each of the next frames. */
+    private fun ReaderLyricsFixture.framesOfMoveToVerse2(): List<DpRect> {
+        composeTestRule.mainClock.autoAdvance = false
+        transport.tick(VERSE_MILLIS)
+        val frames =
+            List(30) {
+                composeTestRule.mainClock.advanceTimeByFrame()
+                bar.getUnclippedBoundsInRoot()
+            }
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+        return frames
+    }
+
+    @Test
+    fun `the bar glides from one verse to the next`() =
+        readAlongTest {
+            val from = bar.getUnclippedBoundsInRoot().top
+            val tops = framesOfMoveToVerse2().map { it.top }
+            val to = bar.getUnclippedBoundsInRoot().top
+
+            assertBarBeside(2)
+            assertEquals(tops.sorted(), tops)
+            assertTrue(tops.count { it > from + 1.dp && it < to - 1.dp } > 3, "the bar jumped: $tops")
+        }
+
+    @Test
+    fun `with reduced motion the bar jumps to the next verse`() =
+        readAlongTest(prepare = ::turnOnReducedMotion) {
+            val from = bar.getUnclippedBoundsInRoot()
+            val frames = framesOfMoveToVerse2()
+
+            assertBarBeside(2)
+            assertEquals(setOf(from, bar.getUnclippedBoundsInRoot()), frames.toSet() + from)
+        }
+
+    @Test
+    fun `scrolling the text by hand carries the bar along with it, in every frame`() =
+        readAlongTest {
+            playTo(5)
+            val before = bar.getUnclippedBoundsInRoot().top
+            composeTestRule.mainClock.autoAdvance = false
+
+            list.performTouchInput {
+                down(center)
+                repeat(8) {
+                    moveBy(Offset(0f, -12f))
+                    composeTestRule.mainClock.advanceTimeByFrame()
+                }
+            }
+            repeat(3) {
+                composeTestRule.mainClock.advanceTimeByFrame()
+                assertBarBeside(5)
+            }
+            assertTrue(bar.getUnclippedBoundsInRoot().top < before)
+            list.performTouchInput { up() }
+            composeTestRule.mainClock.autoAdvance = true
+        }
+
+    @Test
+    fun `the bar goes when the session ends and stays while the drawer is closed`() =
+        readAlongTest { lyrics ->
+            lyrics.onAction(ReaderLyricsViewModel.Action.Back)
+            sync()
+            bar.assertIsDisplayed()
+
+            lyrics.onAction(ReaderLyricsViewModel.Action.Release)
+            sync()
+            bar.assertDoesNotExist()
+        }
+
+    @Test
+    fun `verses in view are marked without scrolling`() =
+        readAlongTest {
+            val place = verse(1).getUnclippedBoundsInRoot()
+
+            (2..4).forEach { playTo(it) }
+
+            assertBarBeside(4)
+            assertEquals(place, verse(1).getUnclippedBoundsInRoot())
+        }
+
+    @Test
+    fun `narration reaching a verse below the visible text scrolls it to the top, clear of the drawer`() =
+        readAlongTest {
+            playTo(40)
+
+            assertAtTop(40)
+            assertBarBeside(40)
+        }
+
+    @Test
+    fun `a verse the opening drawer covers is scrolled to the top`() =
+        readAlongTest { lyrics ->
+            lyrics.onAction(ReaderLyricsViewModel.Action.Back)
+            sync()
+            val lowest = lowestVisibleVerse()
+            playTo(lowest)
+            val place = verse(lowest).getUnclippedBoundsInRoot()
+            assertTrue(place.top > list.getUnclippedBoundsInRoot().top + 100.dp, "the verse was scrolled to already")
+
+            lyrics.onAction(ReaderLyricsViewModel.Action.ToggleControls)
+            sync()
+
+            assertTrue(list.getUnclippedBoundsInRoot().bottom < place.bottom, "the drawer covers nothing")
+            assertAtTop(lowest)
+        }
+
+    @Test
+    fun `stepping back to a verse above the visible text scrolls up to it`() =
+        readAlongTest {
+            playTo(40)
+            verse(39).assertIsNotDisplayed()
+
+            stepToVerse(39)
+
+            assertAtTop(39)
+            assertBarBeside(39)
+        }
+
+    @Test
+    fun `scrolling away by hand stops following and leaves the drawer and playback alone, until a seek`() =
+        readAlongTest { lyrics ->
+            swipeText(isUp = true)
+            verse(1).assertDoesNotExist()
+            val place = list.getUnclippedBoundsInRoot()
+
+            playTo(2)
+            playTo(3)
+
+            verse(3).assertDoesNotExist()
+            assertTrue(lyrics.state.value.isDrawerExpanded)
+            assertTrue(transport.isAudible)
+            assertEquals(emptyList(), transport.seeks)
+            assertEquals(place, list.getUnclippedBoundsInRoot())
+
+            stepToVerse(4)
+            assertAtTop(4)
+        }
+
+    @Test
+    fun `scrolling back to the narrated verse by hand follows again`() =
+        readAlongTest {
+            swipeText(isUp = true)
+            verse(1).assertDoesNotExist()
+            repeat(3) { swipeText(isUp = false) }
+            verse(1).assertIsDisplayed()
+
+            playTo(40)
+
+            assertAtTop(40)
+        }
+
+    @Test
+    fun `with reduced motion the text jumps to the narrated verse`() =
+        readAlongTest(prepare = ::turnOnReducedMotion) {
+            composeTestRule.mainClock.autoAdvance = false
+            transport.tick(39 * VERSE_MILLIS)
+            repeat(4) { composeTestRule.mainClock.advanceTimeByFrame() }
+
+            assertAtTop(40)
+            composeTestRule.mainClock.autoAdvance = true
+        }
+
+    @Test
+    fun `a verse narrated before the text arrives is scrolled to once it does`() {
+        val held = CompletableDeferred<List<BibleTextBlock>>()
+        readAlongTest(blocks = { held.await() }) {
+            playTo(40)
+            bar.assertIsNotDisplayed()
+
+            held.complete((1..60).map { block(it) })
+            sync()
+
+            assertAtTop(40)
+            assertBarBeside(40)
+        }
+    }
+
+    @Test
+    fun `a new session follows from its first verse although the reader had scrolled away in the last one`() =
+        readAlongTest { lyrics ->
+            swipeText(isUp = true)
+            verse(1).assertDoesNotExist()
+            lyrics.onAction(ReaderLyricsViewModel.Action.Release)
+            sync()
+
+            lyrics.onAction(ReaderLyricsViewModel.Action.Open)
+            sync()
+
+            assertAtTop(1)
+        }
+
+    @Test
+    fun `a chapter step follows the new chapter although the reader had scrolled away in the last one`() =
+        readAlongTest {
+            swipeText(isUp = true)
+
+            drawerControl("Next chapter").performClick()
+            sync()
+            assertBarBeside(1)
+            playTo(40)
+
+            assertAtTop(40)
+        }
+
+    @Test
+    fun `Back while the verse action sheet covers the drawer does not collapse the drawer`() =
+        readAlongTest { lyrics ->
+            readerState.update { it.copy(selectedVerses = setOf(genesis1), showsVerseActionSheet = true) }
+            sync()
+            val dispatcher = composeTestRule.activity.onBackPressedDispatcher
+
+            assertFalse(dispatcher.hasEnabledCallbacks())
+            assertTrue(lyrics.state.value.isDrawerExpanded)
+
+            readerState.update { it.copy(selectedVerses = emptySet(), showsVerseActionSheet = false) }
+            sync()
+            composeTestRule.runOnUiThread { dispatcher.onBackPressed() }
+            sync()
+            assertTrue(lyrics.state.value.isDrawerCollapsed)
+        }
+
+    @Test
+    fun `a drag that starts on the bar scrolls the text`() =
+        readAlongTest {
+            val before = verse(8).getUnclippedBoundsInRoot().top
+
+            bar.performTouchInput {
+                down(center)
+                repeat(5) { moveBy(Offset(0f, -20f), delayMillis = 100) }
+                advanceEventTime(500)
+                up()
+            }
+            composeTestRule.waitForIdle()
+
+            assertTrue(verse(8).getUnclippedBoundsInRoot().top < before - 20.dp)
+        }
+
+    @Test
+    fun `narration that moves on while the text is still scrolling to it is followed`() =
+        readAlongTest {
+            composeTestRule.mainClock.autoAdvance = false
+            transport.tick(29 * VERSE_MILLIS)
+            repeat(12) { if (!list.fetchSemanticsNode().isScrolled) composeTestRule.mainClock.advanceTimeByFrame() }
+            assertTrue(list.fetchSemanticsNode().isScrolled)
+            verse(30).assertDoesNotExist()
+            transport.tick(49 * VERSE_MILLIS)
+            composeTestRule.mainClock.autoAdvance = true
+            composeTestRule.waitForIdle()
+
+            assertAtTop(50)
+        }
+
+    @Test
+    fun `a cue whose first verse the text leaves out is scrolled to by the verse it does have`() =
+        readAlongTest(
+            timings = verseTimings(genesis1, listOf("GEN.1.1", "GEN.1.39+GEN.1.40")),
+            blocks = { ((1..60) - 39).map { block(it) } },
+        ) {
+            playTo(2)
+
+            assertAtTop(40)
+            assertBarBeside(40)
+        }
+
+    @Test
+    fun `scrolling to a covered verse is not held up by the drawer still sliding up`() =
+        readAlongTest { lyrics ->
+            lyrics.onAction(ReaderLyricsViewModel.Action.Back)
+            sync()
+            val number = lowestVisibleVerse()
+            playTo(number)
+            composeTestRule.mainClock.autoAdvance = false
+
+            lyrics.onAction(ReaderLyricsViewModel.Action.ToggleControls)
+            val tops =
+                List(60) {
+                    composeTestRule.mainClock.advanceTimeByFrame()
+                    verse(number).getUnclippedBoundsInRoot().top
+                }
+            composeTestRule.mainClock.autoAdvance = true
+            composeTestRule.waitForIdle()
+
+            assertAtTop(number)
+            assertEquals(tops.sortedDescending(), tops)
+            val frameCountOfScroll = tops.count { it < tops.first() && it > tops.last() + 1.dp }
+            assertTrue(frameCountOfScroll in 4..20, "the scroll took $frameCountOfScroll frames: $tops")
+        }
+}

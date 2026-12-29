@@ -1,5 +1,6 @@
 package com.youversion.platform.ui.views.audio
 
+import androidx.compose.runtime.Immutable
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.di.PlatformInternalApi
 
@@ -11,6 +12,7 @@ import com.youversion.platform.core.di.PlatformInternalApi
  * @property endMilliseconds Where the reading ends in the chapter audio.
  */
 @PlatformInternalApi
+@Immutable
 public class BibleAudioVerse internal constructor(
     public val references: List<BibleReference>,
     public val startMilliseconds: Long,
