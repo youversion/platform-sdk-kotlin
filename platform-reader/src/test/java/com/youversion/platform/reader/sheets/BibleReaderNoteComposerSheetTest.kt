@@ -1767,6 +1767,40 @@ class BibleReaderNoteComposerSheetTest {
     }
 
     @Test
+    fun `the note after a deleted one moves up gradually to close the gap`() {
+        val notes = manySavedNotes().take(3)
+        draft = draft?.copy(savedNotes = notes, isSavedNotesOnly = true)
+        renderComposer()
+        val firstTop = noteGapBelowHeading("Note 1")
+        val deletedTop = noteGapBelowHeading("Note 2")
+        val restingTop = noteGapBelowHeading("Note 3")
+        composeTestRule.mainClock.autoAdvance = false
+
+        draft = draft?.forgetting(notes[1])
+        composeTestRule.waitForIdle()
+        val frames =
+            List(20) {
+                advanceFrames(1)
+                noteGapBelowHeading("Note 1") to noteGapBelowHeading("Note 3")
+            }
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+
+        val tops = listOf(restingTop) + frames.map { it.second }
+        val topsBetween = tops.filter { it < restingTop - 1f && it > deletedTop + 1f }.distinct()
+        assertEquals(restingTop, tops[1], absoluteTolerance = 1f, "the note jumped as the deletion began: $tops")
+        assertTrue(topsBetween.size >= 5, "the note did not move gradually from $restingTop to $deletedTop: $tops")
+        assertTrue(tops.zipWithNext().all { (a, b) -> b <= a }, "the note moved down: $tops")
+        assertEquals(deletedTop, noteGapBelowHeading("Note 3"), absoluteTolerance = 0.5f)
+        assertTrue(frames.all { (first, _) -> abs(first - firstTop) <= 0.5f }, "the first note moved: $frames")
+        composeTestRule.onNodeWithText("Note 2", substring = true).assertDoesNotExist()
+    }
+
+    private fun noteGapBelowHeading(text: String): Float =
+        top(composeTestRule.onNodeWithText(text, substring = true)) -
+            top(composeTestRule.onNodeWithText("Previously Saved"))
+
+    @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `in a right-to-left layout a deleted saved note slides right, toward the start, and fades`() {
         var listed by mutableStateOf(assertNotNull(draft))
