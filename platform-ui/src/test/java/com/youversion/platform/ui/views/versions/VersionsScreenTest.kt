@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.youversion.platform.core.bibles.models.BibleVersion
+import com.youversion.platform.ui.R
 import com.youversion.platform.ui.theme.BibleReaderMaterialTheme
 import io.mockk.every
 import io.mockk.mockk
@@ -21,8 +22,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -36,6 +39,13 @@ class VersionsScreenTest {
         mockk<BibleVersionsViewModel>(relaxed = true) {
             every { state } returns stateFlow
         }
+
+    private fun stateWithVersionLanguages(vararg languageTags: String) =
+        BibleVersionsViewModel.State(
+            initializing = false,
+            permittedMinimalVersions =
+                languageTags.mapIndexed { index, languageTag -> BibleVersion(id = index, languageTag = languageTag) },
+        )
 
     private fun renderScreen(
         onBackClick: () -> Unit = {},
@@ -79,6 +89,27 @@ class VersionsScreenTest {
         renderScreen()
 
         composeTestRule.onNodeWithText("3 Versions in 2 Languages").assertIsDisplayed()
+    }
+
+    @Test
+    fun `subtitle is singular for one version in one language`() {
+        stateFlow.value = stateWithVersionLanguages("en")
+
+        renderScreen()
+
+        composeTestRule.onNodeWithText("1 Version in 1 Language").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "es-rES")
+    fun `subtitle is in the language of a shipped locale`() {
+        stateFlow.value = stateWithVersionLanguages("en", "es", "en")
+
+        renderScreen()
+
+        val spanishStatistics = composeTestRule.activity.getString(R.string.yv_versions_statistics, "3", "2")
+        assertNotEquals("3 Versions in 2 Languages", spanishStatistics)
+        composeTestRule.onNodeWithText(spanishStatistics).assertIsDisplayed()
     }
 
     @Test

@@ -74,12 +74,7 @@ public fun VersionsScreen(
                         )
                         if (state.versionsCount > 0) {
                             Text(
-                                text =
-                                    stringResource(
-                                        R.string.versions_statistics,
-                                        state.versionsCount,
-                                        state.languagesCount,
-                                    ),
+                                text = versionsStatisticsText(state.versionsCount, state.languagesCount),
                                 style = BibleReaderTheme.typography.captionXS,
                             )
                         }
