@@ -1,6 +1,7 @@
 package com.youversion.platform.reader.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +30,16 @@ import com.youversion.platform.ui.theme.BibleReaderMaterialTheme
 import com.youversion.platform.ui.theme.ui.BibleReaderTheme
 import com.youversion.platform.ui.R as UiR
 
+/**
+ * The reader's top toolbar.
+ *
+ * Its items line up at the end, so Play fades in and out beside Search without moving it. When [showsSearchInToolbar]
+ * is `false`, Play cross-fades with Search in Search's place instead.
+ *
+ * @param showsSearchInOverflow Whether the overflow menu offers Search.
+ * @param audioToolbarButton The Play button. Keep passing it while [showsAudioToolbarButton] is `false` so it can fade
+ *     out.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BibleReaderHeader(
@@ -42,6 +53,10 @@ internal fun BibleReaderHeader(
     onFontSettingsClick: () -> Unit,
     onSignInClick: () -> Unit,
     onSignOutClick: () -> Unit,
+    showsSearchInToolbar: Boolean = true,
+    showsSearchInOverflow: Boolean = false,
+    audioToolbarButton: (@Composable () -> Unit)? = null,
+    showsAudioToolbarButton: Boolean = audioToolbarButton != null,
 ) {
     TopAppBar(
         title = {},
@@ -50,12 +65,29 @@ internal fun BibleReaderHeader(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.padding(end = 16.dp),
             ) {
-                IconButton(onClick = onSearchClick) {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = stringResource(UiR.string.search),
-                        tint = BibleReaderTheme.colorScheme.textPrimary,
+                if (audioToolbarButton != null) {
+                    FadingToolbarItem(
+                        isVisible = showsAudioToolbarButton && showsSearchInToolbar,
+                        content = audioToolbarButton,
                     )
+                }
+
+                Box {
+                    FadingToolbarItem(isVisible = showsSearchInToolbar) {
+                        IconButton(onClick = onSearchClick) {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = stringResource(UiR.string.search),
+                                tint = BibleReaderTheme.colorScheme.textPrimary,
+                            )
+                        }
+                    }
+                    if (audioToolbarButton != null) {
+                        FadingToolbarItem(
+                            isVisible = showsAudioToolbarButton && !showsSearchInToolbar,
+                            content = audioToolbarButton,
+                        )
+                    }
                 }
 
                 BibleReaderHeaderDropdownMenu(
@@ -65,6 +97,8 @@ internal fun BibleReaderHeader(
                     onFontSettingsClick = onFontSettingsClick,
                     onSignInClick = onSignInClick,
                     onSignOutClick = onSignOutClick,
+                    showsSearch = showsSearchInOverflow,
+                    onSearchClick = onSearchClick,
                 )
 
                 Button(

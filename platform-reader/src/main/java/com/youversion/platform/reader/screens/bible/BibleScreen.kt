@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -69,6 +70,8 @@ import com.youversion.platform.reader.BibleReaderSearchViewModel
 import com.youversion.platform.reader.BibleReaderVerseAction
 import com.youversion.platform.reader.BibleReaderViewModel
 import com.youversion.platform.reader.R
+import com.youversion.platform.reader.audio.PlayButtonState
+import com.youversion.platform.reader.audio.ReaderAudioToolbarButton
 import com.youversion.platform.reader.audio.ReaderLyrics
 import com.youversion.platform.reader.audio.ReaderLyricsViewModel
 import com.youversion.platform.reader.components.BibleReaderBanner
@@ -76,6 +79,7 @@ import com.youversion.platform.reader.components.BibleReaderBannerType
 import com.youversion.platform.reader.components.BibleReaderHeader
 import com.youversion.platform.reader.components.BibleReaderPassageSelection
 import com.youversion.platform.reader.components.PassageSelectionDefaults
+import com.youversion.platform.reader.components.ReaderToolbarLayout
 import com.youversion.platform.reader.sheets.BibleReaderFontSettingsSheet
 import com.youversion.platform.reader.sheets.BibleReaderFootnotesSheet
 import com.youversion.platform.reader.sheets.BibleReaderIntroFootnotesSheet
@@ -131,9 +135,21 @@ internal fun BibleScreen(
     val isLyricsOpen by remember(lyricsStateHolder) {
         derivedStateOf { lyricsStateHolder?.value?.isLyricsOpen == true }
     }
-    val showsLyricsOpenButton by remember(lyricsStateHolder) {
-        derivedStateOf { lyricsStateHolder?.value?.showsOpenButton == true }
+    val playButtonState by remember(lyricsStateHolder) {
+        derivedStateOf { lyricsStateHolder?.value?.playButtonState ?: PlayButtonState.Hidden }
     }
+    val showsPlayButton by remember(lyricsStateHolder) {
+        derivedStateOf { lyricsStateHolder?.value?.showsPlayButton == true }
+    }
+    val audioButton: (@Composable () -> Unit)? =
+        lyricsViewModel?.let { lyrics ->
+            @Composable {
+                ReaderAudioToolbarButton(
+                    playButtonState = playButtonState,
+                    onClick = { lyrics.onAction(ReaderLyricsViewModel.Action.Open) },
+                )
+            }
+        }
 
     val signInState by signInViewModel.state.collectAsStateWithLifecycle()
 
@@ -368,7 +384,13 @@ internal fun BibleScreen(
         label = "verseActionScrim",
     )
 
-    Box {
+    BoxWithConstraints {
+        val toolbarLayout =
+            ReaderToolbarLayout(
+                availableWidth = maxWidth,
+                hasBottomToolbar = true,
+                showsPlayButton = showsPlayButton,
+            )
         BottomSheetScaffold(
             modifier = Modifier.unreachableBehindLyrics(isLyricsOpen),
             scaffoldState = scaffoldState,
@@ -475,6 +497,10 @@ internal fun BibleScreen(
                             onFontSettingsClick = { viewModel.onAction(BibleReaderViewModel.Action.OpenFontSettings) },
                             onSignInClick = { launchSignIn() },
                             onSignOutClick = { signInViewModel.onAction(SignInViewModel.Action.SignOut(true)) },
+                            showsSearchInToolbar = toolbarLayout.showsSearchInTopToolbar,
+                            showsSearchInOverflow = toolbarLayout.showsSearchInOverflow,
+                            audioToolbarButton = audioButton,
+                            showsAudioToolbarButton = toolbarLayout.showsPlayInTopToolbar,
                         )
                     },
                     bottomBar = {
@@ -593,10 +619,8 @@ internal fun BibleScreen(
                                     )
                                 },
                                 onNextChapter = { viewModel.onAction(BibleReaderViewModel.Action.GoToNextChapter) },
-                                onPlayAudio =
-                                    lyricsViewModel
-                                        ?.takeIf { showsLyricsOpenButton }
-                                        ?.let { lyrics -> { lyrics.onAction(ReaderLyricsViewModel.Action.Open) } },
+                                audioButton = audioButton,
+                                showsAudioButton = toolbarLayout.showsPlayInBottomToolbar,
                                 bottomBarScrollBehavior = bottomBar?.let { bottomScrollBehavior },
                                 scrollBehavior = passageSelectionScrollBehavior,
                             )

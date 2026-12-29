@@ -85,10 +85,20 @@ internal enum class Controls { Expanded, Collapsed }
 /** Whether the listener wants to hear the chapter that is loading. */
 internal enum class TransportIntent { Playing, Paused }
 
+/** How the reader's Play button shows. */
+internal enum class PlayButtonState { Hidden, Disabled, Enabled }
+
 /** Whether the reader's chapter has audio that can open Lyrics. */
 internal sealed interface Availability {
-    /** The recordings are being looked up. */
-    data object Checking : Availability
+    /**
+     * The recordings are being looked up.
+     *
+     * @property hasPreviousAudio Whether the passage before this one had audio, or, when its own lookup never finished,
+     *     the last one before it whose answer was known.
+     */
+    data class Checking(
+        val hasPreviousAudio: Boolean = false,
+    ) : Availability
 
     /** No recording plays the chapter. */
     data object Unavailable : Availability

@@ -1,15 +1,20 @@
 package com.youversion.platform.reader.screens.bible
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -21,6 +26,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.youversion.platform.core.bibles.domain.BibleChapterRepository
 import com.youversion.platform.core.bibles.domain.BibleIntroRepository
@@ -58,8 +65,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -114,6 +123,7 @@ class BibleScreenLyricsTest {
     private fun lyricsTest(
         onReferencesClick: () -> Unit = {},
         bottomBar: @Composable (() -> Unit)? = null,
+        readerWidth: Dp = Dp.Unspecified,
         prepare: () -> Unit = {},
         block: suspend ReaderLyricsFixture.(ReaderLyricsViewModel) -> Unit,
     ) = runTest {
@@ -133,16 +143,18 @@ class BibleScreenLyricsTest {
             )
         prepare()
         composeTestRule.setContent {
-            BibleScreen(
-                viewModel = reader,
-                searchViewModel = viewModel(),
-                signInViewModel = viewModel(),
-                bottomBar = bottomBar,
-                onReferencesClick = onReferencesClick,
-                onVersionsClick = {},
-                onFontsClick = {},
-                lyricsViewModel = lyrics,
-            )
+            Box(modifier = Modifier.width(readerWidth)) {
+                BibleScreen(
+                    viewModel = reader,
+                    searchViewModel = viewModel(),
+                    signInViewModel = viewModel(),
+                    bottomBar = bottomBar,
+                    onReferencesClick = onReferencesClick,
+                    onVersionsClick = {},
+                    onFontsClick = {},
+                    lyricsViewModel = lyrics,
+                )
+            }
             LaunchedEffect(composedActions) { composedActions.forEach(lyrics::onAction) }
         }
         fixture.sync()
@@ -172,6 +184,50 @@ class BibleScreenLyricsTest {
             composeTestRule.onNodeWithText("In the beginning").assertIsDisplayed()
             assertEquals(genesis1, assertIs<ReaderLyricsPhase.Active>(lyrics.state.value.phase).reference)
             assertEquals(listOf(genesis1), transport.plays.map { it.reference })
+        }
+
+    private fun top(label: String) = composeTestRule.onNodeWithContentDescription(label).getUnclippedBoundsInRoot().top
+
+    @Test
+    @Config(qualifiers = "w800dp-h1000dp")
+    fun `a wide reader puts Play beside Search in the top toolbar, where it opens Lyrics`() =
+        lyricsTest { lyrics ->
+            assertEquals(top("Search"), top("Play"))
+
+            composeTestRule.onNodeWithContentDescription("Play").performClick()
+            sync()
+
+            assertIs<ReaderLyricsPhase.Active>(lyrics.state.value.phase)
+        }
+
+    @Test
+    @Config(qualifiers = "w800dp-h1000dp")
+    fun `a narrow reader on a wide device keeps Play in the bottom toolbar and Search on top`() =
+        lyricsTest(readerWidth = 400.dp) {
+            assertEquals(top("Next chapter"), top("Play"))
+            assertTrue(top("Search") < top("Play"))
+        }
+
+    @Test
+    fun `Play waits in place, disabled, for a slow lookup, and leaves when the chapter has no audio`() =
+        lyricsTest { lyrics ->
+            val held = holdChapter("a", genesis2)
+            val place = composeTestRule.onNodeWithContentDescription("Play").getUnclippedBoundsInRoot()
+
+            readerState.update { it.copy(bibleReference = genesis2) }
+            sync()
+
+            val play = composeTestRule.onNodeWithContentDescription("Play")
+            play.assertIsNotEnabled()
+            assertEquals(place, play.getUnclippedBoundsInRoot())
+            play.performClick()
+            sync()
+            assertIs<ReaderLyricsPhase.Idle>(lyrics.state.value.phase)
+            assertEquals(emptyList(), transport.plays.toList())
+
+            held.complete(null)
+            sync()
+            play.assertDoesNotExist()
         }
 
     @Test

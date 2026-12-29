@@ -161,9 +161,28 @@ internal class ReaderLyricsViewModel(
             render(ReaderLyricsPhase.Idle(Availability.Unavailable))
             return
         }
-        render(ReaderLyricsPhase.Idle(Availability.Checking))
+        render(ReaderLyricsPhase.Idle(Availability.Checking(hasPreviousAudio = hasAudio(_state.value.phase))))
         startLoad(reference, generation)
     }
+
+    /**
+     * Whether [phase] is on a chapter with audio. While a lookup is pending this is the answer from the last chapter
+     * whose lookup finished, so quick chapter changes keep it.
+     */
+    private fun hasAudio(phase: ReaderLyricsPhase): Boolean =
+        when (phase) {
+            is ReaderLyricsPhase.Idle -> {
+                when (val availability = phase.availability) {
+                    is Availability.Playable -> true
+                    is Availability.Checking -> availability.hasPreviousAudio
+                    is Availability.Unavailable -> false
+                }
+            }
+
+            is ReaderLyricsPhase.Active -> {
+                phase.media !is Media.Failed
+            }
+        }
 
     private fun startLoad(
         reference: BibleReference,
@@ -304,7 +323,7 @@ internal class ReaderLyricsViewModel(
             ReaderLyricsPhase.Idle(
                 when (media) {
                     is Media.Ready -> Availability.Playable(media.recording, active.narrators)
-                    is Media.Loading -> Availability.Checking
+                    is Media.Loading -> Availability.Checking(hasPreviousAudio = true)
                     is Media.Failed -> Availability.Unavailable
                 },
             ),
@@ -667,7 +686,7 @@ internal class ReaderLyricsViewModel(
      * @property positionMilliseconds Where playback is in the chapter audio.
      */
     data class State(
-        val phase: ReaderLyricsPhase = ReaderLyricsPhase.Idle(Availability.Checking),
+        val phase: ReaderLyricsPhase = ReaderLyricsPhase.Idle(Availability.Checking()),
         val chapterText: LyricsChapterText? = null,
         val displayedVerse: BibleAudioVerse? = null,
         val isRightToLeft: Boolean = false,
@@ -682,6 +701,50 @@ internal class ReaderLyricsViewModel(
         /** Whether the reader offers to open Lyrics. */
         val showsOpenButton: Boolean
             get() = (phase as? ReaderLyricsPhase.Idle)?.availability is Availability.Playable
+
+        /**
+         * How the reader's Play button shows. While a chapter is looked up it stays in place, disabled, when the
+         * chapter before it had audio, and stays hidden when that chapter had none.
+         */
+        val playButtonState: PlayButtonState
+            get() =
+                when (phase) {
+                    is ReaderLyricsPhase.Idle -> {
+                        when (phase.availability) {
+                            is Availability.Playable -> {
+                                PlayButtonState.Enabled
+                            }
+
+                            is Availability.Checking -> {
+                                if (phase.availability.hasPreviousAudio) {
+                                    PlayButtonState.Disabled
+                                } else {
+                                    PlayButtonState.Hidden
+                                }
+                            }
+
+                            is Availability.Unavailable -> {
+                                PlayButtonState.Hidden
+                            }
+                        }
+                    }
+
+                    is ReaderLyricsPhase.Active -> {
+                        when (phase.media) {
+                            is Media.Ready -> PlayButtonState.Enabled
+                            is Media.Loading -> PlayButtonState.Disabled
+                            is Media.Failed -> PlayButtonState.Hidden
+                        }
+                    }
+                }
+
+        /** Whether the reader's toolbars show Play, enabled or not. */
+        val showsPlayButton: Boolean
+            get() = playButtonState != PlayButtonState.Hidden
+
+        /** Whether the reader's Play button can be pressed. */
+        val isPlayButtonEnabled: Boolean
+            get() = playButtonState == PlayButtonState.Enabled
 
         /** Whether the text area shows an error because either the chapter text or chapter audio lookup failed. */
         val showsErrorText: Boolean

@@ -5,7 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 
-/** Whether the reader turned animations off, as the system's "Remove animations" setting does. */
+/** Whether the system's animator duration scale turns animations off. */
 @Composable
 internal fun rememberIsReducedMotion(): Boolean {
     val context = LocalContext.current

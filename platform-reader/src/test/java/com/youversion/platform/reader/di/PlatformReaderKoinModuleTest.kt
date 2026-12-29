@@ -167,7 +167,7 @@ class PlatformReaderKoinModuleTest {
         val withoutSelection = koin.get<ReaderLyricsViewModel> { parametersOf(transport, null, passageHost) }
 
         assertNotSame(withSelection, withoutSelection)
-        assertEquals(ReaderLyricsPhase.Idle(Availability.Checking), withoutSelection.state.value.phase)
+        assertEquals(ReaderLyricsPhase.Idle(Availability.Checking()), withoutSelection.state.value.phase)
     }
 
     @Test

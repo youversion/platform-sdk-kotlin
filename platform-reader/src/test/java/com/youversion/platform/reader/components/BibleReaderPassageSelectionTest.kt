@@ -20,12 +20,16 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
+import com.youversion.platform.reader.audio.PlayButtonState
+import com.youversion.platform.reader.audio.ReaderAudioToolbarButton
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -121,6 +125,111 @@ class BibleReaderPassageSelectionTest {
 
         assertEquals(1, playCount)
         composeTestRule.onNodeWithContentDescription("Next chapter").assertIsDisplayed()
+    }
+
+    private var playButtonState by mutableStateOf(PlayButtonState.Enabled)
+    private var referenceClickCount = 0
+
+    private fun showWithAudio(scrollBehavior: PassageSelectionScrollBehavior? = null) {
+        composeTestRule.setContent {
+            BibleReaderPassageSelection(
+                bookAndChapter = "Genesis 1",
+                onReferenceClick = { referenceClickCount++ },
+                onPreviousChapter = {},
+                onNextChapter = {},
+                scrollBehavior = scrollBehavior,
+                audioButton = { ReaderAudioToolbarButton(playButtonState = playButtonState, onClick = {}) },
+                showsAudioButton = playButtonState != PlayButtonState.Hidden,
+            )
+        }
+    }
+
+    private fun titleBounds() =
+        composeTestRule.onNodeWithText("Genesis 1", useUnmergedTree = true).getUnclippedBoundsInRoot()
+
+    private fun bounds(label: String) = composeTestRule.onNodeWithContentDescription(label).getUnclippedBoundsInRoot()
+
+    private fun advanceFrames(count: Int) {
+        repeat(count) {
+            composeTestRule.mainClock.advanceTimeByFrame()
+            composeTestRule.waitForIdle()
+        }
+    }
+
+    @Test
+    fun `disabling Play for a pending lookup moves nothing`() {
+        showWithAudio()
+        val title = titleBounds()
+        val play = bounds("Play")
+        val next = bounds("Next chapter")
+
+        playButtonState = PlayButtonState.Disabled
+
+        composeTestRule.onNodeWithContentDescription("Play").assertIsNotEnabled()
+        assertEquals(title, titleBounds())
+        assertEquals(play, bounds("Play"))
+        assertEquals(next, bounds("Next chapter"))
+    }
+
+    @Test
+    fun `a tap on disabled Play does not open the chapter picker, and a tap beside it does`() {
+        playButtonState = PlayButtonState.Disabled
+        showWithAudio()
+
+        composeTestRule.onNodeWithContentDescription("Play").performClick()
+        assertEquals(0, referenceClickCount)
+
+        composeTestRule.onNodeWithText("Genesis 1").performClick()
+        assertEquals(1, referenceClickCount)
+    }
+
+    @Test
+    fun `Play fading out gives its space back to the chapter picker smoothly`() {
+        showWithAudio()
+        val narrow = titleBounds()
+        val next = bounds("Next chapter")
+        composeTestRule.mainClock.autoAdvance = false
+
+        playButtonState = PlayButtonState.Hidden
+        advanceFrames(6)
+
+        val between = titleBounds()
+        assertTrue(between.width > narrow.width + 1.dp && between.width < narrow.width + 95.dp, "$between")
+        composeTestRule.onNodeWithContentDescription("Play").assertIsNotEnabled()
+        assertEquals(next, bounds("Next chapter"))
+
+        composeTestRule.mainClock.autoAdvance = true
+
+        composeTestRule.onNodeWithContentDescription("Play").assertDoesNotExist()
+        assertEquals(narrow.width.value + 96f, titleBounds().width.value, 0.5f)
+        assertEquals(next, bounds("Next chapter"))
+    }
+
+    @Test
+    fun `with Reduce Motion on Play hides and gives its space back at once`() {
+        turnOnReducedMotion()
+        showWithAudio()
+        val narrow = titleBounds()
+        composeTestRule.mainClock.autoAdvance = false
+
+        playButtonState = PlayButtonState.Hidden
+        advanceFrames(3)
+
+        composeTestRule.onNodeWithContentDescription("Play").assertDoesNotExist()
+        assertEquals(narrow.width.value + 96f, titleBounds().width.value, 0.5f)
+    }
+
+    @Test
+    fun `Play is not offered while scrolling has faded the toolbar out`() {
+        val state =
+            PassageSelectionState(
+                initialHeightOffsetLimit = -100f,
+                initialHeightOffset = -95f,
+                initialContentOffset = 0f,
+            )
+        showWithAudio(scrollBehavior = FakeScrollBehavior(state))
+
+        composeTestRule.onNodeWithContentDescription("Play").assertDoesNotExist()
     }
 
     @Test

@@ -4,23 +4,23 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.DecayAnimationSpec
 import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateTo
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.BottomAppBarScrollBehavior
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -52,6 +52,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import com.youversion.platform.reader.audio.PlayButtonState
+import com.youversion.platform.reader.audio.ReaderAudioToolbarButton
 import com.youversion.platform.reader.components.PassageSelectionState.Companion.Saver
 import com.youversion.platform.ui.theme.BibleReaderMaterialTheme
 import com.youversion.platform.ui.theme.readerColorScheme
@@ -61,6 +63,15 @@ import com.youversion.platform.ui.R as UiR
 
 private val PassageButtonWidth = 48.dp
 
+/**
+ * The reader's bottom toolbar: the chapter picker between the previous and next chapter buttons.
+ *
+ * While [showsAudioButton] is `true`, both sides hold a second button's width, so the picker stays centered. Play fades
+ * and that width animates when it changes. A tap on a disabled Play does not open the picker behind it.
+ *
+ * @param onPlayAudio Shows an enabled Play button that calls it, for a caller that passes no [audioButton].
+ * @param audioButton The Play button. Keep passing it while [showsAudioButton] is `false` so it can fade out.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BibleReaderPassageSelection(
@@ -71,6 +82,11 @@ internal fun BibleReaderPassageSelection(
     bottomBarScrollBehavior: BottomAppBarScrollBehavior? = null,
     scrollBehavior: PassageSelectionScrollBehavior? = null,
     onPlayAudio: (() -> Unit)? = null,
+    audioButton: (@Composable () -> Unit)? =
+        onPlayAudio?.let { onClick ->
+            @Composable { ReaderAudioToolbarButton(playButtonState = PlayButtonState.Enabled, onClick = onClick) }
+        },
+    showsAudioButton: Boolean = audioButton != null,
 ) {
     val alpha = 1f - (scrollBehavior?.state?.collapsedFraction ?: 0f)
     val readerColors = MaterialTheme.readerColorScheme
@@ -102,13 +118,19 @@ internal fun BibleReaderPassageSelection(
                     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
                 },
     ) {
-        val endButtonCount = if (onPlayAudio != null) 2 else 1
-        val sideSlotWidth = PassageButtonWidth * endButtonCount
+        val audioSlotWidth by animateDpAsState(
+            targetValue = if (showsAudioButton) PassageButtonWidth else 0.dp,
+            animationSpec = toolbarTransitionSpec(),
+            label = "audioSlotWidth",
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(modifier = Modifier.width(sideSlotWidth), contentAlignment = Alignment.CenterStart) {
+            Box(
+                modifier = Modifier.width(PassageButtonWidth + audioSlotWidth),
+                contentAlignment = Alignment.CenterStart,
+            ) {
                 IconButton(
                     onClick = onPreviousChapter,
                     enabled = alpha > 0.1f,
@@ -131,16 +153,14 @@ internal fun BibleReaderPassageSelection(
                 modifier = Modifier.weight(1f),
             )
             Row(
-                modifier = Modifier.width(sideSlotWidth).alpha(alpha),
-                horizontalArrangement = Arrangement.End,
+                modifier = Modifier.alpha(alpha),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (onPlayAudio != null) {
-                    IconButton(onClick = onPlayAudio, enabled = alpha > 0.1f) {
-                        Icon(
-                            imageVector = Icons.Filled.PlayArrow,
-                            contentDescription = stringResource(UiR.string.audio_play),
-                            tint = readerColors.readerTextPrimaryColor,
+                Box(modifier = Modifier.width(audioSlotWidth).wrapContentWidth(Alignment.End, unbounded = true)) {
+                    if (audioButton != null) {
+                        FadingToolbarItem(
+                            isVisible = showsAudioButton && alpha > 0.1f,
+                            content = audioButton,
                         )
                     }
                 }
