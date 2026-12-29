@@ -3,6 +3,5 @@
 <resources>
     <string name="font_selected_check">@string/yv_font_selected_check</string>
     <string name="intro_chapter_label">@string/yv_intro_chapter_label</string>
-    <string name="reader_menu_font_settings">@string/yv_reader_menu_font_settings</string>
     <string name="theme_selected">@string/yv_theme_selected</string>
 </resources>

@@ -98,7 +98,6 @@
     <string name="yv_offline_download_tagline">Đọc bất cứ lúc nào, bất cứ nơi đâu—kể cả ngoại tuyến</string>
     <string name="yv_ok">OK</string>
     <string name="yv_passage_unavailable">Đoạn văn này không có trong phiên bản Kinh Thánh đã chọn.</string>
-    <string name="yv_placeholder_offline">Chúng tôi đang gặp sự cố với kết nối của bạn. Vui lòng tải xuống một phiên bản Kinh Thánh khi bạn trực tuyến.</string>
     <string name="yv_placeholder_offline_icon_content_desc">Ngoại tuyến</string>
     <string name="yv_placeholder_version_unavailable_icon_content_desc">Phiên bản không khả dụng</string>
     <string name="yv_previous_chapter_aria_label">Chương trước</string>
@@ -123,7 +122,6 @@
     <string name="yv_sign_in_prompt_paragraph">**%1$s** muốn kết nối với tài khoản **Ứng dụng Kinh Thánh** YouVersion của bạn. Điều này sẽ cho phép họ xem và tương tác với hoạt động Ứng dụng Kinh Thánh của bạn. Bạn có muốn tiếp tục không?</string>
     <string name="yv_sign_in_yes_button">Vâng, Được Thôi</string>
     <string name="yv_sign_out">Đăng xuất</string>
-    <string name="yv_sign_out_confirmation_message">Bạn có chắc chắn muốn đăng xuất khỏi YouVersion không? Bạn sẽ cần đăng nhập lại để truy cập phần đánh dấu của mình.</string>
     <string name="yv_sign_out_explanation">Bạn cần đăng nhập lại để truy cập các phần đánh dấu của mình.</string>
     <string name="yv_sign_out_pending_highlights_confirm">Vẫn đăng xuất</string>
     <string name="yv_sign_out_pending_highlights_explanation">Một số điểm đánh dấu của bạn chưa được lưu và sẽ bị mất nếu bạn đăng xuất. Bạn có muốn đăng xuất không?</string>

@@ -3,6 +3,5 @@
 <resources>
     <string name="yv_font_selected_check">Dấu kiểm phông chữ đã chọn</string>
     <string name="yv_intro_chapter_label">Giới thiệu</string>
-    <string name="yv_reader_menu_font_settings">Phông chữ &amp; Cài đặt</string>
     <string name="yv_theme_selected">Đã chọn</string>
 </resources>

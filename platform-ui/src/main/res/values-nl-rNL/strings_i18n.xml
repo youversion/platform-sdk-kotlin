@@ -98,7 +98,6 @@
     <string name="yv_offline_download_tagline">Lees het altijd en overal – zelfs offline</string>
     <string name="yv_ok">OK</string>
     <string name="yv_passage_unavailable">Dit gedeelte is niet beschikbaar in de geselecteerde Bijbelvertaling.</string>
-    <string name="yv_placeholder_offline">We ondervinden problemen met je verbinding. Download een Bijbelvertaling wanneer je online bent.</string>
     <string name="yv_placeholder_offline_icon_content_desc">Offline</string>
     <string name="yv_placeholder_version_unavailable_icon_content_desc">Vertaling niet beschikbaar</string>
     <string name="yv_previous_chapter_aria_label">Vorig hoofdstuk</string>
@@ -123,7 +122,6 @@
     <string name="yv_sign_in_prompt_paragraph">**%1$s** wil verbinding maken met je YouVersion **Bijbel App**-account. Hierdoor kan hij of zij je activiteiten in de Bijbel App bekijken en erop reageren. Wil je doorgaan?</string>
     <string name="yv_sign_in_yes_button">Ja, graag</string>
     <string name="yv_sign_out">Afmelden</string>
-    <string name="yv_sign_out_confirmation_message">Weet je zeker dat je je wilt afmelden bij YouVersion? Je moet je dan opnieuw aanmelden om je markeringen te kunnen bekijken.</string>
     <string name="yv_sign_out_explanation">Je moet je opnieuw aanmelden om je markeringen te kunnen bekijken.</string>
     <string name="yv_sign_out_pending_highlights_confirm">Toch afmelden</string>
     <string name="yv_sign_out_pending_highlights_explanation">Sommige van je markeringen zijn nog niet opgeslagen en gaan verloren als je uitlogt. Wil je toch uitloggen?</string>

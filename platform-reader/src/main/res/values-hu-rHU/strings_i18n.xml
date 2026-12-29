@@ -3,6 +3,5 @@
 <resources>
     <string name="yv_font_selected_check">Kiválasztott betűtípus pipa</string>
     <string name="yv_intro_chapter_label">Bevezető</string>
-    <string name="yv_reader_menu_font_settings">Betűtípus &amp; beállítások</string>
     <string name="yv_theme_selected">Kiválasztva</string>
 </resources>

@@ -3,6 +3,5 @@
 <resources>
     <string name="yv_font_selected_check">Kvačica za izabrani font</string>
     <string name="yv_intro_chapter_label">Uvod</string>
-    <string name="yv_reader_menu_font_settings">Podešavanja fonta &amp;</string>
     <string name="yv_theme_selected">Izabrano</string>
 </resources>

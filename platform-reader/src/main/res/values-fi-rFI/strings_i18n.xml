@@ -3,6 +3,5 @@
 <resources>
     <string name="yv_font_selected_check">Fontti valittu -merkki</string>
     <string name="yv_intro_chapter_label">Johdanto</string>
-    <string name="yv_reader_menu_font_settings">Fontti &amp; Asetukset</string>
     <string name="yv_theme_selected">Valittu</string>
 </resources>

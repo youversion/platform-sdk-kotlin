@@ -3,6 +3,5 @@
 <resources>
     <string name="yv_font_selected_check">Verifica del carattere selezionato</string>
     <string name="yv_intro_chapter_label">Introduzione</string>
-    <string name="yv_reader_menu_font_settings">Carattere &amp; Impostazioni</string>
     <string name="yv_theme_selected">Selezionato</string>
 </resources>

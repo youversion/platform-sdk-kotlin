@@ -3,6 +3,5 @@
 <resources>
     <string name="yv_font_selected_check">Markering för valt teckensnitt</string>
     <string name="yv_intro_chapter_label">Inledning</string>
-    <string name="yv_reader_menu_font_settings">Teckensnitt &amp; inställningar</string>
     <string name="yv_theme_selected">Vald</string>
 </resources>

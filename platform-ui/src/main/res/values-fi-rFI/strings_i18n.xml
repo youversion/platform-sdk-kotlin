@@ -94,7 +94,6 @@
     <string name="yv_offline_download_tagline">Lue milloin tahansa, missä tahansa – myös offline-tilassa</string>
     <string name="yv_ok">OK</string>
     <string name="yv_passage_unavailable">Tämä kohta ei ole saatavilla valitussa Raamatun versiossa.</string>
-    <string name="yv_placeholder_offline">Yhteydessäsi on ongelmia. Lataa Raamatun versio, kun olet verkossa.</string>
     <string name="yv_placeholder_offline_icon_content_desc">Offline</string>
     <string name="yv_placeholder_version_unavailable_icon_content_desc">Versio ei saatavilla</string>
     <string name="yv_previous_chapter_aria_label">Edellinen luku</string>
@@ -118,7 +117,6 @@
     <string name="yv_sign_in_prompt_paragraph">**%1$s** haluaa yhdistää YouVersion **Bible App** -tiliisi. Tämä sallii heidän nähdä ja olla vuorovaikutuksessa Bible App -toimintasi kanssa. Haluatko jatkaa?</string>
     <string name="yv_sign_in_yes_button">Kyllä, kiitos</string>
     <string name="yv_sign_out">Kirjaudu ulos</string>
-    <string name="yv_sign_out_confirmation_message">Haluatko varmasti kirjautua ulos YouVersionista? Sinun on kirjauduttava uudelleen sisään päästäksesi korostuksiisi.</string>
     <string name="yv_sign_out_explanation">Sinun täytyy kirjautua sisään uudelleen päästäksesi korostuksiisi.</string>
     <string name="yv_sign_out_pending_highlights_confirm">Kirjaudu ulos silti</string>
     <string name="yv_sign_out_pending_highlights_explanation">Joitakin korostuksiasi ei ole vielä tallennettu, ja ne menetetään, jos kirjaudut ulos. Haluatko silti kirjautua ulos?</string>

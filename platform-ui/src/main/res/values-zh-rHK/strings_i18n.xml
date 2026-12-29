@@ -98,7 +98,6 @@
     <string name="yv_offline_download_tagline">隨時隨地閱讀——即使離線也可以</string>
     <string name="yv_ok">確定</string>
     <string name="yv_passage_unavailable">此段落在所選的聖經譯本中無法提供。</string>
-    <string name="yv_placeholder_offline">我們的連線出現問題。請在連線到互聯網時下載聖經譯本。</string>
     <string name="yv_placeholder_offline_icon_content_desc">離線</string>
     <string name="yv_placeholder_version_unavailable_icon_content_desc">譯本不可用</string>
     <string name="yv_previous_chapter_aria_label">上一章</string>
@@ -123,7 +122,6 @@
     <string name="yv_sign_in_prompt_paragraph">**%1$s** 想連接你的 YouVersion **聖經軟件** 帳戶。這將允許他們查看你的 聖經軟件 活動並與之互動。你想繼續嗎？</string>
     <string name="yv_sign_in_yes_button">是的，請繼續</string>
     <string name="yv_sign_out">登出</string>
-    <string name="yv_sign_out_confirmation_message">確定要登出YouVersion嗎？您需要重新登入才能查閱您的螢光標記。</string>
     <string name="yv_sign_out_explanation">你需要重新登入才能存取你的亮點記錄。</string>
     <string name="yv_sign_out_pending_highlights_confirm">仍然登出</string>
     <string name="yv_sign_out_pending_highlights_explanation">你部分的重點標記尚未儲存，如果你登出，這些標記將會遺失。你確定仍要登出嗎？</string>

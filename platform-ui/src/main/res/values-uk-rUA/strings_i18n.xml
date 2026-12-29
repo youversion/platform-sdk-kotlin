@@ -98,7 +98,6 @@
     <string name="yv_offline_download_tagline">Читайте будь-коли, будь-де — навіть офлайн</string>
     <string name="yv_ok">OK</string>
     <string name="yv_passage_unavailable">Цей уривок недоступний у вибраному перекладі Біблії.</string>
-    <string name="yv_placeholder_offline">Виникли проблеми з вашим з\'єднанням. Будь ласка, завантажте переклад Біблії, коли будете онлайн.</string>
     <string name="yv_placeholder_offline_icon_content_desc">Офлайн</string>
     <string name="yv_placeholder_version_unavailable_icon_content_desc">Переклад недоступний</string>
     <string name="yv_previous_chapter_aria_label">Попередній розділ</string>
@@ -123,7 +122,6 @@
     <string name="yv_sign_in_prompt_paragraph">**%1$s** хоче підключитися до вашого облікового запису YouVersion **застосунку Біблія**. Це дозволить їм переглядати вашу активність у застосунку Біблія та взаємодіяти з нею. Бажаєте продовжити?</string>
     <string name="yv_sign_in_yes_button">Так, будь ласка</string>
     <string name="yv_sign_out">Вийти</string>
-    <string name="yv_sign_out_confirmation_message">Ви впевнені, що хочете вийти з YouVersion? Щоб отримати доступ до виділених віршів, вам потрібно буде увійти знову.</string>
     <string name="yv_sign_out_explanation">Вам потрібно буде увійти знову, щоб отримати доступ до своїх позначень.</string>
     <string name="yv_sign_out_pending_highlights_confirm">Вийти в будь-якому випадку</string>
     <string name="yv_sign_out_pending_highlights_explanation">Деякі ваші позначення ще не збережено, і вони будуть втрачені, якщо ви вийдете з облікового запису. Ви все одно хочете вийти?</string>

@@ -96,7 +96,6 @@
     <string name="yv_offline_download_tagline">İstediğiniz zaman, istediğiniz yerde —çevrimdışı bile olsa— okuyun</string>
     <string name="yv_ok">Tamam</string>
     <string name="yv_passage_unavailable">Bu pasaj seçilen Kutsal Kitap çeviri sürümünde mevcut değildir.</string>
-    <string name="yv_placeholder_offline">Bağlantınızda sorun yaşıyoruz. Lütfen çevrimiçiyken bir Kutsal Kitap versiyonu indirin.</string>
     <string name="yv_placeholder_offline_icon_content_desc">Çevrimdışı</string>
     <string name="yv_placeholder_version_unavailable_icon_content_desc">Sürüm kullanılamıyor</string>
     <string name="yv_previous_chapter_aria_label">Önceki bölüm</string>
@@ -121,7 +120,6 @@
     <string name="yv_sign_in_prompt_paragraph">**%1$s** YouVersion **Kutsal Kitap uygulaması** hesabınıza bağlanmak istiyor. Bu, uygulamadaki etkinliğinizi görmesine ve etkileşime girmesine olanak tanıyacak. Devam etmek ister misiniz?</string>
     <string name="yv_sign_in_yes_button">Evet, Lütfen</string>
     <string name="yv_sign_out">Çıkış yap</string>
-    <string name="yv_sign_out_confirmation_message">YouVersion\'dan çıkış yapmak istediğinizden emin misiniz? Vurgularınıza erişmek için tekrar giriş yapmanız gerekecek.</string>
     <string name="yv_sign_out_explanation">Vurgularınıza erişmek için tekrar giriş yapmanız gerekecek.</string>
     <string name="yv_sign_out_pending_highlights_confirm">Yine de çıkış yap</string>
     <string name="yv_sign_out_pending_highlights_explanation">Bazı vurgulamalarınız henüz kaydedilmedi ve oturumu kapatırsanız kaybolacaklardır. Yine de oturumu kapatmak istiyor musunuz?</string>

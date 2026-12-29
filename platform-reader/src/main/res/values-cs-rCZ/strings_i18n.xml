@@ -3,6 +3,5 @@
 <resources>
     <string name="yv_font_selected_check">Zaškrtnutí vybraného písma</string>
     <string name="yv_intro_chapter_label">Úvod</string>
-    <string name="yv_reader_menu_font_settings">Písmo &amp; Nastavení</string>
     <string name="yv_theme_selected">Vybráno</string>
 </resources>

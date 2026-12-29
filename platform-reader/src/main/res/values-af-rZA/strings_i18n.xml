@@ -3,6 +3,5 @@
 <resources>
     <string name="yv_font_selected_check">Kontroleer geselekteerde lettertipe</string>
     <string name="yv_intro_chapter_label">Inleiding</string>
-    <string name="yv_reader_menu_font_settings">Lettertipe &amp; instellings</string>
     <string name="yv_theme_selected">Gekies</string>
 </resources>

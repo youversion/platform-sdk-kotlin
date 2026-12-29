@@ -98,7 +98,6 @@
     <string name="yv_offline_download_tagline">Olvasd bármikor, bárhol – akár offline is</string>
     <string name="yv_ok">OK</string>
     <string name="yv_passage_unavailable">Ez a szakasz nem érhető el a kiválasztott Bibliafordításban.</string>
-    <string name="yv_placeholder_offline">Problémánk van a kapcsolattal. Kérjük, tölts le egy bibliafordítást, amikor online vagy.</string>
     <string name="yv_placeholder_offline_icon_content_desc">Offline</string>
     <string name="yv_placeholder_version_unavailable_icon_content_desc">A fordítás nem érhető el</string>
     <string name="yv_previous_chapter_aria_label">Előző fejezet</string>
@@ -123,7 +122,6 @@
     <string name="yv_sign_in_prompt_paragraph">**%1$s** szeretne csatlakozni a YouVersion **Bible App** fiókodhoz. Ez lehetővé teszi számukra, hogy lássák és interakcióba lépjenek a Bible App tevékenységeiddel. Szeretnél folytatni?</string>
     <string name="yv_sign_in_yes_button">Igen, kérem</string>
     <string name="yv_sign_out">Kijelentkezés</string>
-    <string name="yv_sign_out_confirmation_message">Biztosan ki szeretnél jelentkezni a YouVersionből? A kiemeléseid eléréséhez újra be kell majd jelentkezned.</string>
     <string name="yv_sign_out_explanation">Újra be kell jelentkezned a kiemeléseid eléréséhez.</string>
     <string name="yv_sign_out_pending_highlights_confirm">Kijelentkezés mindenképpen</string>
     <string name="yv_sign_out_pending_highlights_explanation">Néhány kiemelésed még nem lett elmentve, és ha kijelentkezel, elvesznek. Biztosan ki szeretnél jelentkezni?</string>

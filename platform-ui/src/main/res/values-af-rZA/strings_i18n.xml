@@ -98,7 +98,6 @@
     <string name="yv_offline_download_tagline">Lees dit enige tyd, enige plek – selfs vanlyn</string>
     <string name="yv_ok">In orde</string>
     <string name="yv_passage_unavailable">Hierdie gedeelte is nie in die gekose Bybelweergawe beskikbaar nie.</string>
-    <string name="yv_placeholder_offline">Ons ondervind probleme met jou verbinding. Laai asseblief \'n Bybelweergawe af wanneer jy aanlyn is.</string>
     <string name="yv_placeholder_offline_icon_content_desc">Vanlyn</string>
     <string name="yv_placeholder_version_unavailable_icon_content_desc">Weergawe nie beskikbaar nie</string>
     <string name="yv_previous_chapter_aria_label">Vorige hoofstuk</string>
@@ -123,7 +122,6 @@
     <string name="yv_sign_in_prompt_paragraph">**%1$s** wil met jou YouVersion **Bible App**-rekening verbind. Dit sal hulle toelaat om jou Bible App-aktiwiteit te sien en die inligting te gebruik. Wil jy voortgaan?</string>
     <string name="yv_sign_in_yes_button">Ja, asseblief</string>
     <string name="yv_sign_out">Teken uit</string>
-    <string name="yv_sign_out_confirmation_message">Is jy seker jy wil by YouVersion uitteken? Jy sal weer moet aanteken om toegang tot jou kleurmerke te kry.</string>
     <string name="yv_sign_out_explanation">Jy sal weer moet aanteken om toegang tot jou kleurmerke te kry.</string>
     <string name="yv_sign_out_pending_highlights_confirm">Teken in elk geval uit</string>
     <string name="yv_sign_out_pending_highlights_explanation">Sommige van jou kleurmerke is nog nie gestoor nie, en hulle sal verlore gaan as jy uitteken Wil jy in elk geval uitteken?</string>
