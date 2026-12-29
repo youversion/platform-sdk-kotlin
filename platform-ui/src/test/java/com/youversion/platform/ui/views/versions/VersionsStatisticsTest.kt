@@ -5,6 +5,7 @@ import android.content.ContextWrapper
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.icu.text.PluralRules
+import android.os.LocaleList
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -12,6 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.core.os.ConfigurationCompat
 import com.youversion.platform.ui.R
 import org.junit.Rule
 import org.junit.Test
@@ -19,6 +21,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.util.Locale
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 @RunWith(RobolectricTestRunner::class)
 class VersionsStatisticsTest {
@@ -59,6 +62,29 @@ class VersionsStatisticsTest {
     @Test
     fun `English text keeps the English digits in a locale with other digits`() {
         assertEquals("1,234 Versions in 5 Languages", statistics(localizedContext("fa").resources, 1234, 5))
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun `resources without a locale format counts for the default locale`() {
+        val base = englishResources
+        val localelessResources =
+            object : Resources(base.assets, base.displayMetrics, base.configuration) {
+                override fun getConfiguration(): Configuration = Configuration().apply { setLocales(LocaleList()) }
+            }
+        assertNull(ConfigurationCompat.getLocales(localelessResources.configuration)[0])
+
+        val defaultLocale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.GERMANY)
+
+            assertEquals(
+                "1.234 Versions in 1.000 Languages",
+                versionsStatisticsText(localelessResources, localelessResources, 1234, 1000),
+            )
+        } finally {
+            Locale.setDefault(defaultLocale)
+        }
     }
 
     // ----- Plurals not translated yet
