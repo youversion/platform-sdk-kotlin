@@ -93,11 +93,13 @@ internal fun ReadAlongOverlayHost(
         derivedStateOf { currentLyricsState().readAlongVerse(chapterReference) }
     }
     val seekCount by remember { derivedStateOf { currentLyricsState().seekCount } }
+    val isDrawerActive by remember { derivedStateOf { currentLyricsState().isDrawerActive } }
     ReadAlongOverlay(
         verse = verse,
         seekCount = seekCount,
         chapterReference = chapterReference,
         isVersionRightToLeft = isVersionRightToLeft,
+        isDrawerActive = isDrawerActive,
         isDrawerExpanded = isDrawerExpanded,
         horizontalMargin = horizontalMargin,
         listState = listState,

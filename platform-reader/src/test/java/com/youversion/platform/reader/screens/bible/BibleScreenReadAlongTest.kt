@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.width
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.youversion.platform.core.audiobibles.models.AudioBibleChapter
 import com.youversion.platform.core.audiobibles.models.AudioBibleTiming
 import com.youversion.platform.core.bibles.domain.BibleChapterRepository
 import com.youversion.platform.core.bibles.domain.BibleIntroRepository
@@ -83,6 +84,7 @@ import java.util.UUID
 import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Each verse is read for one second, so playback at `n * 1_000L` is in verse `n + 1`. */
@@ -775,6 +777,69 @@ class BibleScreenReadAlongTest {
 
             stepToVerse(3)
             assertAtTop(3)
+        }
+
+    /**
+     * Jumps to Genesis 2:40 as a search result does before its sheet closes, with no focused verse, and lets the text
+     * land there while the chapter's audio is still loading. Returns the held audio lookup.
+     */
+    private fun ReaderLyricsFixture.landOnGenesis2Verse40BeforeAudio(): CompletableDeferred<AudioBibleChapter?> {
+        val heldAudio = holdChapter("a", genesis2)
+        readerState.update { it.copy(scrollTargetReference = BibleReference(VERSION_ID, "GEN", 2, 40)) }
+        sync()
+        readerState.update { it.copy(bibleReference = genesis2) }
+        sync()
+
+        verse(40).assertIsDisplayed()
+        bar.assertDoesNotExist()
+        assertNull(readerState.value.scrollTargetReference)
+        assertNull(readerState.value.focusedReference)
+        return heldAudio
+    }
+
+    private fun ReaderLyricsFixture.genesis2Audio(): AudioBibleChapter =
+        audioChapter("a", genesis2, verseTimings(genesis2), durationMilliseconds = 60 * VERSE_MILLIS.toInt())
+
+    @Test
+    fun `a cross-chapter search jump that lands before the audio stays on the result until a seek`() =
+        readAlongTest { lyrics ->
+            val heldAudio = landOnGenesis2Verse40BeforeAudio()
+            val place = verse(40).getUnclippedBoundsInRoot()
+
+            heldAudio.complete(genesis2Audio())
+            sync()
+
+            assertEquals(
+                listOf(BibleReference(VERSION_ID, "GEN", 2, 1)),
+                lyrics.state.value
+                    .readAlongVerse(genesis2)
+                    ?.references,
+            )
+            assertEquals(place, verse(40).getUnclippedBoundsInRoot())
+            verse(1).assertDoesNotExist()
+
+            playTo(2)
+            assertEquals(place, verse(40).getUnclippedBoundsInRoot())
+
+            stepToVerse(3)
+            assertAtTop(3)
+            playTo(30)
+            assertAtTop(30)
+        }
+
+    @Test
+    fun `a new session follows from its first verse although a search jump landed before the last one had audio`() =
+        readAlongTest { lyrics ->
+            val heldAudio = landOnGenesis2Verse40BeforeAudio()
+            lyrics.onAction(ReaderLyricsViewModel.Action.Release)
+            heldAudio.complete(genesis2Audio())
+            sync()
+            verse(40).assertIsDisplayed()
+
+            lyrics.onAction(ReaderLyricsViewModel.Action.Open)
+            sync()
+
+            assertAtTop(1)
         }
 
     @Test

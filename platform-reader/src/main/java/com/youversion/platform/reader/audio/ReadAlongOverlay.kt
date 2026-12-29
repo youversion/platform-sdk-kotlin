@@ -52,11 +52,16 @@ private val BarShape = RoundedCornerShape(1.5.dp)
  * tappable. The bar follows the list as it scrolls and glides from one verse to the next. With Reduce Motion on, the
  * bar and the list jump instead. [ReadAlongScrollPolicy] decides when the list scrolls.
  *
+ * A jump to a verse of the chapter stops the list following the narration. When the chapter's audio is still loading,
+ * the jump is remembered until the audio arrives, because by then the reader may have landed and cleared
+ * [externalScrollTarget]. Another chapter or the end of the audio session forgets it.
+ *
  * @param verse The verse to mark, or `null` to mark none, which also ends the current session's scrolling.
  * @param seekCount How many times the listener has moved playback, as `ReaderLyricsViewModel.State.seekCount`.
  * @param chapterReference The chapter [listState] shows. Another chapter starts a new session.
  * @param isVersionRightToLeft Whether the Bible version reads right to left, which puts the bar on the right whatever
  *     the device's own direction is.
+ * @param isDrawerActive Whether the audio drawer has a session, including while its audio is loading.
  * @param isDrawerExpanded Whether the audio drawer takes up room below the text.
  * @param horizontalMargin The list's margin on each side of the text.
  * @param leadingItemCount How many items [listState] has before the chapter's own.
@@ -73,6 +78,7 @@ internal fun ReadAlongOverlay(
     seekCount: Int,
     chapterReference: BibleReference,
     isVersionRightToLeft: Boolean,
+    isDrawerActive: Boolean,
     isDrawerExpanded: Boolean,
     horizontalMargin: Dp,
     listState: LazyListState,
@@ -99,15 +105,18 @@ internal fun ReadAlongOverlay(
     val isCurrentScrollPending by rememberUpdatedState(isScrollPending)
     val currentExternalScrollTarget by rememberUpdatedState(externalScrollTarget)
     val isCurrentExternalFocus by rememberUpdatedState(hasExternalFocus)
+    var hasPendingChapterJump by remember(target, chapterReference, isDrawerActive) { mutableStateOf(false) }
 
     LaunchedEffect(bar, verse) { bar.moveTo(verse, isAnimated = !isReducedMotion) }
 
     LaunchedEffect(target, chapterReference, verse != null) {
         scrollPolicy.resetSession()
-        if (currentExternalScrollTarget != null || isCurrentExternalFocus) {
-            scrollPolicy.suspendFollowing()
-        }
         if (verse == null) return@LaunchedEffect
+        val isJumpInProgress = currentExternalScrollTarget?.let { chapterReference.contains(it) } == true
+        if (hasPendingChapterJump || isCurrentExternalFocus || isJumpInProgress) {
+            scrollPolicy.suspendFollowing()
+            hasPendingChapterJump = false
+        }
         target.follow(scrollPolicy, isAnimated = { !isCurrentReducedMotion }) {
             target.sample(
                 currentVerse,
@@ -119,14 +128,13 @@ internal fun ReadAlongOverlay(
         }
     }
 
-    LaunchedEffect(externalScrollTarget, chapterReference, verse != null) {
-        val targetReference = externalScrollTarget ?: return@LaunchedEffect
-        if (verse == null) return@LaunchedEffect
-        val isSameChapter =
-            targetReference.versionId == chapterReference.versionId &&
-                targetReference.bookUSFM == chapterReference.bookUSFM &&
-                targetReference.chapter == chapterReference.chapter
-        if (isSameChapter) scrollPolicy.onExternalScroll()
+    LaunchedEffect(target, externalScrollTarget, chapterReference, isDrawerActive, verse != null) {
+        if (externalScrollTarget == null || !chapterReference.contains(externalScrollTarget)) return@LaunchedEffect
+        if (verse == null) {
+            hasPendingChapterJump = true
+        } else {
+            scrollPolicy.onExternalScroll()
+        }
     }
 
     if (verse == null) return
