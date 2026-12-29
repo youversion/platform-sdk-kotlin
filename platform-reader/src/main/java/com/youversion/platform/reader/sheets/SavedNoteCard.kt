@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -89,8 +90,9 @@ private val noteTimeRegex =
  * A saved note on its passage [referenceTitle]: its title with the passage in bold, its visibility, its text, and its
  * color and age, a footer left out when it has neither a color nor a readable time. When [isInteractive], tapping it
  * calls [onClick] to edit it, shrinking slightly while pressed, or only dimming when animations are off, and its
- * accessibility action calls [onDelete]; otherwise it can only be read. [isEnabled] is false while the sheet is busy,
- * while the view the card is in is being left, and while the card leaves the list. [isInitiallyExpanded] and
+ * accessibility action calls [onDelete]; otherwise it can only be read. It is outlined, at the same size, while it has
+ * keyboard or D-pad focus itself, not while its More button does. [isEnabled] is false while the sheet is busy, while
+ * the view the card is in is being left, and while the card leaves the list. [isInitiallyExpanded] and
  * [onExpandedChange] are its [SavedNoteText]'s.
  */
 @Composable
@@ -110,6 +112,7 @@ internal fun SavedNoteCard(
     val readerColorScheme = MaterialTheme.readerColorScheme
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val isFocused by interactionSource.collectIsFocusedAsState()
     val isReducedMotion = rememberIsReducedMotion()
     val pressFraction by animateFloatAsState(
         targetValue = if (isPressed) 1f else 0f,
@@ -132,6 +135,8 @@ internal fun SavedNoteCard(
                         ),
                 ).background(MaterialTheme.colorScheme.background, shape)
         }
+    val focusModifier =
+        if (isFocused) Modifier.border(2.dp, MaterialTheme.colorScheme.onBackground, shape) else Modifier
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier =
@@ -147,6 +152,7 @@ internal fun SavedNoteCard(
                         scaleY = scale
                     }
                 }.then(surfaceModifier)
+                .then(focusModifier)
                 .clip(shape)
                 .then(
                     if (isInteractive) {
