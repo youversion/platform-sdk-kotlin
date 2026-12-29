@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -46,9 +47,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.coerceAtLeast
+import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.youversion.platform.ui.theme.readerColorScheme
 import kotlinx.coroutines.CoroutineScope
@@ -69,6 +76,7 @@ private val RowSpring = spring<Float>(dampingRatio = 0.859f, stiffness = 247f)
 private val ButtonSpring = spring<Float>(dampingRatio = 0.7f, stiffness = 400f)
 private val DeleteButtonSize = 50.dp
 private val DeleteLabelGap = 4.dp
+private val DeleteLabelLineHeight = 16.sp
 
 /**
  * The row's offset in dp while dragging, from the offset [start] where the drag began and the drag's [translation].
@@ -135,10 +143,51 @@ internal fun swipeActionScale(travel: Float): Float {
 internal fun swipeActionShift(travel: Float): Float = max(0f, (travel - SWIPE_ACTION_WIDTH) / 2f)
 
 /**
- * [content] that slides toward the reading start when swiped, revealing a round Delete button, centered on the row,
- * over [label] in the space it leaves; the label hangs below the button without adding to the row's height. Released,
- * it settles open or closed as [swipeRestOffset] decides, and stays open, through the delete confirmation, until the
- * row is tapped, which only closes it, or [isKeptOpen] turns false, as it does when another row is swiped, the list
+ * The center of the Delete button in a row [rowHeight] tall that shows from [visibleTop] to [visibleBottom]: the middle
+ * of the part that shows, moved up where the label below it, [labelHeight] tall, would leave the row. Showing the
+ * button comes before keeping the label in the row, and the button leaves the row only when the row is shorter than it.
+ */
+internal fun swipeActionCenter(
+    rowHeight: Dp,
+    visibleTop: Dp,
+    visibleBottom: Dp,
+    labelHeight: Dp,
+): Dp {
+    val rowCenter = rowHeight / 2
+    val buttonRadius = DeleteButtonSize / 2
+    return ((visibleTop + visibleBottom) / 2)
+        .coerceAtMost(max(rowCenter, rowHeight - buttonRadius - DeleteLabelGap - labelHeight))
+        .coerceAtLeast(visibleTop + buttonRadius)
+        .coerceIn(min(rowCenter, buttonRadius), max(rowCenter, rowHeight - buttonRadius))
+}
+
+/**
+ * Moves the Delete button from the center of its row to its [swipeActionCenter] in the part of the row that the list
+ * and the window show, placing it again, without recomposing, as that part changes.
+ */
+private fun Modifier.centeredOnVisiblePart(): Modifier =
+    layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, placeable.height) {
+            val visibleBounds = coordinates?.let { it.localBoundingBoxOf(it.findRootCoordinates()) }
+            val rowHeight = placeable.height.toDp()
+            val center =
+                swipeActionCenter(
+                    rowHeight = rowHeight,
+                    visibleTop = max(0.dp, visibleBounds?.top?.toDp() ?: 0.dp),
+                    visibleBottom = min(rowHeight, visibleBounds?.bottom?.toDp() ?: rowHeight),
+                    labelHeight = DeleteLabelLineHeight.toDp(),
+                )
+            placeable.place(0, (center - rowHeight / 2).roundToPx())
+        }
+    }
+
+/**
+ * [content] that slides toward the reading start when swiped, revealing a round Delete button over [label] in the
+ * space it leaves. The button is centered on the part of the row that shows, so it stays in reach on a row taller than
+ * the screen, as [swipeActionCenter] places it; the label hangs below it without adding to the row's height. Released,
+ * the row settles open or closed as [swipeRestOffset] decides, and stays open, through the delete confirmation, until
+ * it is tapped, which only closes it, or [isKeptOpen] turns false, as it does when another row is swiped, the list
  * scrolls or the confirmation is cancelled. A drag during which [isKeptOpen] or [isEnabled] turns false settles
  * closed, and a change of layout direction closes the row at once. [onSwipeStart] reports each new swipe, and the
  * button calls [onDelete]. Both work only while [isEnabled]. The button is hidden from accessibility services, which
@@ -167,7 +216,10 @@ internal fun SwipeToDeleteRow(
     val buttonAlpha by animateFloatAsState(min(targetScale, 1f), ButtonSpring, label = "swipe_delete_alpha")
     val dragState = rememberDraggableState { delta -> row.drag(delta / density) }
     Box(modifier = modifier) {
-        Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.matchParentSize()) {
+        Box(
+            contentAlignment = Alignment.CenterEnd,
+            modifier = Modifier.matchParentSize().centeredOnVisiblePart(),
+        ) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier =
@@ -204,7 +256,7 @@ internal fun SwipeToDeleteRow(
                         TextStyle(
                             color = MaterialTheme.readerColorScheme.readerTextMutedColor,
                             fontSize = 12.sp,
-                            lineHeight = 16.sp,
+                            lineHeight = DeleteLabelLineHeight,
                             textAlign = TextAlign.Center,
                         ),
                     maxLines = 1,

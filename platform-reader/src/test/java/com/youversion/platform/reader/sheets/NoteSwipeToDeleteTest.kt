@@ -1,7 +1,10 @@
 package com.youversion.platform.reader.sheets
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class NoteSwipeToDeleteTest {
     @Test
@@ -65,5 +68,63 @@ class NoteSwipeToDeleteTest {
         assertEquals(0f, swipeActionShift(50f))
         assertEquals(0f, swipeActionShift(70f))
         assertEquals(10f, swipeActionShift(90f))
+    }
+
+    private fun assertActionCenter(
+        expected: Dp,
+        rowHeight: Dp,
+        visible: Pair<Dp, Dp>,
+    ) {
+        val center = swipeActionCenter(rowHeight, visible.first, visible.second, labelHeight = 16.dp)
+
+        assertEquals(expected.value, center.value, absoluteTolerance = 0.001f, "$rowHeight row showing $visible")
+    }
+
+    @Test
+    fun `the Delete button is centered on a row that shows whole, however short`() {
+        listOf(30.dp, 50.dp, 60.dp, 80.dp, 100.dp, 1000.dp).forEach { rowHeight ->
+            assertActionCenter(rowHeight / 2, rowHeight, visible = 0.dp to rowHeight)
+        }
+    }
+
+    @Test
+    fun `the Delete button is centered on the part of a cut-off row that shows`() {
+        assertActionCenter(150.dp, rowHeight = 1000.dp, visible = 0.dp to 300.dp)
+        assertActionCenter(550.dp, rowHeight = 1000.dp, visible = 400.dp to 700.dp)
+        assertActionCenter(850.dp, rowHeight = 1000.dp, visible = 700.dp to 1000.dp)
+    }
+
+    @Test
+    fun `at a row's end its Delete button moves up to keep the label in the row, but not out of sight`() {
+        assertActionCenter(955.dp, rowHeight = 1000.dp, visible = 920.dp to 1000.dp)
+        assertActionCenter(965.dp, rowHeight = 1000.dp, visible = 940.dp to 1000.dp)
+    }
+
+    @Test
+    fun `the Delete button stays in its row when too little of the row shows for it, or none`() {
+        assertActionCenter(25.dp, rowHeight = 1000.dp, visible = 0.dp to 10.dp)
+        assertActionCenter(975.dp, rowHeight = 1000.dp, visible = 990.dp to 1000.dp)
+        assertActionCenter(975.dp, rowHeight = 1000.dp, visible = 1200.dp to 1000.dp)
+        assertActionCenter(25.dp, rowHeight = 1000.dp, visible = 0.dp to (-200).dp)
+        assertActionCenter(15.dp, rowHeight = 30.dp, visible = 20.dp to 30.dp)
+    }
+
+    @Test
+    fun `the Delete button does not jump as a row scrolls out of sight and back`() {
+        listOf(30.dp, 60.dp, 80.dp, 100.dp, 300.dp, 1000.dp).forEach { rowHeight ->
+            val centers =
+                (-300..rowHeight.value.toInt()).map { viewportTop ->
+                    swipeActionCenter(
+                        rowHeight,
+                        visibleTop = maxOf(viewportTop.dp, 0.dp),
+                        visibleBottom = minOf(viewportTop.dp + 300.dp, rowHeight),
+                        labelHeight = 16.dp,
+                    )
+                }
+            assertTrue(
+                centers.zipWithNext().all { (a, b) -> b >= a && b - a <= 1.dp },
+                "$rowHeight row: $centers",
+            )
+        }
     }
 }

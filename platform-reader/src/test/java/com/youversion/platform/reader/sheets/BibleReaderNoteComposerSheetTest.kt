@@ -3200,6 +3200,53 @@ class BibleReaderNoteComposerSheetTest {
         assertTrue(titleTop() < restingTitleTop - 1f, "the header stayed at $restingTitleTop")
     }
 
+    private fun assertDeleteReachableOnTallNote(scrollFraction: Float) {
+        val note = savedNote.withContent((1..60).joinToString("\n") { "Long $it" })
+        draft = draft?.copy(savedNotes = listOf(note), isSavedNotesOnly = true)
+        renderComposer()
+        composeTestRule.onNodeWithText("More").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        val range = scrollRangeAround("saved_note_card")
+        val scrollTarget = range.maxValue() * scrollFraction
+        composeTestRule
+            .onNode(
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and
+                    hasAnyDescendant(hasTestTag("saved_note_card")),
+            ).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, scrollTarget - range.value()) }
+        composeTestRule.waitForIdle()
+        val cardNode = composeTestRule.onNodeWithTag("saved_note_card")
+        val visible = cardNode.fetchSemanticsNode().boundsInRoot
+        val card = unclippedBounds(cardNode)
+        assertTrue(card.height > dp(400f), "the note is taller than the screen: $card")
+        cardNode.performTouchInput { swipeLeft() }
+
+        val button = unclippedBounds(composeTestRule.onNodeWithTag("saved_note_delete_action"))
+        assertTrue(button.top >= visible.top && button.bottom <= visible.bottom, "$button is not within $visible")
+        composeTestRule.onNodeWithTag("saved_note_delete_action").performClick()
+        composeTestRule.onNodeWithText("Delete saved note?").assertIsDisplayed()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w320dp-h400dp")
+    fun `Delete shows on an expanded note taller than the screen swiped open at its top`() {
+        assertDeleteReachableOnTallNote(scrollFraction = 0f)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w320dp-h400dp")
+    fun `Delete shows on an expanded note taller than the screen swiped open part way down`() {
+        assertDeleteReachableOnTallNote(scrollFraction = 0.3f)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w320dp-h400dp")
+    fun `Delete shows on an expanded note taller than the screen swiped open at its bottom`() {
+        assertDeleteReachableOnTallNote(scrollFraction = 1f)
+    }
+
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `Delete's label stays within the gap below the last saved note`() {
@@ -3222,7 +3269,7 @@ class BibleReaderNoteComposerSheetTest {
             Note("n1", null, "Loved the world", null, savedNote.references, null, null, NoteStatus.PRIVATE, null, null)
         draft = draft?.copy(savedNotes = listOf(note), isSavedNotesOnly = true)
         renderComposer()
-        composeTestRule.onNodeWithTag("saved_note_card").performTouchInput { swipeLeft() }
+        composeTestRule.onNodeWithTag("saved_note_card").performScrollTo().performTouchInput { swipeLeft() }
 
         val card = unclippedBounds(composeTestRule.onNodeWithTag("saved_note_card"))
         val button = unclippedBounds(composeTestRule.onNodeWithTag("saved_note_delete_action"))
