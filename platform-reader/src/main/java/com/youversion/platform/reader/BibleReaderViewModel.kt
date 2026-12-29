@@ -109,8 +109,7 @@ internal class BibleReaderViewModel(
 
     /**
      * A note the reader started that waits on signing in for the notes permission. Held in memory only, so it survives
-     * the reader being recreated but not the process ending while the browser is open. A new note has no text yet, so
-     * tapping Save again is all that is lost, but an edit held from Save loses its unsaved changes.
+     * the reader being recreated, but is lost, with any unsaved text, if the process ends while the browser is open.
      */
     private var pendingNoteDraft: NoteDraft? = null
     private var noteMutationJob: Job? = null
