@@ -3,6 +3,7 @@ package com.youversion.platform.reader.screens.bible
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -38,6 +39,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -511,6 +513,41 @@ class BibleScreenLyricsTest {
             assertTrue(transport.isAudible)
             assertEquals(listOf(genesis1), transport.plays.map { it.reference })
         }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land")
+    fun `on a short screen with a host bottom bar the drawer leaves room for the text and the bottom toolbar`() =
+        drawerTest(bottomBar = { Text("Host bar") }) { lyrics ->
+            composeTestRule.onNodeWithText("Host bar").assertIsDisplayed()
+            val text = composeTestRule.onNode(hasScrollToIndexAction())
+            val drawerBounds = drawer.assertIsDisplayed().getBoundsInRoot()
+            val textBounds = text.assertIsDisplayed().getBoundsInRoot()
+            val toolbar = composeTestRule.onNode(hasText("GEN 1") and hasClickAction()).assertIsDisplayed()
+            val toolbarBounds = toolbar.getBoundsInRoot()
+            assertTrue(textBounds.height >= 64.dp, "the text is ${textBounds.height} high")
+            assertTrue(drawerBounds.height >= 64.dp, "the drawer is ${drawerBounds.height} high")
+            assertTrue(textBounds.bottom <= drawerBounds.top)
+            assertTrue(drawerBounds.bottom <= toolbarBounds.top)
+
+            drawerControl("Collapse audio controls").performScrollTo().performClick()
+            sync()
+
+            drawer.assertDoesNotExist()
+            assertTrue(lyrics.state.value.isDrawerCollapsed)
+            assertTrue(transport.isAudible)
+            assertEquals(toolbar.getBoundsInRoot().height, toolbarBounds.height)
+        }
+
+    @Test
+    fun `maxAudioDrawerHeight leaves the toolbar whole and the text its minimum, or half when height is short`() {
+        assertEquals(522.dp, maxAudioDrawerHeight(650.dp))
+        assertEquals(88.dp, maxAudioDrawerHeight(216.dp))
+        assertEquals(72.dp, maxAudioDrawerHeight(200.dp))
+        assertEquals(50.dp, maxAudioDrawerHeight(156.dp))
+        assertEquals(0.dp, maxAudioDrawerHeight(56.dp))
+        assertEquals(0.dp, maxAudioDrawerHeight(40.dp))
+        assertEquals(0.dp, maxAudioDrawerHeight(0.dp))
+    }
 
     @Test
     fun `scrolling the text keeps the drawer open, the toolbars in place, and playback as it was`() =

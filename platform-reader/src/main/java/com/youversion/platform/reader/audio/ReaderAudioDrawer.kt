@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,8 +54,9 @@ private val CollapseSwipeThreshold = 40.dp
  * The reader's audio drawer: the controls for the chapter's audio in a card that sits below the chapter's text.
  *
  * It is not modal, so the text above it keeps scrolling. The close button and a downward swipe on the card both
- * collapse it and leave playback as it is. The scrubber's own drags never collapse it. It draws nothing unless [state]
- * has `isDrawerActive == true`, and the caller decides when a collapsed drawer leaves the screen.
+ * collapse it and leave playback as it is. The scrubber's own drags never collapse it. In less height than its controls
+ * need, the card scrolls, and a swipe collapses it only when it starts with the card scrolled to the top. It draws
+ * nothing unless [state] has `isDrawerActive == true`, and the caller decides when a collapsed drawer leaves the screen.
  */
 @Composable
 internal fun ReaderAudioDrawer(
@@ -67,6 +70,7 @@ internal fun ReaderAudioDrawer(
     val currentOnAction by rememberUpdatedState(onAction)
     var drawerCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var scrubberCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val scrollState = rememberScrollState()
 
     Column(
         modifier =
@@ -81,10 +85,12 @@ internal fun ReaderAudioDrawer(
                 .onGloballyPositioned { drawerCoordinates = it }
                 .pointerInput(Unit) {
                     detectCollapseSwipe(
+                        canCollapse = { scrollState.value == 0 },
                         scrubberBounds = { boundsWithin(drawerCoordinates, scrubberCoordinates) },
                         onCollapse = { currentOnAction(Action.Back) },
                     )
                 }.fillMaxWidth()
+                .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -138,18 +144,21 @@ internal fun shouldCollapseDrawer(
         dragDelta.y > abs(dragDelta.x)
 
 /**
- * Calls [onCollapse] once for each drag that [shouldCollapseDrawer] accepts.
+ * Calls [onCollapse] once for each drag that [shouldCollapseDrawer] accepts, out of those that start while
+ * [canCollapse] returns `true`.
  *
  * It watches the first finger before the drawer's controls do and consumes the movement that collapses the drawer, so a
  * swipe that starts on a button does not also press it.
  */
 private suspend fun PointerInputScope.detectCollapseSwipe(
+    canCollapse: () -> Boolean,
     scrubberBounds: () -> Rect,
     onCollapse: () -> Unit,
 ) {
     val thresholdPx = CollapseSwipeThreshold.toPx()
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (!canCollapse()) return@awaitEachGesture
         val startBounds = scrubberBounds()
         while (true) {
             val change =

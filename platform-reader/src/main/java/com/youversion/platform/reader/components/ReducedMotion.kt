@@ -12,7 +12,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import co.touchlab.kermit.Logger
 
 /** Whether the system's animator duration scale turns animations off. */
 @Composable
@@ -27,29 +26,16 @@ internal fun rememberIsReducedMotion(): Boolean {
                     isReducedMotion = isReducedMotion(resolver)
                 }
             }
-        try {
-            resolver.registerContentObserver(
-                Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
-                false,
-                observer,
-            )
-        } catch (e: RuntimeException) {
-            Logger.w("Could not observe animator duration scale", e)
-        }
-        onDispose {
-            try {
-                resolver.unregisterContentObserver(observer)
-            } catch (_: RuntimeException) {
-            }
-        }
+        resolver.registerContentObserver(
+            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
+            false,
+            observer,
+        )
+        onDispose { resolver.unregisterContentObserver(observer) }
     }
     return isReducedMotion
 }
 
-/** Reads whether [resolver] reports animations turned off. A missing or unreadable scale leaves animations on. */
+/** Reads whether [resolver] reports animations turned off. A scale that is missing or not a number leaves them on. */
 private fun isReducedMotion(resolver: ContentResolver): Boolean =
-    try {
-        Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    } catch (_: RuntimeException) {
-        false
-    }
+    Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f

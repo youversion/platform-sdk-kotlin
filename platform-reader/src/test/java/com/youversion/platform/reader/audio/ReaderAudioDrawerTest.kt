@@ -1,24 +1,36 @@
 package com.youversion.platform.reader.audio
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.youversion.platform.reader.BibleReaderAudioMode
 import com.youversion.platform.reader.audio.ReaderLyricsViewModel.Action
+import com.youversion.platform.reader.screens.bible.ReaderAudioDrawerHost
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -51,12 +63,16 @@ class ReaderAudioDrawerTest {
             fixture.block()
         }
 
-    private fun ReaderLyricsFixture.showDrawer(): ReaderLyricsViewModel {
+    private fun ReaderLyricsFixture.showDrawer(maxHeight: Dp = Dp.Unspecified): ReaderLyricsViewModel {
         val viewModel = viewModel(audioMode = BibleReaderAudioMode.Drawer)
         viewModel.openOn(genesis1)
         composeTestRule.setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
-            ReaderAudioDrawer(state = state, onAction = viewModel::onAction, modifier = Modifier.fillMaxWidth())
+            ReaderAudioDrawer(
+                state = state,
+                onAction = viewModel::onAction,
+                modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight),
+            )
         }
         composeTestRule.waitForIdle()
         assertTrue(viewModel.state.value.isDrawerExpanded)
@@ -175,6 +191,48 @@ class ReaderAudioDrawerTest {
 
             assertTrue(viewModel.state.value.isDrawerExpanded)
             assertTrue(transport.isAudible)
+        }
+
+    @Test
+    fun `a drawer too short for its controls scrolls to them, and collapses only from its top`() =
+        drawerTest {
+            val viewModel = showDrawer(maxHeight = 88.dp)
+            val closeButton = composeTestRule.onNodeWithContentDescription("Collapse audio controls")
+            closeButton.assertIsNotDisplayed()
+
+            closeButton.performScrollTo().assertIsDisplayed()
+            swipeDrawer { dragBy(handle, xDp = 0, yDp = 60) }
+            assertTrue(viewModel.state.value.isDrawerExpanded)
+
+            closeButton.performScrollTo()
+            swipeDrawer { dragBy(handle, xDp = 0, yDp = 300) }
+            composeTestRule.onNodeWithContentDescription("Playback progress").assertIsDisplayed()
+            assertTrue(viewModel.state.value.isDrawerExpanded)
+            swipeDrawer { dragBy(handle, xDp = 0, yDp = 60) }
+            assertTrue(viewModel.state.value.isDrawerCollapsed)
+            assertTrue(transport.isAudible)
+        }
+
+    @Test
+    fun `the drawer host reports the drawer's full height to a parent that asks for its intrinsic height`() =
+        drawerTest {
+            val viewModel = viewModel(audioMode = BibleReaderAudioMode.Drawer)
+            viewModel.openOn(genesis1)
+            composeTestRule.setContent {
+                val state by viewModel.state.collectAsStateWithLifecycle()
+                Column {
+                    Box(modifier = Modifier.testTag("intrinsic").height(IntrinsicSize.Min)) {
+                        ReaderAudioDrawerHost(state = { state }, isVisible = true, onAction = viewModel::onAction)
+                    }
+                    Box(modifier = Modifier.testTag("full")) {
+                        ReaderAudioDrawer(state = state, onAction = viewModel::onAction)
+                    }
+                }
+            }
+
+            val fullHeight = composeTestRule.onNodeWithTag("full").getBoundsInRoot().height
+            assertTrue(fullHeight > 88.dp, "the drawer is $fullHeight high")
+            assertEquals(fullHeight, composeTestRule.onNodeWithTag("intrinsic").getBoundsInRoot().height)
         }
 
     @Test

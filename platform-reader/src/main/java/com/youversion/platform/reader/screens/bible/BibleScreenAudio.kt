@@ -18,8 +18,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.reader.audio.ReadAlongOverlay
 import com.youversion.platform.reader.audio.ReaderAudioDrawer
@@ -30,6 +32,12 @@ import com.youversion.platform.reader.components.PassageSelectionScrollBehavior
 import com.youversion.platform.reader.components.rememberIsReducedMotion
 import com.youversion.platform.ui.views.BibleTextLayoutState
 import kotlinx.coroutines.flow.collect
+
+/** The height of the reader's bottom toolbar, which stays in full below the audio drawer. */
+private val PassageToolbarHeight = 56.dp
+
+/** The height the chapter's text keeps above the audio drawer, as long as the drawer gets at least as much. */
+private val MinimumChapterHeight = 72.dp
 
 /**
  * Shows both toolbars and keeps them there while it is composed. It resets every later offset too, because a drag on the
@@ -117,6 +125,10 @@ internal fun ReadAlongOverlayHost(
  * Slides the audio drawer up from behind the toolbar below it, and back down, as [isVisible] changes. With Reduce Motion
  * on it fades instead. It reads the lyrics state itself, so a position tick recomposes only the drawer and not the
  * chapter's text.
+ *
+ * Place it in a column with the chapter's text, which takes the weight, above the bottom toolbar, so that it is measured
+ * first and [maxAudioDrawerHeight] can limit it to its share of the whole column. Where the height is unbounded, as when a
+ * parent asks for its intrinsic height, there is nothing to share and no limit applies.
  */
 @Composable
 internal fun ReaderAudioDrawerHost(
@@ -127,11 +139,35 @@ internal fun ReaderAudioDrawerHost(
     val isReducedMotion = rememberIsReducedMotion()
     AnimatedVisibility(
         visible = isVisible,
+        modifier =
+            Modifier.layout { measurable, constraints ->
+                val childConstraints =
+                    if (constraints.hasBoundedHeight) {
+                        val maxHeight = maxAudioDrawerHeight(constraints.maxHeight.toDp()).roundToPx()
+                        constraints.copy(maxHeight = maxHeight.coerceIn(constraints.minHeight, constraints.maxHeight))
+                    } else {
+                        constraints
+                    }
+                val placeable = measurable.measure(childConstraints)
+                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+            },
         enter = if (isReducedMotion) fadeIn() else expandVertically(expandFrom = Alignment.Top),
         exit = if (isReducedMotion) fadeOut() else shrinkVertically(shrinkTowards = Alignment.Top),
     ) {
         ReaderAudioDrawer(state = state(), onAction = onAction)
     }
+}
+
+/**
+ * The most height the audio drawer may take of [readerHeight], the height the chapter's text, the drawer, and the bottom
+ * toolbar share.
+ *
+ * The toolbar keeps its full height and the text keeps [MinimumChapterHeight]. When that would leave the drawer less
+ * than the text, the two split what the toolbar leaves.
+ */
+internal fun maxAudioDrawerHeight(readerHeight: Dp): Dp {
+    val sharedHeight = (readerHeight - PassageToolbarHeight).coerceAtLeast(0.dp)
+    return maxOf(sharedHeight / 2, sharedHeight - MinimumChapterHeight)
 }
 
 /** Shows Lyrics over the reader. Reads the lyrics state itself so a position tick stays inside Lyrics. */
