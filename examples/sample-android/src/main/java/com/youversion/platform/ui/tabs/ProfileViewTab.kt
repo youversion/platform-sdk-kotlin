@@ -87,7 +87,8 @@ fun ProfileViewTab(
             grantedPermissionValues = config?.grantedPermissionValues.orEmpty(),
         )
     val scope = rememberCoroutineScope()
-    var dataExchangeStatusText by remember(state.isSignedIn, config?.accessToken, config?.idToken) {
+    val sessionId = remember(config) { YouVersionApi.currentSessionId }
+    var dataExchangeStatusText by remember(state.isSignedIn, sessionId) {
         mutableStateOf<String?>(null)
     }
     val requestDataExchange = rememberDataExchangeWithPermissionValues()
