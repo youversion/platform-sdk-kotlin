@@ -9,7 +9,6 @@
     <ID>ModifierMissing:BibleReaderViewTab.kt:@Composable fun BibleReaderViewTab</ID>
     <ID>ModifierMissing:ExamplesViewTab.kt:@Composable fun ExamplesViewTab</ID>
     <ID>ModifierMissing:NavigateExample.kt:@Composable fun NavigateExample</ID>
-    <ID>ModifierMissing:ProfileViewTab.kt:@Composable fun ProfileViewTab</ID>
     <ID>ModifierMissing:SampleBottomBar.kt:@Composable fun SampleBottomBar</ID>
     <ID>ModifierMissing:VerseMarkersExample.kt:@Composable fun VerseMarkersExample</ID>
     <ID>ModifierMissing:VotdExample.kt:@Composable fun VotdExample</ID>
@@ -34,7 +33,6 @@
     <ID>UndocumentedPublicClass:SampleDestination.kt:SampleDestination$VerseMarkers : SampleDestination</ID>
     <ID>UndocumentedPublicClass:SampleDestination.kt:SampleDestination$Votd : SampleDestination</ID>
     <ID>UndocumentedPublicFunction:App.kt:@Composable fun App</ID>
-    <ID>UndocumentedPublicFunction:ProfileViewTab.kt:@Composable fun ProfileViewTab</ID>
     <ID>UndocumentedPublicFunction:Theme.kt:@Composable fun YouVersionPlatformTheme</ID>
     <ID>UndocumentedPublicProperty:Color.kt:val Pink40 = Color(0xFF7D5260)</ID>
     <ID>UndocumentedPublicProperty:Color.kt:val Pink80 = Color(0xFFEFB8C8)</ID>
@@ -50,6 +48,5 @@
     <ID>UndocumentedPublicProperty:Type.kt:// Variable font example val CormorantGaramond = if (Build.VERSION.SDK_INT &gt;= Build.VERSION_CODES.O) { FontFamily( Font( resId = R.font.cormorant_garamond_variable, weight = FontWeight.Normal, style = FontStyle.Normal, ), Font( resId = R.font.cormorant_garamond_variable_italic, weight = FontWeight.Normal, style = FontStyle.Italic, ), ) } else { // Fallback FontFamily.Default }</ID>
     <ID>ViewModelForwarding:ContentViewTab.kt:ContentImages( viewModel = viewModel, query = imageQuery, onQueryChange = { imageQuery = it }, gridState = imagesGridState, onImageClick = onImageClick, )</ID>
     <ID>ViewModelInjection:ContentVideoDetail.kt:val playback = viewModel { ContentVideoPlayerViewModel(application, createSavedStateHandle(), video.playbackSources) }</ID>
-    <ID>ViewModelInjection:ProfileViewTab.kt:val signInViewModel = viewModel&lt;SignInViewModel&gt;()</ID>
   </CurrentIssues>
 </SmellBaseline>
