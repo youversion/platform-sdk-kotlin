@@ -12,17 +12,24 @@ import kotlin.time.Duration.Companion.minutes
 internal val sleepTimerOptions: List<Duration> =
     listOf(5.minutes, 10.minutes, 15.minutes, 30.minutes, 1.hours, 2.hours)
 
-/** The chapter or book intro the reader is showing, with its loaded [version]. */
+/**
+ * The chapter or book intro the reader is showing, with its loaded [version].
+ *
+ * @property isNavigationPending Whether the reader was asked to move and still shows the passage it is leaving, as
+ *     while another version loads.
+ */
 internal data class ReaderPassage(
     val reference: BibleReference?,
     val version: BibleVersion?,
+    val isNavigationPending: Boolean = false,
 )
 
 /**
  * Connects Lyrics to the reader's current passage and lets Lyrics ask the reader to show another chapter.
  *
- * [openChapter] must cancel any superseded in-flight chapter request so only the latest requested chapter reaches
- * [passages], and must eventually cause [passages] to emit that destination.
+ * [openChapter] must cancel any navigation still in flight, so only the latest destination reaches [passages]. Until
+ * the reader shows that destination, [passages] must mark what it emits as [ReaderPassage.isNavigationPending]. A passage
+ * without that mark is where the reader settled, which is another passage when a later navigation replaced this one.
  */
 internal class ReaderPassageHost(
     val passages: Flow<ReaderPassage>,
@@ -124,10 +131,16 @@ internal sealed interface Media {
         val intent: TransportIntent,
     ) : Media
 
-    /** [recording], found by load [generation], plays the chapter. */
+    /**
+     * [recording], found by load [generation], plays the chapter.
+     *
+     * @property isAwaitingNavigation Whether [recording] played to its end while the reader was moving elsewhere, and
+     *     the listener still expects audio once the reader settles.
+     */
     data class Ready(
         val generation: Long,
         val recording: BibleAudioChapterRecording,
+        val isAwaitingNavigation: Boolean = false,
     ) : Media
 
     /** Looking up the chapter's recordings failed; Play retries the lookup. */

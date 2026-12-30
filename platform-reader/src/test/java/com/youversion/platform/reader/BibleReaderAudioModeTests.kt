@@ -36,6 +36,7 @@ import com.youversion.platform.core.bibles.domain.BibleChapterRepository
 import com.youversion.platform.core.bibles.domain.BibleIntroRepository
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.bibles.domain.BibleVersionRepository
+import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.core.di.PlatformKoinGraph
 import com.youversion.platform.core.domain.Storage
 import com.youversion.platform.core.highlights.domain.BibleHighlightsRepository
@@ -52,6 +53,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -79,6 +81,13 @@ class BibleReaderAudioModeTests {
 
     private var chapterHtml = """<div><div class="p"><span class="yv-v" v="1"></span>In the beginning</div></div>"""
     private var verseCount = 0
+
+    private val bibleVersionRepository =
+        mockk<BibleVersionRepository>(relaxed = true) {
+            coEvery { version(any()) } returns testVersion
+            coEvery { permittedVersionsListing() } returns listOf(testVersion)
+            coEvery { fullVersions(any()) } returns listOf(testVersion)
+        }
 
     private val catalog = PaginatedResponse(data = listOf(audioBible("a"), audioBible("b")), nextPageToken = null)
 
@@ -109,13 +118,7 @@ class BibleReaderAudioModeTests {
                 module {
                     single<Context> { ApplicationProvider.getApplicationContext() }
                     single<Storage> { InMemoryStorage() }
-                    single {
-                        mockk<BibleVersionRepository>(relaxed = true) {
-                            coEvery { version(any()) } returns testVersion
-                            coEvery { permittedVersionsListing() } returns listOf(testVersion)
-                            coEvery { fullVersions(any()) } returns listOf(testVersion)
-                        }
-                    }
+                    single { bibleVersionRepository }
                     single {
                         mockk<BibleChapterRepository>(relaxed = true) {
                             coEvery { chapter(any()) } answers { chapterHtml }
@@ -305,6 +308,52 @@ class BibleReaderAudioModeTests {
             assertDrawerOpen()
             assertTrue(transport.isAudible)
             assertEquals(1, transport.plays.size)
+        } finally {
+            unmockkObject(YouVersionApi)
+        }
+    }
+
+    @Test
+    fun `a version chosen in Versions plays although the chapter ends before that version loads`() {
+        val otherVersion =
+            BibleVersion(
+                id = genesis1.versionId + 1,
+                abbreviation = "ESV",
+                title = "Other version",
+                books = testVersion.books,
+            )
+        val otherVersionResponse = CompletableDeferred<BibleVersion>()
+        coEvery { bibleVersionRepository.version(otherVersion.id) } coAnswers { otherVersionResponse.await() }
+        coEvery { bibleVersionRepository.permittedVersionsListing() } returns listOf(testVersion, otherVersion)
+        coEvery { bibleVersionRepository.fullVersions(any()) } returns listOf(testVersion, otherVersion)
+        coEvery {
+            audioBiblesApi.audioBibles(versionId = otherVersion.id, pageSize = any(), pageToken = null)
+        } returns PaginatedResponse(data = listOf(audioBible("c", versionId = otherVersion.id)), nextPageToken = null)
+        mockkObject(YouVersionApi)
+        coEvery { YouVersionApi.hasValidToken() } returns true
+        try {
+            play(reader(BibleReaderAudioMode.Drawer))
+            composeTestRule.onNodeWithText("NIV").performClick()
+            composeTestRule.onNodeWithText("Other version").performClick()
+            composeTestRule.waitForIdle()
+
+            composeTestRule.runOnIdle { transport.complete() }
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithText("GEN 1").assertIsDisplayed()
+            composeTestRule.onNodeWithText("NIV").assertIsDisplayed()
+            assertEquals(listOf(genesis1), transport.plays.map { it.reference })
+
+            composeTestRule.runOnIdle { otherVersionResponse.complete(otherVersion) }
+            composeTestRule.waitUntil(timeoutMillis = 5_000) { composeTestRule.runOnIdle { transport.plays.size > 1 } }
+
+            composeTestRule.onNodeWithText("GEN 1").assertIsDisplayed()
+            composeTestRule.onNodeWithText("ESV").assertIsDisplayed()
+            assertEquals(
+                listOf(genesis1, genesis1.withVersionId(otherVersion.id)),
+                transport.plays.map { it.reference },
+            )
+            assertTrue(transport.isAudible)
         } finally {
             unmockkObject(YouVersionApi)
         }

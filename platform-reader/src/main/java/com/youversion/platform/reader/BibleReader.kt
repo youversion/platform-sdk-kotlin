@@ -243,7 +243,10 @@ private fun BibleReaderContent(
                     BibleAudioTransport.current(context),
                     audioBibleSelection,
                     ReaderPassageHost(
-                        passages = bibleReaderViewModel.state.map { ReaderPassage(it.audioReference, it.bibleVersion) },
+                        passages =
+                            bibleReaderViewModel.state.map {
+                                ReaderPassage(it.audioReference, it.bibleVersion, it.isNavigationPending)
+                            },
                         openChapter = { reference ->
                             bibleReaderViewModel.onAction(BibleReaderViewModel.Action.SelectReference(reference))
                         },

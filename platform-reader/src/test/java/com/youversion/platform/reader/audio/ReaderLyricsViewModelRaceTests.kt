@@ -1,5 +1,6 @@
 package com.youversion.platform.reader.audio
 
+import com.youversion.platform.reader.BibleReaderAudioMode
 import com.youversion.platform.reader.audio.ReaderLyricsViewModel.Action
 import io.mockk.coVerify
 import kotlinx.coroutines.Dispatchers
@@ -78,6 +79,22 @@ class ReaderLyricsViewModelRaceTests {
         }
 
     @Test
+    fun `a chapter step does not fetch audio while the reader still reports the chapter as pending`() =
+        lyricsTest {
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
+
+            viewModel.showInReader(genesis2, isNavigationPending = true)
+
+            coVerify(exactly = 0) { api.chapter("a", "GEN", "2") }
+            assertEquals(listOf(genesis1), transport.plays.map { it.reference })
+            viewModel.showInReader(genesis2)
+            coVerify(exactly = 1) { api.chapter("a", "GEN", "2") }
+            assertEquals(listOf(genesis1, genesis2), transport.plays.map { it.reference })
+        }
+
+    @Test
     fun `a held response for an older chapter does not start or replace the current one, A to B to A`() =
         lyricsTest {
             val heldB = holdChapter("a", genesis2)
@@ -129,13 +146,45 @@ class ReaderLyricsViewModelRaceTests {
             viewModel.onAction(Action.GoToAdjacentChapter(isNext = false))
             assertEquals(listOf(genesis2, exodus1, genesis2), requestedChapters)
 
-            viewModel.showInReader(exodus1)
+            viewModel.showInReader(exodus1, isNavigationPending = true)
             assertEquals(genesis2, viewModel.active.reference)
 
             viewModel.showInReader(genesis2)
 
             assertEquals(genesis2, viewModel.active.reference)
             assertIs<Media.Ready>(viewModel.active.media)
+        }
+
+    @Test
+    fun `a drawer whose chapter step the reader replaced follows the passage the reader settles on`() =
+        lyricsTest {
+            listOf(exodus1, genesis1).forEach { settled ->
+                val viewModel = viewModel(audioMode = BibleReaderAudioMode.Drawer)
+                viewModel.openOn(genesis1)
+                viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
+                viewModel.showInReader(genesis1, isNavigationPending = true)
+                assertEquals(genesis2, viewModel.active.reference)
+
+                viewModel.showInReader(settled)
+
+                assertEquals(settled, viewModel.active.reference)
+                assertEquals(settled, transport.plays.last().reference)
+                assertTrue(transport.isAudible)
+                viewModel.onAction(Action.Release)
+            }
+        }
+
+    @Test
+    fun `Lyrics whose chapter step the reader replaced closes on the passage the reader settles on`() =
+        lyricsTest {
+            val viewModel = viewModel()
+            viewModel.openOn(genesis1)
+            viewModel.onAction(Action.GoToAdjacentChapter(isNext = true))
+
+            viewModel.showInReader(exodus1)
+
+            assertFalse(transport.isAudible)
+            assertTrue(viewModel.state.value.showsOpenButton)
         }
 
     @Test

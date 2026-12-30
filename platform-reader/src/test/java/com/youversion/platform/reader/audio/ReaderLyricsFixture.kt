@@ -211,20 +211,24 @@ internal class ReaderLyricsFixture(
         scope.runCurrent()
     }
 
-    /** Shows [reference] in the reader and lets the loads run. */
+    /** Shows [reference] in the reader, on its way elsewhere when [isNavigationPending], and lets the loads run. */
     fun ReaderLyricsViewModel.showInReader(
         reference: BibleReference?,
         version: BibleVersion? = testVersion,
+        isNavigationPending: Boolean = false,
     ) {
-        passages.value = ReaderPassage(reference, version)
+        passages.value = ReaderPassage(reference, version, isNavigationPending)
         settle()
     }
 
-    /** Applies each chapter the session asked the reader to open, and lets the loads run. */
+    /**
+     * Applies each chapter the session asked the reader to open, all but the last still on the way to the next, and lets
+     * the loads run.
+     */
     fun ReaderLyricsViewModel.followChapterRequests() {
         while (requestedChapters.isNotEmpty()) {
             val reference = requestedChapters.removeAt(0)
-            showInReader(reference)
+            showInReader(reference, isNavigationPending = requestedChapters.isNotEmpty())
         }
     }
 

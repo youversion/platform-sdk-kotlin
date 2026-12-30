@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import com.youversion.platform.core.audiobibles.models.AudioBibleSelection
 import com.youversion.platform.core.bibles.domain.BibleReference
-import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.reader.BibleReaderAudioMode
 import com.youversion.platform.reader.domain.BibleReaderRepository
 import com.youversion.platform.reader.domain.UserSettingsRepository
@@ -41,6 +40,10 @@ import kotlin.time.Duration
  * allow it. A pause withdraws permission to open the next chapter, including a pause from outside the session, such as
  * headphones unplugged or audio focus lost.
  *
+ * A navigation the reader has pending comes before moving on by itself. A chapter that ends meanwhile waits with its
+ * play intent kept, so the passage the reader settles on plays. When the reader stays where it was, as after a version
+ * fails to load, the next chapter plays.
+ *
  * Only a narrator the user selects is saved to [userSettingsRepository], by its stable id. Every load prefers the
  * saved narrator when the host's selection allows it, and a fallback to another recording leaves it saved. A selected
  * narrator with no stable id is not saved, but in its Bible version it is preferred over the saved one until another
@@ -70,7 +73,7 @@ internal class ReaderLyricsViewModel(
     private var pendingChapterRequestId: Long? = null
     private var chapterRequestId = 0L
     private var chapterRequestJob: Job? = null
-    private var readerVersion: BibleVersion? = null
+    private var readerPassage = ReaderPassage(null, null)
     private var load: Load? = null
     private var loadJob: Job? = null
     private var loadGeneration = 0L
@@ -81,7 +84,6 @@ internal class ReaderLyricsViewModel(
     private var textJob: Job? = null
     private var sessionNarrator: SessionNarrator? = null
     private var shouldAdvanceOnCompletion = false
-    private var lastReaderReference: BibleReference? = null
 
     val state: StateFlow<State> = _state.asStateFlow()
 
@@ -94,7 +96,7 @@ internal class ReaderLyricsViewModel(
     init {
         passageHost.passages
             .distinctUntilChanged { old, new -> old == new && !hasLookupFailed }
-            .onEach { passage -> syncReader(passage.reference, passage.version, chapterRequestId = null) }
+            .onEach { passage -> syncReader(passage, chapterRequestId = null) }
             .launchIn(viewModelScope)
         transport.state
             .onEach { transportState ->
@@ -102,6 +104,7 @@ internal class ReaderLyricsViewModel(
                 if (isCurrentOwner && transportState.phase == BibleAudioPlaybackPhase.Paused) {
                     shouldAdvanceOnCompletion = false
                 }
+                if (!isCurrentOwner && transportState.activeOwnerId != null) stopAwaitingNavigation()
                 val position = if (isCurrentOwner) transportState.positionMilliseconds else null
                 if (position != null) {
                     moveTo(position, transportState)
@@ -134,23 +137,32 @@ internal class ReaderLyricsViewModel(
         transport.stop(ownerId)
     }
 
+    /**
+     * Brings the session in line with [passage]. While a requested chapter has yet to show, a passage the reader is
+     * still leaving is ignored, and one it settled on is followed even when it is not that chapter. A sleep timer past
+     * its deadline expires first, so a play intent it should have ended neither opens a chapter nor carries over.
+     */
     private fun syncReader(
-        reference: BibleReference?,
-        version: BibleVersion?,
+        passage: ReaderPassage,
         chapterRequestId: Long?,
     ) {
-        readerVersion = version
-        lastReaderReference = reference
+        readerPassage = passage
+        expireSleepIfDue()
+        val reference = passage.reference
         val active = active
         val pending = pendingChapterRequestId
-        if (active != null && pending != null && chapterRequestId != pending) return
-        if (chapterRequestId != null && chapterRequestId == pending) pendingChapterRequestId = null
+        if (active != null && pending != null && chapterRequestId != pending && passage.isNavigationPending) return
+        pendingChapterRequestId = null
         when {
             active != null && reference == active.reference -> {
                 render(active.withAdjacentChapters())
                 val media = active.media
                 if (media is Media.Loading && load?.generation != media.generation) {
                     startLoad(active.reference, media.generation)
+                }
+                if (media is Media.Ready && media.isAwaitingNavigation && !passage.isNavigationPending) {
+                    stopAwaitingNavigation()
+                    playNextChapter()
                 }
             }
 
@@ -400,7 +412,7 @@ internal class ReaderLyricsViewModel(
         val isChapterRequestPending = media is Media.Loading && load == null
         endSession()
         if (isChapterRequestPending) {
-            checkAvailability(lastReaderReference)
+            checkAvailability(readerPassage.reference)
             return
         }
         render(
@@ -447,6 +459,10 @@ internal class ReaderLyricsViewModel(
 
             is Media.Ready -> {
                 when {
+                    media.isAwaitingNavigation -> {
+                        stopAwaitingNavigation()
+                    }
+
                     isOwner && transport.state.value.isPlaybackRequested -> {
                         shouldAdvanceOnCompletion = false
                         transport.pause(ownerId)
@@ -506,8 +522,8 @@ internal class ReaderLyricsViewModel(
         passageHost.openChapter(destination)
         chapterRequestJob =
             viewModelScope.launch {
-                val shown = passageHost.passages.first { it.reference == destination }
-                syncReader(shown.reference, shown.version, requestId)
+                val shown = passageHost.passages.first { it.reference == destination && !it.isNavigationPending }
+                syncReader(shown, requestId)
             }
     }
 
@@ -518,7 +534,7 @@ internal class ReaderLyricsViewModel(
             }
 
             is Media.Ready -> {
-                if (isOwner && transport.state.value.isPlaybackRequested) {
+                if (media.isAwaitingNavigation || (isOwner && transport.state.value.isPlaybackRequested)) {
                     TransportIntent.Playing
                 } else {
                     TransportIntent.Paused
@@ -573,7 +589,7 @@ internal class ReaderLyricsViewModel(
                 ?: recording.startMilliseconds
         val isPlaying = isOwner && transport.state.value.isPlaybackRequested
         render(
-            phase = active.copy(media = Media.Ready(media.generation, recording)),
+            phase = active.copy(media = media.copy(recording = recording)),
             positionMilliseconds = position,
         )
         if (isOwner) start(recording, position, isSoundRequested = isPlaying)
@@ -624,6 +640,7 @@ internal class ReaderLyricsViewModel(
                 media = if (media is Media.Loading) media.copy(intent = TransportIntent.Paused) else media,
             ),
         )
+        stopAwaitingNavigation()
         transport.pause(ownerId)
     }
 
@@ -647,9 +664,26 @@ internal class ReaderLyricsViewModel(
         val media = active.media as? Media.Ready ?: return
         if (media.generation != generation || media.recording != recording) return
         moveTo(recording.endMilliseconds, transport.state.value)
-        if (expireSleepIfDue() || !shouldAdvanceOnCompletion || !active.isWholeChapter) return
+        if (expireSleepIfDue() || !shouldAdvanceOnCompletion) return
+        if (readerPassage.isNavigationPending) {
+            render(active.copy(media = media.copy(isAwaitingNavigation = true)))
+        } else {
+            playNextChapter()
+        }
+    }
+
+    /** Opens the chapter after the session's and plays it, or does nothing at the end of the Bible or for a range. */
+    private fun playNextChapter() {
+        val active = active ?: return
         val next = active.nextChapter ?: return
         openChapter(active, next, TransportIntent.Playing)
+    }
+
+    /** Withdraws the play intent of a chapter that ended while the reader was moving elsewhere. */
+    private fun stopAwaitingNavigation() {
+        val active = active ?: return
+        val media = active.media as? Media.Ready ?: return
+        if (media.isAwaitingNavigation) render(active.copy(media = media.copy(isAwaitingNavigation = false)))
     }
 
     private fun loadText(reference: BibleReference) {
@@ -698,7 +732,7 @@ internal class ReaderLyricsViewModel(
             it.copy(
                 phase = phase,
                 displayedVerse = verse,
-                isRightToLeft = readerVersion?.isRightToLeft == true,
+                isRightToLeft = readerPassage.version?.isRightToLeft == true,
                 showsPause = showsPauseFor(phase, transportState),
                 positionMilliseconds = positionMilliseconds,
                 isReadAlongSuspended = it.isReadAlongSuspended && it.phase.isSameSessionChapterAs(phase),
@@ -721,7 +755,7 @@ internal class ReaderLyricsViewModel(
         val isCurrentOwner = transportState.activeOwnerId == ownerId
         return when (val media = (phase as? ReaderLyricsPhase.Active)?.media) {
             is Media.Loading -> media.intent == TransportIntent.Playing
-            is Media.Ready -> isCurrentOwner && transportState.isPlaybackRequested
+            is Media.Ready -> media.isAwaitingNavigation || (isCurrentOwner && transportState.isPlaybackRequested)
             is Media.Failed, null -> false
         }
     }
@@ -734,8 +768,8 @@ internal class ReaderLyricsViewModel(
     private fun ReaderLyricsPhase.Active.withAdjacentChapters(): ReaderLyricsPhase.Active =
         if (isWholeChapter) {
             copy(
-                nextChapter = bibleReaderRepository.nextChapter(readerVersion, reference),
-                previousChapter = bibleReaderRepository.previousChapter(readerVersion, reference),
+                nextChapter = bibleReaderRepository.nextChapter(readerPassage.version, reference),
+                previousChapter = bibleReaderRepository.previousChapter(readerPassage.version, reference),
             )
         } else {
             copy(nextChapter = null, previousChapter = null)
