@@ -16,7 +16,6 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.unit.dp
 import com.youversion.platform.reader.audio.PlayButtonState
 import com.youversion.platform.reader.audio.ReaderAudioToolbarButton
 import com.youversion.platform.ui.theme.BibleReaderMaterialTheme
@@ -34,35 +33,12 @@ class BibleReaderHeaderTest {
     val composeTestRule = createComposeRule()
 
     private var playButtonState by mutableStateOf(PlayButtonState.Hidden)
-    private var layout by mutableStateOf(topToolbarLayout(isCompact = true, showsPlayButton = false))
 
-    private fun topToolbarLayout(
-        isCompact: Boolean,
-        showsPlayButton: Boolean,
-    ) = ReaderToolbarLayout(
-        availableWidth = if (isCompact) 599.dp else 600.dp,
-        hasBottomToolbar = false,
-        showsPlayButton = showsPlayButton,
-    )
-
-    private fun renderHeaderWithAudio(
-        isCompact: Boolean,
-        initialState: PlayButtonState,
-        onSearchClick: () -> Unit = {},
-    ) {
-        showAudio(isCompact, initialState)
+    private fun renderHeaderWithAudio(initialState: PlayButtonState) {
+        playButtonState = initialState
         renderHeader(
-            onSearchClick = onSearchClick,
             audioToolbarButton = { ReaderAudioToolbarButton(playButtonState = playButtonState, onClick = {}) },
         )
-    }
-
-    private fun showAudio(
-        isCompact: Boolean,
-        state: PlayButtonState,
-    ) {
-        playButtonState = state
-        layout = topToolbarLayout(isCompact, showsPlayButton = state != PlayButtonState.Hidden)
     }
 
     private fun bounds(label: String) = composeTestRule.onNodeWithContentDescription(label).getUnclippedBoundsInRoot()
@@ -86,10 +62,8 @@ class BibleReaderHeaderTest {
                     onFontSettingsClick = {},
                     onSignInClick = {},
                     onSignOutClick = {},
-                    showsSearchInToolbar = layout.showsSearchInTopToolbar,
-                    showsSearchInOverflow = layout.showsSearchInOverflow,
                     audioToolbarButton = audioToolbarButton,
-                    showsAudioToolbarButton = layout.showsPlayInTopToolbar,
+                    showsAudioToolbarButton = playButtonState != PlayButtonState.Hidden,
                 )
             }
         }
@@ -132,47 +106,14 @@ class BibleReaderHeaderTest {
     }
 
     @Test
-    fun `in a compact header Play takes the place of Search, which opens from the overflow menu`() {
-        var searchCount = 0
-        renderHeaderWithAudio(
-            isCompact = true,
-            initialState = PlayButtonState.Hidden,
-            onSearchClick = { searchCount++ },
-        )
-        val searchPlace = bounds("Search")
-
-        showAudio(isCompact = true, state = PlayButtonState.Enabled)
-
-        composeTestRule.onNodeWithContentDescription("Search").assertDoesNotExist()
-        assertEquals(searchPlace, bounds("Play"))
-        composeTestRule.onNodeWithContentDescription("More").performClick()
-        composeTestRule.onNodeWithText("Search").performClick()
-        assertEquals(1, searchCount)
-    }
-
-    @Test
-    fun `in a compact header Search returns to the toolbar and leaves the overflow menu when Play hides`() {
-        renderHeaderWithAudio(isCompact = true, initialState = PlayButtonState.Enabled)
-        val playPlace = bounds("Play")
-
-        showAudio(isCompact = true, state = PlayButtonState.Hidden)
-
-        composeTestRule.onNodeWithContentDescription("Play").assertDoesNotExist()
-        assertEquals(playPlace, bounds("Search"))
-        composeTestRule.onNodeWithContentDescription("More").performClick()
-        composeTestRule.onNodeWithText("Fonts & Settings").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Search").assertDoesNotExist()
-    }
-
-    @Test
-    fun `in a wide header Play comes and goes beside Search without moving it or the version`() {
-        renderHeaderWithAudio(isCompact = false, initialState = PlayButtonState.Hidden)
+    fun `Play comes and goes beside Search without moving it or the version`() {
+        renderHeaderWithAudio(initialState = PlayButtonState.Hidden)
         val searchPlace = bounds("Search")
         val versionPlace = bounds("Language")
         composeTestRule.onNodeWithContentDescription("Play").assertDoesNotExist()
 
         PlayButtonState.entries.reversed().forEach { state ->
-            showAudio(isCompact = false, state = state)
+            playButtonState = state
             composeTestRule.waitForIdle()
 
             assertEquals(searchPlace, bounds("Search"), "$state")
@@ -187,14 +128,13 @@ class BibleReaderHeaderTest {
 
     @Test
     fun `while a lookup is pending Play stays where it was`() {
-        renderHeaderWithAudio(isCompact = true, initialState = PlayButtonState.Enabled)
+        renderHeaderWithAudio(initialState = PlayButtonState.Enabled)
         val playPlace = bounds("Play")
 
-        showAudio(isCompact = true, state = PlayButtonState.Disabled)
+        playButtonState = PlayButtonState.Disabled
 
         composeTestRule.onNodeWithContentDescription("Play").assertIsNotEnabled()
         assertEquals(playPlace, bounds("Play"))
-        composeTestRule.onNodeWithContentDescription("Search").assertDoesNotExist()
     }
 
     @Test
@@ -209,10 +149,10 @@ class BibleReaderHeaderTest {
     }
 
     private fun assertPlayAfterThreeFrames(isStillFading: Boolean) {
-        renderHeaderWithAudio(isCompact = false, initialState = PlayButtonState.Enabled)
+        renderHeaderWithAudio(initialState = PlayButtonState.Enabled)
         composeTestRule.mainClock.autoAdvance = false
 
-        showAudio(isCompact = false, state = PlayButtonState.Hidden)
+        playButtonState = PlayButtonState.Hidden
         repeat(3) {
             composeTestRule.mainClock.advanceTimeByFrame()
             composeTestRule.waitForIdle()

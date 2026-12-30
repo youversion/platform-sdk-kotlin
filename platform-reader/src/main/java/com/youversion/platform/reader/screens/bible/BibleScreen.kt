@@ -413,7 +413,6 @@ internal fun BibleScreen(
         val toolbarLayout =
             ReaderToolbarLayout(
                 availableWidth = maxWidth,
-                hasBottomToolbar = true,
                 showsPlayButton = showsPlayButton,
             )
         BottomSheetScaffold(
@@ -522,8 +521,6 @@ internal fun BibleScreen(
                             onFontSettingsClick = { viewModel.onAction(BibleReaderViewModel.Action.OpenFontSettings) },
                             onSignInClick = { launchSignIn() },
                             onSignOutClick = { signInViewModel.onAction(SignInViewModel.Action.SignOut(true)) },
-                            showsSearchInToolbar = toolbarLayout.showsSearchInTopToolbar,
-                            showsSearchInOverflow = toolbarLayout.showsSearchInOverflow,
                             audioToolbarButton = audioButton,
                             showsAudioToolbarButton = toolbarLayout.showsPlayInTopToolbar,
                         )

@@ -1,8 +1,6 @@
 package com.youversion.platform.reader.components
 
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -15,7 +13,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -42,33 +39,6 @@ class BibleReaderHeaderMenuTest {
         composeTestRule.onNodeWithContentDescription("More").performClick()
         composeTestRule.onNodeWithText("Fonts & Settings").assertIsDisplayed()
         composeTestRule.onNodeWithText("Sign in").assertIsDisplayed()
-    }
-
-    @Test
-    fun `Search shows only when asked for, and closes the menu when chosen`() {
-        var showsSearch by mutableStateOf(false)
-        var searchCount = 0
-        composeTestRule.setContent {
-            BibleReaderHeaderDropdownMenu(
-                isSignInProcessing = false,
-                signedIn = false,
-                onOpenMenu = {},
-                onFontSettingsClick = {},
-                onSignInClick = {},
-                onSignOutClick = {},
-                showsSearch = showsSearch,
-                onSearchClick = { searchCount++ },
-            )
-        }
-        composeTestRule.onNodeWithContentDescription("More").performClick()
-        composeTestRule.onNodeWithText("Fonts & Settings").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Search").assertDoesNotExist()
-
-        showsSearch = true
-        composeTestRule.onNodeWithText("Search").performClick()
-
-        assertEquals(1, searchCount)
-        composeTestRule.onNodeWithText("Fonts & Settings").assertDoesNotExist()
     }
 
     @Test

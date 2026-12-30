@@ -1,8 +1,6 @@
 package com.youversion.platform.reader.components
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -26,8 +24,6 @@ internal fun BibleReaderHeaderDropdownMenu(
     onFontSettingsClick: () -> Unit,
     onSignInClick: () -> Unit,
     onSignOutClick: () -> Unit,
-    showsSearch: Boolean = false,
-    onSearchClick: () -> Unit = {},
 ) {
     var isExpanded by remember { mutableStateOf(false) }
 
@@ -45,16 +41,6 @@ internal fun BibleReaderHeaderDropdownMenu(
             expanded = isExpanded,
             onDismissRequest = { isExpanded = false },
         ) {
-            if (showsSearch) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(UiR.string.search)) },
-                    leadingIcon = { Icon(imageVector = Icons.Default.Search, contentDescription = null) },
-                    onClick = {
-                        isExpanded = false
-                        onSearchClick()
-                    },
-                )
-            }
             DropdownMenuItem(
                 text = { Text(stringResource(UiR.string.font_and_settings)) },
                 onClick = {
