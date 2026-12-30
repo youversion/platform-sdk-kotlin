@@ -2,6 +2,7 @@ package com.youversion.platform.ui.views
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateMapOf
@@ -16,19 +17,54 @@ import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.di.PlatformInternalApi
 import com.youversion.platform.ui.views.rendering.BibleTextBlock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlin.math.ceil
+
+/**
+ * How far past the viewport's edge a verse is taken to reach when it goes on in a block the list has not laid out, whose
+ * height is therefore unknown.
+ */
+private const val UNSEEN_BLOCK_REACH_PX = 16f
+
+/**
+ * Where a verse or a group of verses starts and ends vertically, in pixels.
+ *
+ * @property top The top of its first line.
+ * @property bottom The bottom of its last line.
+ */
+@PlatformInternalApi
+@Immutable
+public class VerseVerticalSpan(
+    public val top: Float,
+    public val bottom: Float,
+) {
+    /** The distance from [top] to [bottom], never negative. */
+    public val height: Float
+        get() = (bottom - top).coerceAtLeast(0f)
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is VerseVerticalSpan) return false
+        return top == other.top && bottom == other.bottom
+    }
+
+    override fun hashCode(): Int = 31 * top.hashCode() + bottom.hashCode()
+
+    override fun toString(): String = "VerseVerticalSpan(top=$top, bottom=$bottom)"
+}
 
 /**
  * Where the verses of the blocks [bibleTextBlocks] has on screen were laid out, so a host can find a verse within
  * the chapter rather than only the block holding it.
  *
- * Only blocks the list has composed are known, and table blocks never report, so a verse in either is not found.
- * Placed blocks are snapshot state, so reading [verseBounds] in composition or a snapshotFlow updates as blocks are
- * laid out.
+ * Only blocks the list has composed are known, and table blocks never report by [verseBounds], so a verse in either is
+ * not found there. [verseVerticalSpanInViewport] still measures a table block as a whole. Placed blocks are snapshot
+ * state, so reading [verseBounds] in composition or a snapshotFlow updates as blocks are laid out.
  */
 @PlatformInternalApi
 @Stable
@@ -47,6 +83,93 @@ public class BibleTextLayoutState internal constructor(
         val index = blocks.indexOfBlockContaining(reference) ?: return null
         val placed = placedBlocks[index]?.takeIf { it.text === blocks.visibleBlocks[index].text } ?: return null
         return placed.boundsOf(reference)
+    }
+
+    /**
+     * From the top of the first to the bottom of the last of [references], in the coordinates of [listState]'s
+     * `layoutInfo`, or null when none of them is on screen or the chapter has not loaded. [leadingItemCount] is how many
+     * of the host's own items come before the chapter's.
+     *
+     * Verses may share a block, or go on over several. Verses in a table block count as the whole block. Verses that
+     * go on in a block above or below the ones on screen reach just past that edge of the viewport, so they never look
+     * fully in view. Reading this in layout, draw, or a snapshotFlow follows the list as it scrolls.
+     */
+    public fun verseVerticalSpanInViewport(
+        listState: LazyListState,
+        references: List<BibleReference>,
+        leadingItemCount: Int,
+    ): VerseVerticalSpan? {
+        val blocks = blocksState.value
+        val covering = blocks.blocksCovering(references) ?: return null
+        val layoutInfo = listState.layoutInfo
+        val visibleItems = layoutInfo.visibleItemsInfo
+        val verses = references.toSet()
+        val spans =
+            visibleItems.mapNotNull { item ->
+                val index = item.index - leadingItemCount
+                if (index !in covering) return@mapNotNull null
+                val block = blocks.visibleBlocks[index]
+                if (block.rows.isEmpty()) {
+                    placedBlocks[index]?.takeIf { it.text === block.text }?.verticalSpanOf(verses, item.offset)
+                } else {
+                    VerseVerticalSpan(item.offset.toFloat(), (item.offset + item.size).toFloat())
+                        .takeIf { verses.any(block::covers) }
+                }
+            }
+        if (spans.isEmpty()) return null
+        val top = spans.minOf { it.top }
+        val bottom = spans.maxOf { it.bottom }
+        val hasMoreAbove = covering.first < visibleItems.first().index - leadingItemCount
+        val hasMoreBelow = covering.last > visibleItems.last().index - leadingItemCount
+        return VerseVerticalSpan(
+            top = if (hasMoreAbove) minOf(top, layoutInfo.viewportStartOffset - UNSEEN_BLOCK_REACH_PX) else top,
+            bottom = if (hasMoreBelow) maxOf(bottom, layoutInfo.viewportEndOffset + UNSEEN_BLOCK_REACH_PX) else bottom,
+        )
+    }
+
+    /**
+     * Brings the line [reference] starts on to the top of [listState], as [scrollToVerse] does, and animates the way
+     * there when [isAnimated]. Returns false only when the chapter renders no block for it.
+     */
+    public suspend fun revealVerse(
+        listState: LazyListState,
+        reference: BibleReference,
+        leadingItemCount: Int,
+        isAnimated: Boolean,
+    ): Boolean {
+        if (!isAnimated) return scrollToVerse(listState, reference, leadingItemCount)
+        val index = blocksState.value.indexOfBlockContaining(reference) ?: return false
+        val itemIndex = leadingItemCount + index
+        if (verseBounds(reference) == null) animateUntilMeasured(listState, reference, itemIndex)
+        listState.animateScrollToItem(itemIndex, verseBounds(reference)?.let { ceil(it.top).toInt() } ?: 0)
+        return true
+    }
+
+    /**
+     * Animates [listState] towards item [itemIndex] until the item is reached or [reference] in it is laid out. It stops
+     * at the first sight of the verse because going on to the item's top would overshoot a verse further down and then
+     * have to turn back.
+     */
+    private suspend fun animateUntilMeasured(
+        listState: LazyListState,
+        reference: BibleReference,
+        itemIndex: Int,
+    ) {
+        coroutineScope {
+            var isMeasured = false
+            val scrollJob = launch { listState.animateScrollToItem(itemIndex) }
+            val measureJob =
+                launch {
+                    snapshotFlow { verseBounds(reference) }.first { it != null }
+                    isMeasured = true
+                    scrollJob.cancel()
+                }
+            scrollJob.join()
+            measureJob.cancel()
+            if (scrollJob.isCancelled && !isMeasured) {
+                throw CancellationException("Scroll interrupted")
+            }
+        }
     }
 
     /**
@@ -191,6 +314,20 @@ internal class PlacedBlock(
     val layout: TextLayoutResult,
     val origin: Offset,
 )
+
+/** From the first to the last line of [references] in a block whose list item sits at [itemOffset]. */
+private fun PlacedBlock.verticalSpanOf(
+    references: Set<BibleReference>,
+    itemOffset: Int,
+): VerseVerticalSpan? {
+    val ranges = layout.layoutInput.text.selectedCharacterRanges(references)
+    if (ranges.isEmpty()) return null
+    val blockTop = itemOffset + origin.y
+    return VerseVerticalSpan(
+        top = blockTop + ranges.minOf { layout.getLineTop(layout.getLineForOffset(it.first)) },
+        bottom = blockTop + ranges.maxOf { layout.getLineBottom(layout.getLineForOffset(it.last)) },
+    )
+}
 
 private fun PlacedBlock.boundsOf(reference: BibleReference): Rect? {
     val ranges = layout.layoutInput.text.selectedCharacterRanges(setOf(reference))

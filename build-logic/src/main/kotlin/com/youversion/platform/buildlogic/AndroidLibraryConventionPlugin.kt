@@ -22,6 +22,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
  *   error.
  * - Unit tests run against compileSdk, so Robolectric's SDK 36 sandbox needs JDK 21. The sandbox reads
  *   FileDescriptor internals, so unit tests export `java.base/jdk.internal.access`.
+ * - Unit tests use a 2 GB heap, so Robolectric Compose tests of the reader do not run out of memory.
  */
 class AndroidLibraryConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {
@@ -51,7 +52,10 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
                 }
                 testOptions {
                     unitTests.isIncludeAndroidResources = true
-                    unitTests.all { it.jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED") }
+                    unitTests.all {
+                        it.jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED")
+                        it.maxHeapSize = "2g"
+                    }
                 }
             }
 

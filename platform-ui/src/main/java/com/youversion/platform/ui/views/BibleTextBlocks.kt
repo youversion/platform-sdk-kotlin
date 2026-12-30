@@ -58,7 +58,8 @@ public class BibleTextBlocksState internal constructor(
     /** The options [blocks] were styled with, which they are drawn with until a restyle replaces them. */
     internal val textOptions: BibleTextOptions,
     internal val highlights: Map<BibleReference, Color>,
-    internal val isVersionRightToLeft: Boolean,
+    /** Whether the Bible version reads right to left, which can differ from the device's direction. */
+    public val isVersionRightToLeft: Boolean,
     /** The tap targets of every block's verse indicators, shared so overlapping targets resolve across blocks. */
     internal val verseIndicatorTargets: VerseIndicatorTargets,
 ) {
@@ -66,11 +67,11 @@ public class BibleTextBlocksState internal constructor(
     // items the chapter emits, which is what makes a block addressable as a scroll target.
     internal val visibleBlocks: List<BibleTextBlock> = blocks.filter { it.isVisible }
 
-    /** Each verse the chapter tags, mapped to the first block holding it. */
-    private val firstBlockByVerse: Map<BibleReference, Int> by lazy {
+    /** Each verse the chapter tags, mapped to the first and last blocks holding it. */
+    private val blocksByVerse: Map<BibleReference, IntRange> by lazy {
         buildMap {
             visibleBlocks.forEachIndexed { index, block ->
-                block.verses().forEach { verse -> getOrPut(verse) { index } }
+                block.verses().forEach { verse -> put(verse, (get(verse)?.first ?: index)..index) }
             }
         }
     }
@@ -81,12 +82,19 @@ public class BibleTextBlocksState internal constructor(
      */
     internal fun indexOfBlockContaining(reference: BibleReference): Int? {
         if (loadingPhase != BibleTextLoadingPhase.SUCCESS) return null
-        firstBlockByVerse[reference]?.let { return it }
-        var lowestIndex: Int? = null
-        for ((verse, index) in firstBlockByVerse) {
-            if (verse.overlaps(reference) && (lowestIndex == null || index < lowestIndex)) lowestIndex = index
-        }
-        return lowestIndex
+        blocksByVerse[reference]?.let { return it.first }
+        return blocksCovering(listOf(reference))?.first
+    }
+
+    /**
+     * The positions among the emitted blocks from the first to the last one covering any of [references], or null when
+     * no block does, including while the chapter is still loading.
+     */
+    internal fun blocksCovering(references: List<BibleReference>): IntRange? {
+        if (loadingPhase != BibleTextLoadingPhase.SUCCESS) return null
+        val covering = blocksByVerse.filterKeys { verse -> references.any { it.overlaps(verse) } }.values
+        if (covering.isEmpty()) return null
+        return covering.minOf { it.first }..covering.maxOf { it.last }
     }
 }
 
@@ -420,7 +428,7 @@ private fun BibleTextBlock.verses(): Sequence<BibleReference> {
     }
 }
 
-private fun BibleTextBlock.covers(reference: BibleReference): Boolean = verses().any { it.overlaps(reference) }
+internal fun BibleTextBlock.covers(reference: BibleReference): Boolean = verses().any { it.overlaps(reference) }
 
 private const val DIMMED_BLOCK_ALPHA = 0.4f
 

@@ -29,6 +29,14 @@ import com.youversion.platform.ui.theme.BibleReaderMaterialTheme
 import com.youversion.platform.ui.theme.ui.BibleReaderTheme
 import com.youversion.platform.ui.R as UiR
 
+/**
+ * The reader's top toolbar.
+ *
+ * Its items line up at the end, so Play fades in and out beside Search without moving it.
+ *
+ * @param audioToolbarButton The Play button. Keep passing it while [showsAudioToolbarButton] is `false` so it can fade
+ *     out.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BibleReaderHeader(
@@ -42,6 +50,8 @@ internal fun BibleReaderHeader(
     onFontSettingsClick: () -> Unit,
     onSignInClick: () -> Unit,
     onSignOutClick: () -> Unit,
+    audioToolbarButton: (@Composable () -> Unit)? = null,
+    showsAudioToolbarButton: Boolean = audioToolbarButton != null,
 ) {
     TopAppBar(
         title = {},
@@ -50,6 +60,13 @@ internal fun BibleReaderHeader(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.padding(end = 16.dp),
             ) {
+                if (audioToolbarButton != null) {
+                    FadingToolbarItem(
+                        isVisible = showsAudioToolbarButton,
+                        content = audioToolbarButton,
+                    )
+                }
+
                 IconButton(onClick = onSearchClick) {
                     Icon(
                         imageVector = Icons.Default.Search,

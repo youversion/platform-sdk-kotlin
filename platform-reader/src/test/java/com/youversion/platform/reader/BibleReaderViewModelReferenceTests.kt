@@ -12,12 +12,18 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import java.io.IOException
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -217,7 +223,7 @@ class BibleReaderViewModelReferenceTests {
     @Test
     fun `SelectReference cancels a pending version fetch when a newer selection arrives`() {
         showVersion(testBibleVersion)
-        val firstVersionDeferred = kotlinx.coroutines.CompletableDeferred<BibleVersion>()
+        val firstVersionDeferred = CompletableDeferred<BibleVersion>()
         val firstVersion = BibleVersion(id = 42, abbreviation = "NIV")
         val secondRef = BibleReference(versionId = 1, bookUSFM = "GEN", chapter = 3)
         coEvery { bibleVersionRepository.version(id = 42) } coAnswers { firstVersionDeferred.await() }
@@ -230,6 +236,56 @@ class BibleReaderViewModelReferenceTests {
 
         assertEquals(secondRef, viewModel.state.value.bibleReference)
         assertEquals(testBibleVersion, viewModel.state.value.bibleVersion)
+    }
+
+    @Test
+    fun `a navigation is pending until its version loads`() {
+        showVersion(testBibleVersion)
+        assertFalse(viewModel.state.value.isNavigationPending)
+        val newVersion = CompletableDeferred<BibleVersion>()
+        coEvery { bibleVersionRepository.version(id = 42) } coAnswers { newVersion.await() }
+
+        viewModel.onAction(BibleReaderViewModel.Action.SwitchToVersion(42))
+
+        assertTrue(viewModel.state.value.isNavigationPending)
+        assertEquals(1, viewModel.state.value.bibleReference.versionId)
+        newVersion.complete(BibleVersion(id = 42, abbreviation = "NIV"))
+        assertFalse(viewModel.state.value.isNavigationPending)
+        assertEquals(42, viewModel.state.value.bibleReference.versionId)
+    }
+
+    @Test
+    fun `a newer navigation stays pending when the one it replaced fails afterwards`() {
+        showVersion(testBibleVersion)
+        val replacedFailure = CompletableDeferred<IOException>()
+        coEvery { bibleVersionRepository.version(id = 42) } coAnswers {
+            throw withContext(NonCancellable) { replacedFailure.await() }
+        }
+        coEvery { bibleVersionRepository.version(id = 43) } coAnswers { awaitCancellation() }
+        viewModel.onAction(BibleReaderViewModel.Action.SwitchToVersion(42))
+        viewModel.onAction(BibleReaderViewModel.Action.SwitchToVersion(43))
+
+        replacedFailure.complete(IOException("closed"))
+
+        assertTrue(viewModel.state.value.isNavigationPending)
+    }
+
+    @Test
+    fun `a version that fails to load leaves the reader where it is, ready to navigate again`() {
+        showVersion(testBibleVersion)
+        listOf(IOException("offline"), CancellationException("timed out")).forEach { failure ->
+            coEvery { bibleVersionRepository.version(id = 42) } throws failure
+
+            viewModel.onAction(BibleReaderViewModel.Action.SwitchToVersion(42))
+
+            assertEquals(defaultReference, viewModel.state.value.bibleReference)
+            assertEquals(testBibleVersion, viewModel.state.value.bibleVersion)
+            assertFalse(viewModel.state.value.isNavigationPending)
+        }
+
+        showVersion(BibleVersion(id = 42, abbreviation = "NIV"))
+
+        assertEquals(42, viewModel.state.value.bibleReference.versionId)
     }
 
     private fun showVersion(version: BibleVersion) {

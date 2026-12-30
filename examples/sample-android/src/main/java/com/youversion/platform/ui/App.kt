@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +33,7 @@ import androidx.navigation.navArgument
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.verseimages.models.VerseImage
 import com.youversion.platform.core.videos.models.VideoPlaylist
+import com.youversion.platform.reader.BibleReaderAudioMode
 import com.youversion.platform.ui.components.SampleDestination
 import com.youversion.platform.ui.content.ContentCollectionDetail
 import com.youversion.platform.ui.content.ContentImageDetail
@@ -64,6 +66,7 @@ fun App() {
     }
     val onBack: () -> Unit = { navController.navigateUp() }
     var readerReference by remember { mutableStateOf<BibleReference?>(null) }
+    var isAudioDrawerMode by rememberSaveable { mutableStateOf(true) }
     val onReadInBible: (BibleReference) -> Unit = { reference ->
         readerReference = reference
         navController.popBackStack(SampleDestination.Reader.route, inclusive = false, saveState = true)
@@ -83,6 +86,7 @@ fun App() {
         ) {
             BibleReaderViewTab(
                 bibleReference = readerReference,
+                audioMode = if (isAudioDrawerMode) BibleReaderAudioMode.Drawer else BibleReaderAudioMode.Lyrics,
                 onDestinationClick = onDestinationClick,
             )
         }
@@ -234,6 +238,8 @@ fun App() {
                 route = SampleDestination.ExamplesList.route,
             ) {
                 ExamplesViewTab(
+                    isAudioDrawerMode = isAudioDrawerMode,
+                    onAudioDrawerModeChange = { isAudioDrawerMode = it },
                     onDestinationClick = onDestinationClick,
                     onExampleClick = { example -> navController.navigate(example.route) },
                 )

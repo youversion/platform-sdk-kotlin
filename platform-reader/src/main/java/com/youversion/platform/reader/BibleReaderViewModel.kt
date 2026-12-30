@@ -43,6 +43,8 @@ import com.youversion.platform.ui.views.rendering.BibleVersionRendering
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -117,23 +119,11 @@ internal class BibleReaderViewModel(
     private val _state: MutableStateFlow<State>
     val state: StateFlow<State> by lazy { _state.asStateFlow() }
 
-    private var bibleReference: BibleReference
+    private val bibleReference: BibleReference
         get() = _state.value.bibleReference
-        set(value) {
-            bibleReaderRepository.lastBibleReference = value
-            pendingFocusedReference = pendingFocusedReference?.takeIf { focus -> value.contains(focus) }
-            _state.update {
-                it.copy(
-                    bibleReference = value,
-                    focusedReference = it.focusedReference?.takeIf { focus -> value.contains(focus) },
-                    scrollTargetReference = it.scrollTargetReference?.takeIf { target -> value.contains(target) },
-                )
-            }
-        }
 
-    private var bibleVersion: BibleVersion?
+    private val bibleVersion: BibleVersion?
         get() = _state.value.bibleVersion
-        set(value) = _state.update { it.copy(bibleVersion = value) }
 
     init {
         val reference = bibleReaderRepository.produceBibleReference(bibleReference)
@@ -445,13 +435,13 @@ internal class BibleReaderViewModel(
                 clearVerseSelection()
                 if (_state.value.isViewingIntro) {
                     val bookUSFM = _state.value.introBookUSFM ?: bibleReference.bookUSFM
-                    _state.update { it.copy(introBookUSFM = null, introPassageId = null) }
-                    bibleReference =
+                    showPassage(
                         BibleReference(
                             versionId = bibleReference.versionId,
                             bookUSFM = bookUSFM,
                             chapter = 1,
-                        )
+                        ),
+                    )
                 } else {
                     bibleReaderRepository
                         .nextChapter(bibleVersion, bibleReference)
@@ -461,16 +451,9 @@ internal class BibleReaderViewModel(
                                 nextReference.bookUSFM != bibleReference.bookUSFM &&
                                 nextBook?.hasIntro == true
                             ) {
-                                _state.update {
-                                    it.copy(
-                                        introBookUSFM = nextReference.bookUSFM,
-                                        introPassageId = nextBook.intro?.passageId,
-                                        focusedReference = null,
-                                        scrollTargetReference = null,
-                                    )
-                                }
+                                showAdjacentIntro(nextReference.bookUSFM, nextBook.intro?.passageId)
                             } else {
-                                bibleReference = nextReference
+                                showPassage(nextReference)
                             }
                         }
                 }
@@ -483,36 +466,29 @@ internal class BibleReaderViewModel(
                     val bookUSFM = _state.value.introBookUSFM
                     val currentBookIndex = books.indexOfFirst { it.id == bookUSFM }
                     if (currentBookIndex > 0) {
-                        _state.update { it.copy(introBookUSFM = null, introPassageId = null) }
                         val previousBook = books[currentBookIndex - 1]
                         val lastChapter = previousBook.chapters?.count() ?: 1
-                        bibleReference =
+                        showPassage(
                             BibleReference(
                                 versionId = bibleReference.versionId,
                                 bookUSFM = previousBook.id ?: "",
                                 chapter = lastChapter,
-                            )
+                            ),
+                        )
                     }
                 } else if (bibleReference.chapter == 1) {
                     val currentBook = bibleVersion?.book(bibleReference.bookUSFM)
                     if (currentBook?.hasIntro == true) {
-                        _state.update {
-                            it.copy(
-                                introBookUSFM = bibleReference.bookUSFM,
-                                introPassageId = currentBook.intro?.passageId,
-                                focusedReference = null,
-                                scrollTargetReference = null,
-                            )
-                        }
+                        showAdjacentIntro(bibleReference.bookUSFM, currentBook.intro?.passageId)
                     } else {
                         bibleReaderRepository
                             .previousChapter(bibleVersion, bibleReference)
-                            ?.let { prevReference -> bibleReference = prevReference }
+                            ?.let { prevReference -> showPassage(prevReference) }
                     }
                 } else {
                     bibleReaderRepository
                         .previousChapter(bibleVersion, bibleReference)
-                        ?.let { prevReference -> bibleReference = prevReference }
+                        ?.let { prevReference -> showPassage(prevReference) }
                 }
             }
 
@@ -686,23 +662,98 @@ internal class BibleReaderViewModel(
         bookUSFM: String,
         passageId: String,
     ) {
-        _state.update { it.copy(introBookUSFM = bookUSFM, introPassageId = passageId) }
-        bibleReference = BibleReference(bibleReference.versionId, bookUSFM, chapter = 1)
+        showPassage(
+            reference = BibleReference(bibleReference.versionId, bookUSFM, chapter = 1),
+            introBookUSFM = bookUSFM,
+            introPassageId = passageId,
+        )
     }
 
-    private fun onHeaderSelectionChange(newReference: BibleReference) {
-        clearVerseSelection()
+    /**
+     * Lands the reader on [reference] in [version], or on the intro of [introBookUSFM] when one is given, saves the
+     * reference as the last one read, and counts the landing in [State.navigationCount]. This replaces a navigation
+     * still pending: its selection is cancelled, and the passage and the end of the wait reach [state] together, so no
+     * observer sees the old passage as settled.
+     */
+    private fun showPassage(
+        reference: BibleReference,
+        version: BibleVersion? = bibleVersion,
+        introBookUSFM: String? = null,
+        introPassageId: String? = null,
+    ) {
+        cancelHeaderSelection()
+        bibleReaderRepository.lastBibleReference = reference
+        pendingFocusedReference = pendingFocusedReference?.takeIf { focus -> reference.contains(focus) }
+        _state.update {
+            it.copy(
+                bibleReference = reference,
+                bibleVersion = version,
+                introBookUSFM = introBookUSFM,
+                introPassageId = introPassageId,
+                focusedReference = it.focusedReference?.takeIf { focus -> reference.contains(focus) },
+                scrollTargetReference = it.scrollTargetReference?.takeIf { target -> reference.contains(target) },
+                isNavigationPending = false,
+                navigationCount = it.navigationCount + 1,
+            )
+        }
+    }
+
+    /**
+     * Lands the reader on the intro of [bookUSFM] that a chapter arrow reached, replacing a navigation still pending as
+     * [showPassage] does. The reference stays on the chapter the reader came from.
+     */
+    private fun showAdjacentIntro(
+        bookUSFM: String,
+        passageId: String?,
+    ) {
+        cancelHeaderSelection()
+        _state.update {
+            it.copy(
+                introBookUSFM = bookUSFM,
+                introPassageId = passageId,
+                focusedReference = null,
+                scrollTargetReference = null,
+                isNavigationPending = false,
+                navigationCount = it.navigationCount + 1,
+            )
+        }
+    }
+
+    private fun cancelHeaderSelection() {
         headerSelectionJob?.cancel()
+        headerSelectionJob = null
+    }
+
+    /**
+     * Shows [newReference] once its version has loaded, replacing a selection that is still loading. The reader stays
+     * where it is when the version fails to load.
+     */
+    private fun onHeaderSelectionChange(newReference: BibleReference) {
+        cancelHeaderSelection()
+        _state.update { it.copy(isNavigationPending = true) }
+        clearVerseSelection()
         headerSelectionJob =
             viewModelScope.launch {
-                if (bibleVersion?.id != newReference.versionId) {
-                    val newVersion = bibleVersionRepository.version(id = newReference.versionId)
-                    bibleVersion = newVersion
+                val newVersion =
+                    bibleVersion?.takeIf { it.id == newReference.versionId } ?: versionOrNull(newReference.versionId)
+                ensureActive()
+                if (newVersion != null) {
+                    showPassage(newReference, newVersion)
+                } else {
+                    _state.update { it.copy(isNavigationPending = false) }
                 }
-                _state.update { it.copy(introBookUSFM = null, introPassageId = null) }
-                bibleReference = newReference
             }
     }
+
+    /** The version with [id], or `null` when it fails to load. */
+    private suspend fun versionOrNull(id: Int): BibleVersion? =
+        try {
+            bibleVersionRepository.version(id = id)
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            Logger.e("Could not load Bible version $id", e)
+            null
+        }
 
     private fun toggleVerseSelection(reference: BibleReference) {
         highlightRequest = null
@@ -1439,6 +1490,13 @@ internal class BibleReaderViewModel(
         val isSignInEnabled: Boolean = true,
         /** Whether the signed-in account has granted the notes permission. */
         val isWriteNotesGranted: Boolean = false,
+        /** Whether a selected reference or version has yet to show, as while its version loads. */
+        val isNavigationPending: Boolean = false,
+        /**
+         * How many times the reader landed on a passage it was asked for, including the one it already showed. It only
+         * grows, and a version that fails to load leaves it alone, so a change means a navigation succeeded.
+         */
+        val navigationCount: Int = 0,
     ) {
         /**
          * Whether the verse action sheet offers highlight colors. A signed-in reader keeps them even where sign-in is

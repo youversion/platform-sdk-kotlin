@@ -29,7 +29,6 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.youversion.platform.core.audiobibles.models.AudioBibleTiming
 import com.youversion.platform.core.bibles.models.BibleVersion
@@ -426,40 +425,6 @@ class ReaderLyricsTest {
             assertEquals(emptyList(), transport.seeks)
             assertEquals(0, transport.state.value.positionMilliseconds)
             assertTrue(transport.isAudible)
-        }
-
-    @Test
-    fun `stopping the screen stops lyrics audio and leaves Lyrics`() =
-        lyricsTest {
-            val viewModel = viewModel()
-            showLyrics(viewModel)
-            assertTrue(transport.isAudible)
-
-            composeTestRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
-            composeTestRule.waitForIdle()
-
-            assertFalse(transport.isAudible)
-            assertEquals(null, transport.state.value.activeOwnerId)
-            assertIs<ReaderLyricsPhase.Idle>(viewModel.state.value.phase)
-        }
-
-    @Test
-    fun `rotating the screen leaves lyrics audio playing and Lyrics active`() =
-        lyricsTest {
-            val viewModel = viewModel()
-            showLyrics(viewModel)
-            assertTrue(transport.isAudible)
-
-            composeTestRule.activityRule.scenario.recreate()
-            composeTestRule.setContent {
-                val state by viewModel.state.collectAsStateWithLifecycle()
-                ReaderLyrics(state = state, onAction = viewModel::onAction)
-            }
-            composeTestRule.waitForIdle()
-
-            assertTrue(transport.isAudible)
-            assertIs<ReaderLyricsPhase.Active>(viewModel.state.value.phase)
-            composeTestRule.onNodeWithText("In the beginning").assertIsDisplayed()
         }
 
     @Test

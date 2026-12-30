@@ -11,8 +11,10 @@ import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.bibles.models.BibleBook
 import com.youversion.platform.core.bibles.models.BibleBookIntro
 import com.youversion.platform.core.bibles.models.BibleChapter
+import com.youversion.platform.core.bibles.models.BibleVerse
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.core.domain.Storage
+import com.youversion.platform.reader.BibleReaderAudioMode
 import com.youversion.platform.reader.domain.BibleReaderRepository
 import com.youversion.platform.reader.domain.UserSettingsRepository
 import com.youversion.platform.ui.views.audio.BibleAudioChapterLoader
@@ -37,6 +39,7 @@ internal val testVersion =
     BibleVersion(
         id = VERSION_ID,
         abbreviation = "NIV",
+        bookCodes = listOf("GEN", "EXO"),
         books =
             listOf(
                 book("GEN", chapterCount = 2),
@@ -72,7 +75,7 @@ private fun book(
                     id = "$it",
                     passageId = "$id.$it",
                     title = "$it",
-                    verses = null,
+                    verses = listOf(BibleVerse(id = "1", passageId = "$id.$it.1", title = "1")),
                 )
             },
         intro = intro,
@@ -182,6 +185,7 @@ internal class ReaderLyricsFixture(
         selection: AudioBibleSelection? = null,
         verseTexts: suspend (BibleReference) -> Map<Int, String>? = { mapOf(1 to "In the beginning", 2 to "Empty") },
         passageHost: ReaderPassageHost = ReaderPassageHost(passages) { requestedChapters += it },
+        audioMode: BibleReaderAudioMode = BibleReaderAudioMode.Lyrics,
     ): ReaderLyricsViewModel =
         ReaderLyricsViewModel(
             transport = transport,
@@ -199,6 +203,7 @@ internal class ReaderLyricsFixture(
             userSettingsRepository = UserSettingsRepository(storage),
             verseTexts = verseTexts,
             elapsedRealtime = { elapsedRealtimeMilliseconds },
+            audioMode = audioMode,
         )
 
     /** Lets every load that is due run, without moving the clock. */
@@ -206,24 +211,28 @@ internal class ReaderLyricsFixture(
         scope.runCurrent()
     }
 
-    /** Shows [reference] in the reader and lets the loads run. */
+    /** Shows [reference] in the reader, on its way elsewhere when [isNavigationPending], and lets the loads run. */
     fun ReaderLyricsViewModel.showInReader(
         reference: BibleReference?,
         version: BibleVersion? = testVersion,
+        isNavigationPending: Boolean = false,
     ) {
-        passages.value = ReaderPassage(reference, version)
+        passages.value = ReaderPassage(reference, version, isNavigationPending)
         settle()
     }
 
-    /** Applies each chapter the session asked the reader to open, and lets the loads run. */
+    /**
+     * Applies each chapter the session asked the reader to open, all but the last still on the way to the next, and lets
+     * the loads run.
+     */
     fun ReaderLyricsViewModel.followChapterRequests() {
         while (requestedChapters.isNotEmpty()) {
             val reference = requestedChapters.removeAt(0)
-            showInReader(reference)
+            showInReader(reference, isNavigationPending = requestedChapters.isNotEmpty())
         }
     }
 
-    /** Opens Lyrics on [reference] with recording `a`. */
+    /** Opens a session on [reference] with recording `a`. */
     fun ReaderLyricsViewModel.openOn(reference: BibleReference) {
         showInReader(reference)
         onAction(ReaderLyricsViewModel.Action.Open)

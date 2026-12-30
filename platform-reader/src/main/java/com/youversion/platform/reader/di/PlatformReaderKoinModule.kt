@@ -4,6 +4,7 @@ import android.os.SystemClock
 import com.youversion.platform.core.api.YouVersionApi
 import com.youversion.platform.core.audiobibles.api.AudioBiblesApi
 import com.youversion.platform.core.bibles.domain.BibleChapterRepository
+import com.youversion.platform.reader.BibleReaderAudioMode
 import com.youversion.platform.reader.BibleReaderViewModel
 import com.youversion.platform.reader.audio.ReaderLyricsViewModel
 import com.youversion.platform.reader.domain.BibleReaderRepository
@@ -55,6 +56,7 @@ internal val PlatformReaderKoinModule =
                 userSettingsRepository = get(),
                 verseTexts = { reference -> BibleVersionRendering.verseTexts(bibleChapterRepository, reference) },
                 elapsedRealtime = SystemClock::elapsedRealtime,
+                audioMode = params.getOrNull() ?: BibleReaderAudioMode.Lyrics,
             )
         }
     }
