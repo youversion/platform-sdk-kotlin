@@ -57,15 +57,16 @@ private val plainReadingsFirst: AudioBibleSelection = { _, audioBibles -> audioB
  * The custom verse action's snackbar sits just above the reader's chapter button, which rests on that bar, or on the
  * system navigation bar once the reader hides its bar on scroll.
  *
- * The reader plays the chapter's Audio Bible in its Drawer mode, which keeps the text in sight and marks the narrated
- * verse, preferring a plain reading over a dramatized one.
+ * The reader plays the chapter's Audio Bible in [audioMode], preferring a plain reading over a dramatized one.
  *
  * @param bibleReference The passage to open, or null to restore the last-read passage.
+ * @param audioMode How the reader presents the audio, which the user picks in the Examples tab.
  * @param onDestinationClick Called when the user picks a tab in the bottom bar.
  */
 @Composable
 fun BibleReaderViewTab(
     bibleReference: BibleReference?,
+    audioMode: BibleReaderAudioMode,
     onDestinationClick: (SampleDestination) -> Unit,
 ) {
     val fontDefinitionProvider =
@@ -103,7 +104,7 @@ fun BibleReaderViewTab(
             fontDefinitionProvider = fontDefinitionProvider,
             verseActions = BibleReaderVerseAction.defaults + customAction,
             audioBibleSelection = plainReadingsFirst,
-            audioMode = BibleReaderAudioMode.Drawer,
+            audioMode = audioMode,
             bottomBar = {
                 MaterialTheme(colorScheme = colorScheme, typography = typography) {
                     Box(

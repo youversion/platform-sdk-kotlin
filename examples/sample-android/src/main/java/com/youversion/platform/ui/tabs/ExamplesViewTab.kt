@@ -27,18 +27,23 @@ import androidx.compose.ui.unit.dp
 import com.youversion.platform.ui.components.GroupedCard
 import com.youversion.platform.ui.components.SampleBottomBar
 import com.youversion.platform.ui.components.SampleDestination
+import com.youversion.platform.ui.components.SegmentedSwitch
 import com.youversion.platform.ui.icons.BibleCardIcon
 import com.youversion.platform.ui.icons.NavigateIcon
 import com.youversion.platform.ui.icons.VerseOfTheDayIcon
 
 /**
- * The Examples tab: a list of SDK examples, each opening its own screen.
+ * The Examples tab: a list of SDK examples, each opening its own screen, and the Bible tab's audio mode.
  *
+ * @param isAudioDrawerMode Whether the Bible tab plays audio in the drawer rather than in Lyrics.
+ * @param onAudioDrawerModeChange Called with the new value when the user picks the other audio mode.
  * @param onDestinationClick Called when the user picks a tab in the bottom bar.
  * @param onExampleClick Called with the example's destination when the user picks an example.
  */
 @Composable
 fun ExamplesViewTab(
+    isAudioDrawerMode: Boolean,
+    onAudioDrawerModeChange: (Boolean) -> Unit,
     onDestinationClick: (SampleDestination) -> Unit,
     onExampleClick: (SampleDestination) -> Unit,
 ) {
@@ -88,6 +93,17 @@ fun ExamplesViewTab(
                     onClick = { onExampleClick(SampleDestination.VerseMarkers) },
                 )
             }
+            Text(
+                text = "Bible reader audio mode",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(start = 20.dp, top = 24.dp, end = 20.dp, bottom = 8.dp),
+            )
+            SegmentedSwitch(
+                labels = listOf("Drawer", "Lyrics"),
+                selectedIndex = if (isAudioDrawerMode) 0 else 1,
+                onSelect = { onAudioDrawerModeChange(it == 0) },
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            )
         }
     }
 }
