@@ -4,6 +4,14 @@ import com.youversion.platform.core.di.PlatformInternalApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/**
+ * The scripture text returned for one passage id, as [com.youversion.platform.core.bibles.api.BiblesApi.passage]
+ * fetches it.
+ *
+ * @property id The passage id the text belongs to, such as `JHN.3.1` or `GEN.INTRO`.
+ * @property content The text in the format that was requested, which is HTML unless another format was asked for.
+ * @property reference The passage's human-readable reference, such as `John 3:1`.
+ */
 @Serializable
 public class BiblePassage
     @PlatformInternalApi
@@ -35,7 +43,9 @@ public class BiblePassage
             const val REFERENCE = "reference"
         }
 
+        /** Sample values of [BiblePassage]. */
         public companion object {
+            /** A sample passage, John 3:1 with HTML content, for previews. */
             public val preview: BiblePassage =
                 BiblePassage(
                     id = "JHN.3.1",

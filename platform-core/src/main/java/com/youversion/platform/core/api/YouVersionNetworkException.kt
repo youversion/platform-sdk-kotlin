@@ -6,6 +6,13 @@ import java.util.Collections
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
+/**
+ * A request to the YouVersion Platform failed or could not be made. Check [reason] for why, and [statusCode],
+ * [serverMessage], [retryAfter] and [validationIssues] for the server's details when the failure came from an
+ * error response.
+ *
+ * @property reason Why the request failed.
+ */
 public class YouVersionNetworkException private constructor(
     public val reason: Reason,
     cause: Exception?,
@@ -65,6 +72,7 @@ public class YouVersionNetworkException private constructor(
                 MISSING_AUTHENTICATION,
             ).firstOrNull { it.name == name } ?: this
 
+        /** The known [Reason]s. */
         public companion object {
             /**
              * The server returned an error response the SDK does not classify more specifically.

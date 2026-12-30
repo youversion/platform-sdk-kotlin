@@ -31,10 +31,6 @@ internal class SessionRepository(
                     .toString()
                     .also { setInstallId(it) }
 
-    internal fun setInstallId(value: String) {
-        storage.putString(KEY_INSTALL_ID, value)
-    }
-
     var accessToken: String?
         get() = storage.getStringOrNull(KEY_ACCESS_TOKEN)
         set(value) = storage.putString(KEY_ACCESS_TOKEN, value)
@@ -93,4 +89,8 @@ internal class SessionRepository(
                 KEY_GRANTED_PERMISSIONS,
                 value.sorted().joinToString(PERMISSION_SEPARATOR).takeIf { it.isNotEmpty() },
             )
+
+    internal fun setInstallId(value: String) {
+        storage.putString(KEY_INSTALL_ID, value)
+    }
 }

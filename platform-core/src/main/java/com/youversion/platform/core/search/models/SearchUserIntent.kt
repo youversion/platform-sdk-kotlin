@@ -21,6 +21,7 @@ public class SearchUserIntent(
 
     override fun toString(): String = "SearchUserIntent(rawValue=$rawValue)"
 
+    /** The known [SearchUserIntent] values. */
     public companion object {
         /** A specific address in scripture, such as `John 3:16`. */
         public val reference: SearchUserIntent = SearchUserIntent("reference")

@@ -15,6 +15,22 @@ import kotlinx.serialization.encoding.Encoder
 private fun optionalVerse(verse: Int): Int? = verse
 
 // The primary constructor is private so a reference can only be built as one of the three shapes below.
+
+/**
+ * A Bible reference: a version, a book, a chapter, and optionally one verse or a range of verses within that chapter.
+ * A reference never spans more than one chapter.
+ *
+ * Build one with the constructor for a whole chapter, a single verse, or a verse range. Each throws
+ * [IllegalArgumentException] when the chapter or a verse is less than 1, or when a range ends before it starts.
+ * Two references are equal when every property is equal.
+ *
+ * @property versionId The id of the Bible version.
+ * @property bookUSFM The book's USFM code, such as `JHN`, as it was given. [chapterUSFM] and [asUSFM] uppercase it.
+ * @property chapter The chapter number, 1 or greater.
+ * @property verseStart The first verse, or `null` when the reference is a whole chapter.
+ * @property verseEnd The last verse, equal to [verseStart] for a single verse, or `null` when the reference is a
+ *     whole chapter.
+ */
 @Serializable(with = BibleReferenceSerializer::class)
 public class BibleReference private constructor(
     public val versionId: Int,
@@ -47,9 +63,11 @@ public class BibleReference private constructor(
     public constructor(versionId: Int, bookUSFM: String, chapter: Int, verseStart: Int, verseEnd: Int) :
         this(versionId, bookUSFM, chapter, optionalVerse(verseStart), optionalVerse(verseEnd))
 
+    /** The chapter's USFM passage id with the book code uppercased, such as `JHN.3`, whether or not verses are set. */
     public val chapterUSFM: String
         get() = "${bookUSFM.uppercase()}.$chapter"
 
+    /** Whether the reference is a range of more than one verse. `false` for a single verse and for a whole chapter. */
     public val isRange: Boolean
         get() = verseStart != verseEnd
 
@@ -64,6 +82,10 @@ public class BibleReference private constructor(
             return if (start != null && end != null) start..end else 1..Int.MAX_VALUE
         }
 
+    /**
+     * The reference as a USFM passage id with the book code uppercased: `JHN.3` for a whole chapter, `JHN.3.16` for a
+     * single verse, and `JHN.3.16-JHN.3.18` for a range.
+     */
     public val asUSFM: String
         get() {
             val upperBookUSFM = bookUSFM.uppercase()
@@ -175,6 +197,11 @@ public class BibleReference private constructor(
         return outerVerses.first <= innerVerses.first && outerVerses.last >= innerVerses.last
     }
 
+    /**
+     * Whether this reference and [otherReference] are in the same version, book and chapter, and either share a verse
+     * or one ends on the verse just before the other starts. A whole chapter overlaps any reference within the same
+     * chapter.
+     */
     public fun isAdjacentOrOverlapping(otherReference: BibleReference): Boolean {
         if (versionId != otherReference.versionId ||
             bookUSFM != otherReference.bookUSFM ||
@@ -189,8 +216,17 @@ public class BibleReference private constructor(
         return a.verseRange.last >= b.verseRange.first - 1
     }
 
+    /** Ordering, merging and parsing of [BibleReference]s. */
     public companion object {
         // Static function equivalent
+
+        /**
+         * Orders [a] and [b] by [BibleReference.bookUSFM] in string order, which is not the order of books in the
+         * Bible, then by chapter, then by first verse, then by last verse. A whole chapter comes before any verse in
+         * the same chapter. [BibleReference.versionId] is not compared.
+         *
+         * @return `-1` when [a] comes first, `1` when [b] comes first, or `0` when neither comes first.
+         */
         public fun compare(
             a: BibleReference,
             b: BibleReference,
@@ -221,6 +257,13 @@ public class BibleReference private constructor(
             }
         }
 
+        /**
+         * Sorts [references] as [compare] orders them and merges each run of adjacent or overlapping references, as
+         * [BibleReference.isAdjacentOrOverlapping] defines them, into one with [referenceByMerging]. References that
+         * are not adjacent are kept apart, so gaps between verses remain.
+         *
+         * @return The sorted, merged references. Empty when [references] is empty.
+         */
         public fun referencesByMerging(references: List<BibleReference>): List<BibleReference> {
             val tmp = references.toMutableList()
             tmp.sort()
@@ -238,6 +281,13 @@ public class BibleReference private constructor(
             return tmp
         }
 
+        /**
+         * Merges two adjacent or overlapping references into one. When either is a whole chapter, returns that whole
+         * chapter; otherwise returns the range from the earlier first verse to the later last verse.
+         *
+         * @throws IllegalArgumentException if [a] and [b] are not adjacent or overlapping, as
+         *     [BibleReference.isAdjacentOrOverlapping] defines it.
+         */
         public fun referenceByMerging(
             a: BibleReference,
             b: BibleReference,
@@ -265,6 +315,17 @@ public class BibleReference private constructor(
             )
         }
 
+        /**
+         * Parses a USFM passage id into a reference in the version [versionId], without checking that the version has
+         * that book, chapter or verse. The book code must be three letters, digits or underscores, and is uppercased.
+         *
+         * Accepts `GEN.1`, `GEN.1.3`, `GEN.1.3-5`, `GEN.1.3-1.5` and `GEN.1.3-GEN.1.5`. A chapter range such as
+         * `GEN.1-2` becomes its first chapter.
+         *
+         * @return The reference, or `null` when [usfm] has none of these forms, a verse range crosses into another
+         *     chapter or book, a range ends before it starts, or a number does not fit in an [Int].
+         * @throws IllegalArgumentException if the chapter or a verse number is 0.
+         */
         public fun unvalidatedReference(
             usfm: String,
             versionId: Int,

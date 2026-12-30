@@ -246,6 +246,32 @@ class LanguageRepositoryTest : YouVersionPlatformTest {
         }
 
     @Test
+    fun `test languageName prefers the modern language code of a legacy locale`() =
+        runTest {
+            Locale.setDefault(Locale("iw", "IL"))
+            MockEngine { _ ->
+                respondJson(
+                    """
+                    {
+                        "data": [
+                            {
+                                "id": "de",
+                                "language": "de",
+                                "display_names": {"en": "German (en)", "he": "German (he)"}
+                            }
+                        ]
+                    }
+                    """.trimIndent(),
+                )
+            }.also { engine -> startYouVersionPlatformTest(engine) }
+
+            YouVersionPlatformConfiguration.configure(appKey = "app")
+            repository.loadLanguageNames(null)
+
+            assertEquals("German (he)", repository.languageName("de"))
+        }
+
+    @Test
     fun `test languageName prefers version languageTag when locale does not match`() =
         runTest {
             Locale.setDefault(Locale.FRANCE)
@@ -474,6 +500,20 @@ class LanguageRepositoryTest : YouVersionPlatformTest {
     fun `test Accept-Language is omitted when the locale has no language`() =
         runTest {
             Locale.setDefault(Locale.ROOT)
+
+            MockEngine { request ->
+                assertNull(request.headers[HttpHeaders.AcceptLanguage])
+                respondJson("""{"data": []}""")
+            }.also { engine -> startYouVersionPlatformTest(engine) }
+
+            YouVersionPlatformConfiguration.configure(appKey = "app")
+            repository.languages()
+        }
+
+    @Test
+    fun `test Accept-Language is omitted when the locale names only a private use tag`() =
+        runTest {
+            Locale.setDefault(Locale.forLanguageTag("x-acme"))
 
             MockEngine { request ->
                 assertNull(request.headers[HttpHeaders.AcceptLanguage])

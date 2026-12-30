@@ -4,6 +4,14 @@ import com.youversion.platform.core.di.PlatformInternalApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/**
+ * The layout of one Bible version: its text direction and its books with their chapters and verses, as
+ * [com.youversion.platform.core.bibles.api.BiblesApi.versionIndex] fetches it.
+ *
+ * @property textDirection The version's text direction, such as `ltr` or `rtl`, or `null` when the platform sends
+ *     `null`.
+ * @property books The version's books, or `null` when the platform sends `null`.
+ */
 @Serializable
 public class BibleVersionIndex
     @PlatformInternalApi
@@ -26,8 +34,12 @@ public class BibleVersionIndex
 
         override fun toString(): String = "BibleVersionIndex(textDirection=$textDirection, books=$books)"
 
+        /** The JSON field names a [BibleVersionIndex] is read from and written to. */
         public object CodingKey {
+            /** The field for [BibleVersionIndex.textDirection]. */
             public const val TEXT_DIRECTION: String = "text_direction"
+
+            /** The field for [BibleVersionIndex.books]. */
             public const val BOOKS: String = "books"
         }
     }

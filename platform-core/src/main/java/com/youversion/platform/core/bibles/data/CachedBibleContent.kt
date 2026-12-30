@@ -3,6 +3,8 @@ package com.youversion.platform.core.bibles.data
 /**
  * A cached value together with the time it expires, as epoch milliseconds.
  * A null [expiresAt] means the value never expires (downloaded content).
+ *
+ * @property value The cached content.
  */
 public class CachedBibleContent<T>(
     public val value: T,

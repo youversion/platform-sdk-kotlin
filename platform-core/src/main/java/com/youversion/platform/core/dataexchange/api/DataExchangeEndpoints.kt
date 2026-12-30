@@ -22,6 +22,10 @@ import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.putJsonArray
 
+/**
+ * The SDK's [DataExchangeApi], available as [com.youversion.platform.core.api.YouVersionApi.dataExchange], plus the
+ * URL of the permission page.
+ */
 public object DataExchangeEndpoints : DataExchangeApi {
     private val httpClient: HttpClient
         get() = PlatformCoreKoinComponent.httpClient

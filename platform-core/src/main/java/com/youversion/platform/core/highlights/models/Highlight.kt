@@ -4,6 +4,20 @@ import com.youversion.platform.core.di.PlatformInternalApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/**
+ * A highlight in the platform's wire shape, as the highlights API sends and returns it.
+ *
+ * @property id The server's identifier for the highlight, or `null` when the response omits it.
+ * @property bibleId The id of the Bible version the highlight belongs to.
+ * @property passageId The passage id the highlight marks, such as `JHN.3.16`, or a range such as
+ *     `JHN.3.16-JHN.3.18`.
+ * @property color The highlight's color as a hex string, such as `ff00ff`.
+ * @property userId The id of the user who owns the highlight, or `null` when the response omits it.
+ * @property createTime When the highlight was created, as the server formats it, or `null` when the response omits
+ *     it.
+ * @property updateTime When the highlight was last changed, as the server formats it, or `null` when the response
+ *     omits it.
+ */
 @Serializable
 public class Highlight
     @PlatformInternalApi

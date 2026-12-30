@@ -3,6 +3,10 @@ package com.youversion.platform.core.languages.api
 import com.youversion.platform.core.api.PaginatedResponse
 import com.youversion.platform.core.languages.models.Language
 
+/**
+ * Lists the languages the YouVersion Platform supports. Reach it through
+ * [com.youversion.platform.core.api.YouVersionApi.languages].
+ */
 public interface LanguagesApi {
     /**
      * Retrieves a list of languages supported in the Platform.

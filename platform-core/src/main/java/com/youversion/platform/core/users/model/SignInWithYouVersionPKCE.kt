@@ -25,12 +25,17 @@ public data class SignInWithYouVersionPKCEParameters(
 
 /**
  * Data class holding the generated authorization URL and the PKCE parameters used to create it.
+ *
+ * @property url The sign-in page URL to open, carrying the app key, redirect URI, requested permissions, and the
+ *     code challenge, state and nonce from [parameters].
+ * @property parameters The PKCE parameters the URL was built from. Keep them to complete the sign-in.
  */
 @PlatformInternalApi
 public data class SignInWithYouVersionPKCEAuthorizationRequest(
     val url: String,
     val parameters: SignInWithYouVersionPKCEParameters,
 ) {
+    /** Creates a [SignInWithYouVersionPKCEAuthorizationRequest] with fresh PKCE parameters. */
     public companion object {
         /**
          * Creates a fully-formed PKCE authorization request.

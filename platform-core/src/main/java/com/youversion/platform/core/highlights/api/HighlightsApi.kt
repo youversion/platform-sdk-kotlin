@@ -2,6 +2,10 @@ package com.youversion.platform.core.highlights.api
 
 import com.youversion.platform.core.highlights.models.Highlight
 
+/**
+ * Creates, reads, recolors and deletes the signed-in user's highlights. Reach it through
+ * [com.youversion.platform.core.api.YouVersionApi.highlights].
+ */
 public interface HighlightsApi {
     /**
      * Creates a new Bible highlight on YouVersion.
@@ -33,7 +37,7 @@ public interface HighlightsApi {
      *
      * @param versionId: The ID of the Bible version to fetch highlights for.
      * @param passageId: The passage identifier (e.g., "JHN.5").
-     * @returns: An array of highlight data representing the user's highlights in the specified chapter.
+     * @return The user's highlights in the specified chapter, empty when the chapter holds none.
      * @throws [com.youversion.platform.core.api.YouVersionNetworkException] with reason
      *         [com.youversion.platform.core.api.YouVersionNetworkException.Reason.NOT_PERMITTED] when the user has not
      *         granted this app access to their highlights. This applies to the whole account rather than to the

@@ -31,18 +31,13 @@ import io.ktor.http.HeadersBuilder
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMessageBuilder
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.Json
 import org.koin.core.module.dsl.factoryOf
 import org.koin.core.qualifier.named
 import org.koin.dsl.bind
 import org.koin.dsl.module
-
-internal fun platformAppKoinModule(context: Context) =
-    module {
-        single { context.applicationContext }
-        single { OkHttp.create() } bind HttpClientEngine::class
-        factoryOf(::SharedPreferencesStorage) bind Storage::class
-    }
 
 internal val PlatformCoreCacheKoinModule =
     module {
@@ -102,6 +97,16 @@ internal val PlatformCoreKoinModule =
             }
         }
     }
+
+internal fun platformAppKoinModule(
+    context: Context,
+    backgroundDispatcher: CoroutineDispatcher = Dispatchers.Default,
+) = module {
+    single { context.applicationContext }
+    single(named("background")) { backgroundDispatcher }
+    single { OkHttp.create() } bind HttpClientEngine::class
+    factoryOf(::SharedPreferencesStorage) bind Storage::class
+}
 
 private fun HttpMessageBuilder.defaultRequestHeaders(): HeadersBuilder =
     headers {

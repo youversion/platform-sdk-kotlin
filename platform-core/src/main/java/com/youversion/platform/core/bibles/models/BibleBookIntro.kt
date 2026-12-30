@@ -4,6 +4,14 @@ import com.youversion.platform.core.di.PlatformInternalApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/**
+ * The introduction to a book of one Bible version. Fetch its text by passing [passageId] to
+ * [com.youversion.platform.core.bibles.api.BiblesApi.passage].
+ *
+ * @property id The introduction's identifier within the book.
+ * @property passageId The passage id of the introduction's text.
+ * @property title The introduction's title, such as `Introduction to Genesis`.
+ */
 @Serializable
 public class BibleBookIntro
     @PlatformInternalApi
@@ -29,9 +37,15 @@ public class BibleBookIntro
 
         override fun toString(): String = "BibleBookIntro(id=$id, passageId=$passageId, title=$title)"
 
+        /** The JSON field names a [BibleBookIntro] is read from and written to. */
         public object CodingKey {
+            /** The field for [BibleBookIntro.id]. */
             public const val ID: String = "id"
+
+            /** The field for [BibleBookIntro.passageId]. */
             public const val PASSAGE_ID: String = "passage_id"
+
+            /** The field for [BibleBookIntro.title]. */
             public const val TITLE: String = "title"
         }
     }

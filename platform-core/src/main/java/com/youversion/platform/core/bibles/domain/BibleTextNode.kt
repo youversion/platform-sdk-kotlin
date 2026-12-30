@@ -12,18 +12,35 @@ import javax.xml.parsers.SAXParserFactory
  * An enum representing the different types of nodes in the Bible text content tree.
  */
 public enum class BibleTextNodeType {
+    /** A `div` or `block` element. */
     BLOCK,
+
+    /** A `table` element. */
     TABLE,
+
+    /** A `tr` element: a table row. */
     ROW,
+
+    /** A `td` element: a table cell. */
     CELL,
+
+    /** A run of text, held in [BibleTextNode.text]. */
     TEXT,
+
+    /** A `span` element. */
     SPAN,
+
+    /** The `root` element that [BibleTextNode.parse] wraps around the content it parses. */
     ROOT,
 }
 
 /**
  * A single node in a parsed HTML/XML-like tree.
  * This structure is created by parsing raw HTML content from the Bible API.
+ *
+ * @property name The element's name in lowercase, such as `div` or `span`, or `text` for a run of text.
+ * @property classes The values of the element's `class` attribute, split on whitespace. Empty when it has none.
+ * @property attributes The element's attributes other than `class`, by name. Empty when it has none.
  */
 public class BibleTextNode
     @PlatformInternalApi
@@ -35,14 +52,25 @@ public class BibleTextNode
         public val attributes: Map<String, String> = mapOf(),
     ) {
         private var _text: String = text
+
+        /**
+         * The text of a [BibleTextNodeType.TEXT] node, with each run of whitespace collapsed to one space when
+         * [BibleTextNode.parse] built the node. Empty for an element.
+         */
         public val text: String get() = _text
 
         private val _children: MutableList<BibleTextNode> = children.toMutableList()
+
+        /** The node's child elements and text runs, in document order. */
         public val children: List<BibleTextNode> = Collections.unmodifiableList(_children)
 
         // This internal property is a transient helper for the parser and not part of the final data model.
         internal var textSegments: MutableList<String> = mutableListOf()
 
+        /**
+         * The kind of node, derived from [name]. Reading it throws [IllegalArgumentException] when [name] is not one
+         * the SDK supports; every node that [BibleTextNode.parse] returns has a supported name.
+         */
         public val type: BibleTextNodeType
             get() =
                 when (name) {
@@ -78,6 +106,7 @@ public class BibleTextNode
         override fun toString(): String =
             "BibleTextNode(name=$name, text=$text, children=$children, classes=$classes, attributes=$attributes)"
 
+        /** Parses Bible text HTML into a [BibleTextNode] tree. */
         public companion object {
             private val supportedElementNames =
                 setOf("block", "div", "root", "span", "table", "td", "text", "tr")

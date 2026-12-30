@@ -15,6 +15,7 @@ import com.youversion.platform.core.highlights.models.Highlight
 import com.youversion.platform.core.highlights.models.isSameHighlightColor
 import com.youversion.platform.core.notes.api.NoteChanges
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -76,6 +77,15 @@ internal data class PendingHighlightOperation(
  *
  * Mirrors the Swift SDK's `OperationResult`: it is keyed by [operationId] and refreshed each time the operation is
  * processed, so callers can inspect whether a specific write succeeded, why it failed, and how many times it has retried.
+ *
+ * @property isSuccess Whether the server accepted every reference the operation sent on this attempt.
+ * @property error Why the attempt failed, or `null` when [isSuccess] is `true`. A
+ *     [com.youversion.platform.core.api.YouVersionNetworkException] with reason
+ *     [com.youversion.platform.core.api.YouVersionNetworkException.Reason.NOT_PERMITTED] means the server refused
+ *     this write, or another one, so the operation was dropped without being retried. Any other error is the
+ *     exception the attempt threw, or an [IllegalStateException] when the server reported a failure without one.
+ * @property retryCount How many earlier attempts failed and were retried, plus one when this attempt failed for a
+ *     reason other than a refusal.
  */
 public class OperationResult
     @PlatformInternalApi
@@ -143,9 +153,10 @@ private data class OperationOutcome(
  * one user's cached highlights cannot be read after a sign-out, sign-in, or account switch. Emissions are compared
  * against the session read at construction rather than the first emission, which can already be the new session.
  *
- * That collection is unconfined, so [reset] runs inline on the thread that published the change rather than on a
- * later dispatch. The clear is therefore part of the session change rather than something that trails it: no reader
- * can observe the new session while the cache still holds the previous one's highlights.
+ * That collection runs on [sessionChangeDispatcher]. On its default, [Dispatchers.Unconfined], [reset] runs inline on
+ * the thread that published the change rather than on a later dispatch. The clear is therefore part of the session
+ * change rather than something that trails it: no reader can observe the new session while the cache still holds the
+ * previous one's highlights.
  */
 public class BibleHighlightsRepository internal constructor(
     private val api: HighlightsApi = HighlightsEndpoints,
@@ -154,6 +165,7 @@ public class BibleHighlightsRepository internal constructor(
     private val currentSessionId: () -> String? = { YouVersionApi.currentSessionId },
     sessionIdChanges: Flow<String?> =
         YouVersionPlatformConfiguration.configState.map { currentSessionId() },
+    sessionChangeDispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
 ) {
     /**
      * Test-only constructor exposing just the [api] dependency so consumer-module tests can supply a mock while the
@@ -205,7 +217,7 @@ public class BibleHighlightsRepository internal constructor(
 
     init {
         var previousSessionId = currentSessionId()
-        scope.launch(Dispatchers.Unconfined) {
+        scope.launch(sessionChangeDispatcher) {
             sessionIdChanges.collect { sessionId ->
                 if (previousSessionId != sessionId) {
                     previousSessionId = sessionId
@@ -542,7 +554,7 @@ public class BibleHighlightsRepository internal constructor(
                 val (batch, generationAtStart) = batchState
 
                 val failed = mutableListOf<PendingHighlightOperation>()
-                var wasRefused = false
+                var isRefused = false
                 for ((index, operation) in batch.withIndex()) {
                     var thrownError: Throwable? = null
                     val outcome =
@@ -571,7 +583,7 @@ public class BibleHighlightsRepository internal constructor(
                             references = outcome.rejectedReferences + outcome.failedReferences,
                             alreadyAbandonedOperations = failed + batch.drop(index + 1),
                         )
-                        wasRefused = true
+                        isRefused = true
                         break
                     }
 
@@ -601,11 +613,11 @@ public class BibleHighlightsRepository internal constructor(
                     }
                 }
 
-                if (wasRefused || failed.isEmpty()) {
+                if (isRefused || failed.isEmpty()) {
                     continue
                 }
 
-                val didRequeue =
+                val isRequeued =
                     queueLock.withLock {
                         if (operationGeneration != generationAtStart) {
                             false
@@ -614,7 +626,7 @@ public class BibleHighlightsRepository internal constructor(
                             true
                         }
                     }
-                if (didRequeue) {
+                if (isRequeued) {
                     delay(backoffMillis(failed.maxOf { it.retryCount }))
                 }
             }
@@ -663,7 +675,7 @@ public class BibleHighlightsRepository internal constructor(
                 break
             }
             val passageId = reference.asUSFM
-            val succeeded =
+            val isSynced =
                 try {
                     when (change) {
                         is HighlightChange.SetColor -> {
@@ -680,7 +692,7 @@ public class BibleHighlightsRepository internal constructor(
                     rejectedReferences.addAll(operation.references.drop(index))
                     break
                 }
-            if (succeeded) {
+            if (isSynced) {
                 syncedReferences.add(reference)
             } else {
                 failedReferences.add(reference)

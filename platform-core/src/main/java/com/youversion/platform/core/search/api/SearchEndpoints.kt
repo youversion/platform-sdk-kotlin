@@ -41,6 +41,8 @@ internal object SearchEndpoints : SearchApi {
     private val httpClient: HttpClient
         get() = PlatformCoreKoinComponent.httpClient
 
+    private val uuidRegex = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+
     fun searchQueriesUrl(
         languageRanges: List<String>,
         query: String? = null,
@@ -345,8 +347,6 @@ internal object SearchEndpoints : SearchApi {
     private fun requireValidQueryLength(query: String) {
         require(query.graphemeClusterCount in 1..100) { "query must be between 1 and 100 grapheme clusters" }
     }
-
-    private val uuidRegex = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 
     private fun isUuid(value: String): Boolean = uuidRegex.matches(value)
 

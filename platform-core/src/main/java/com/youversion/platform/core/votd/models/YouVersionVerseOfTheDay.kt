@@ -38,13 +38,21 @@ public class YouVersionVerseOfTheDay
         override fun toString(): String =
             "YouVersionVerseOfTheDay(day=$day, passageUsfm=$passageUsfm, imageId=$imageId)"
 
+        /** The JSON field names a [YouVersionVerseOfTheDay] is read from and written to. */
         public object CodingKey {
+            /** The field for [YouVersionVerseOfTheDay.day]. */
             public const val DAY: String = "day"
+
+            /** The field for [YouVersionVerseOfTheDay.passageUsfm]. */
             public const val PASSAGE_ID: String = "passage_id"
+
+            /** The field for [YouVersionVerseOfTheDay.imageId]. */
             public const val IMAGE_ID: String = "image_id"
         }
 
+        /** Sample values of [YouVersionVerseOfTheDay]. */
         public companion object {
+            /** A sample verse of the day, day 1 with Isaiah 43:19 and no image, for previews. */
             public val preview: YouVersionVerseOfTheDay =
                 YouVersionVerseOfTheDay(
                     day = 1,

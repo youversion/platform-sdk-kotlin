@@ -87,6 +87,7 @@ public class NoteStatus(
 
     override fun toString(): String = rawValue
 
+    /** The known [NoteStatus] values. */
     public companion object {
         /** Only the note's author can see it. */
         public val PRIVATE: NoteStatus = NoteStatus("private")
