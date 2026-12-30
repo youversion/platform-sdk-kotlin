@@ -14,7 +14,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -97,14 +96,7 @@ class ReaderNavigationPriorityTests {
         val audio =
             fixture.viewModel(
                 audioMode = audioMode,
-                passageHost =
-                    ReaderPassageHost(
-                        passages =
-                            reader.state.map {
-                                ReaderPassage(it.audioReference, it.bibleVersion, it.isNavigationPending)
-                            },
-                        openChapter = { reader.onAction(BibleReaderViewModel.Action.SelectReference(it)) },
-                    ),
+                passageHost = readerPassageHost(reader),
             )
 
         val playedReferences: List<BibleReference>
@@ -311,6 +303,171 @@ class ReaderNavigationPriorityTests {
             assertPlaying(genesis2)
             endChapter()
             assertPlaying(exodus1)
+        }
+
+    @Test
+    fun `asking for the chapter already shown, while another version loads, keeps the ended chapter from moving on`() {
+        val verse20 = BibleReference(VERSION_ID, "GEN", 1, 20)
+        listOf(BibleReaderAudioMode.Drawer, BibleReaderAudioMode.Lyrics).forEach { audioMode ->
+            listOf(
+                BibleReaderViewModel.Action.GoToSearchResult(verse20),
+                BibleReaderViewModel.Action.SelectReference(genesis1),
+                BibleReaderViewModel.Action.SwitchToVersion(VERSION_ID),
+            ).forEach { selection ->
+                sessionTest(audioMode = audioMode) {
+                    chooseOtherVersion()
+                    endChapter()
+
+                    reader.onAction(selection)
+                    fixture.settle()
+                    loadOtherVersion()
+
+                    assertSilentOn(genesis1)
+                    assertEquals(listOf(genesis1), playedReferences, "$selection in $audioMode")
+                    assertFalse(reader.state.value.isNavigationPending)
+
+                    audio.onAction(Action.TogglePlayback)
+                    assertPlaying(genesis1)
+                    endChapter()
+                    assertPlaying(genesis2)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a version that fails to load after a search result in the same chapter does not bring the next chapter`() =
+        sessionTest {
+            chooseOtherVersion()
+            endChapter()
+            reader.onAction(
+                BibleReaderViewModel.Action.GoToSearchResult(BibleReference(VERSION_ID, "GEN", 1, 20)),
+            )
+            fixture.settle()
+            chooseOtherVersion()
+
+            failOtherVersion()
+
+            assertSilentOn(genesis1)
+            assertEquals(listOf(genesis1), playedReferences)
+        }
+
+    @Test
+    fun `a search result in the same chapter before it ends does not hold back the next chapter`() =
+        sessionTest {
+            chooseOtherVersion()
+            reader.onAction(
+                BibleReaderViewModel.Action.GoToSearchResult(BibleReference(VERSION_ID, "GEN", 1, 20)),
+            )
+            fixture.settle()
+            assertPlaying(genesis1)
+
+            endChapter()
+
+            assertPlaying(genesis2)
+        }
+
+    @Test
+    fun `a card that plays while the chosen version's audio is looked up leaves that version silent`() {
+        listOf(false, true).forEach { isCardStopped ->
+            sessionTest {
+                val recording = fixture.holdChapter("c", genesis1)
+                chooseOtherVersion()
+                loadOtherVersion()
+                assertTrue(audio.state.value.showsPause)
+
+                transport.playCard(CARD)
+                assertFalse(audio.state.value.showsPause)
+                if (isCardStopped) transport.stop(CARD)
+                recording.complete(fixture.audioChapter("c", genesis1))
+                fixture.settle()
+
+                assertSilentOn(genesis1.inOtherVersion)
+                assertEquals(listOf(genesis1), playedReferences)
+            }
+        }
+    }
+
+    @Test
+    fun `a card that plays while the next chapter's audio is looked up leaves that chapter silent`() {
+        listOf(BibleReaderAudioMode.Drawer, BibleReaderAudioMode.Lyrics).forEach { audioMode ->
+            listOf<Session.() -> Unit>(
+                { audio.onAction(Action.GoToAdjacentChapter(isNext = true)) },
+                { endChapter() },
+            ).forEach { moveOn ->
+                sessionTest(audioMode = audioMode) {
+                    val recording = fixture.holdChapter("a", genesis2)
+                    moveOn()
+                    fixture.settle()
+                    assertTrue(audio.state.value.showsPause)
+
+                    transport.playCard(CARD)
+                    transport.stop(CARD)
+                    recording.complete(fixture.audioChapter("a", genesis2))
+                    fixture.settle()
+
+                    assertSilentOn(genesis2)
+                    assertEquals(listOf(genesis1), playedReferences)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `Play pressed after a card took over still plays the chapter once its audio is found and the card stops`() =
+        sessionTest {
+            val recording = fixture.holdChapter("a", genesis2)
+            audio.onAction(Action.GoToAdjacentChapter(isNext = true))
+            fixture.settle()
+            transport.playCard(CARD)
+
+            audio.onAction(Action.TogglePlayback)
+            transport.tick(1_000)
+            assertTrue(audio.state.value.showsPause)
+            transport.stop(CARD)
+            recording.complete(fixture.audioChapter("a", genesis2))
+            fixture.settle()
+
+            assertPlaying(genesis2)
+        }
+
+    @Test
+    fun `a card that resumes after Play was pressed leaves the chapter silent once its audio is found`() =
+        sessionTest {
+            val recording = fixture.holdChapter("a", genesis2)
+            audio.onAction(Action.GoToAdjacentChapter(isNext = true))
+            fixture.settle()
+            transport.playCard(CARD)
+            transport.pause(CARD)
+            audio.onAction(Action.TogglePlayback)
+            assertTrue(audio.state.value.showsPause)
+
+            transport.resume(CARD)
+            assertFalse(audio.state.value.showsPause)
+            transport.stop(CARD)
+            recording.complete(fixture.audioChapter("a", genesis2))
+            fixture.settle()
+
+            assertSilentOn(genesis2)
+            assertEquals(listOf(genesis1), playedReferences)
+        }
+
+    @Test
+    fun `a card that pauses after Play was pressed does not stop the chapter from playing`() =
+        sessionTest {
+            val recording = fixture.holdChapter("a", genesis2)
+            audio.onAction(Action.GoToAdjacentChapter(isNext = true))
+            fixture.settle()
+            transport.playCard(CARD)
+            audio.onAction(Action.TogglePlayback)
+
+            transport.pause(CARD)
+            assertTrue(audio.state.value.showsPause)
+            transport.stop(CARD)
+            recording.complete(fixture.audioChapter("a", genesis2))
+            fixture.settle()
+
+            assertPlaying(genesis2)
         }
 
     @Test

@@ -2,8 +2,10 @@ package com.youversion.platform.reader.audio
 
 import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.bibles.models.BibleVersion
+import com.youversion.platform.reader.BibleReaderViewModel
 import com.youversion.platform.ui.views.audio.BibleAudioChapterRecording
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -17,24 +19,45 @@ internal val sleepTimerOptions: List<Duration> =
  *
  * @property isNavigationPending Whether the reader was asked to move and still shows the passage it is leaving, as
  *     while another version loads.
+ * @property navigationCount How many times the reader landed on a passage it was asked for, as
+ *     `BibleReaderViewModel.State.navigationCount`. A change with the same [reference] means the reader was asked for the
+ *     passage it already showed.
  */
 internal data class ReaderPassage(
     val reference: BibleReference?,
     val version: BibleVersion?,
     val isNavigationPending: Boolean = false,
+    val navigationCount: Int = 0,
 )
 
 /**
- * Connects Lyrics to the reader's current passage and lets Lyrics ask the reader to show another chapter.
+ * Connects the audio session to the reader's current passage and lets it move the reader.
  *
  * [openChapter] must cancel any navigation still in flight, so only the latest destination reaches [passages]. Until
  * the reader shows that destination, [passages] must mark what it emits as [ReaderPassage.isNavigationPending]. A passage
  * without that mark is where the reader settled, which is another passage when a later navigation replaced this one.
+ *
+ * [onSeek] runs each time the listener moves playback within the chapter.
  */
 internal class ReaderPassageHost(
     val passages: Flow<ReaderPassage>,
+    val onSeek: () -> Unit = {},
     val openChapter: (BibleReference) -> Unit,
 )
+
+/**
+ * The [ReaderPassageHost] of the reader [viewModel] runs. A seek clears the verse the reader is pointing at, such as a
+ * search result, so the verse playback moves to is not dimmed.
+ */
+internal fun readerPassageHost(viewModel: BibleReaderViewModel): ReaderPassageHost =
+    ReaderPassageHost(
+        passages =
+            viewModel.state.map {
+                ReaderPassage(it.audioReference, it.bibleVersion, it.isNavigationPending, it.navigationCount)
+            },
+        onSeek = { viewModel.onAction(BibleReaderViewModel.Action.ClearFocusedReference) },
+        openChapter = { viewModel.onAction(BibleReaderViewModel.Action.SelectReference(it)) },
+    )
 
 /** A narrator recording offered in the narrator picker. */
 internal data class NarratorChoice(

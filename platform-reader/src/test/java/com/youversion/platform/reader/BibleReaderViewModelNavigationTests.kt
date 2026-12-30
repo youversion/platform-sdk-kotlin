@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.util.concurrent.Executor
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -271,6 +272,46 @@ class BibleReaderViewModelNavigationTests {
 
         val landed = states.map { Triple(it.bibleVersion?.id, it.bibleReference.versionId, it.isNavigationPending) }
         assertEquals(listOf(Triple<Int?, Int, Boolean>(42, 42, false)), landed.distinct())
+    }
+
+    // ----- Counting navigations that landed
+
+    @Test
+    fun `the navigation count grows with each passage that lands, including the one already shown`() {
+        showVersion(multiBookVersion)
+        val exodus40 = BibleReference(versionId = 1, bookUSFM = "EXO", chapter = 40)
+        val leviticus1 = BibleReference(versionId = 1, bookUSFM = "LEV", chapter = 1)
+        every { bibleReaderRepository.nextChapter(any(), exodus40) } returns leviticus1
+        listOf(
+            BibleReaderViewModel.Action.SelectReference(exodus40),
+            BibleReaderViewModel.Action.SelectReference(exodus40),
+            BibleReaderViewModel.Action.GoToSearchResult(BibleReference(1, "EXO", chapter = 40, verse = 2)),
+            BibleReaderViewModel.Action.GoToNextChapter,
+            BibleReaderViewModel.Action.GoToNextChapter,
+            BibleReaderViewModel.Action.SelectIntro("LEV", "LEV.INTRO1"),
+            BibleReaderViewModel.Action.SwitchToVersion(1),
+        ).forEach { navigation ->
+            val count = viewModel.state.value.navigationCount
+
+            viewModel.onAction(navigation)
+
+            assertEquals(count + 1, viewModel.state.value.navigationCount, "$navigation")
+        }
+    }
+
+    @Test
+    fun `the navigation count waits for the version, and a version that fails to load leaves it alone`() {
+        showVersion(multiBookVersion)
+        val count = viewModel.state.value.navigationCount
+        val failing = CompletableDeferred<BibleVersion>()
+        coEvery { bibleVersionRepository.version(id = 42) } coAnswers { failing.await() }
+
+        viewModel.onAction(BibleReaderViewModel.Action.SwitchToVersion(42))
+        assertEquals(count, viewModel.state.value.navigationCount)
+        failing.completeExceptionally(IOException("offline"))
+
+        assertFalse(viewModel.state.value.isNavigationPending)
+        assertEquals(count, viewModel.state.value.navigationCount)
     }
 
     // ----- GoToNextChapter

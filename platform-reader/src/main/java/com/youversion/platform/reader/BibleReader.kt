@@ -21,9 +21,8 @@ import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.core.di.PlatformKoinGraph
 import com.youversion.platform.reader.audio.ReaderLyricsViewModel
-import com.youversion.platform.reader.audio.ReaderPassage
-import com.youversion.platform.reader.audio.ReaderPassageHost
 import com.youversion.platform.reader.audio.ReleaseOnLeave
+import com.youversion.platform.reader.audio.readerPassageHost
 import com.youversion.platform.reader.di.PlatformReaderKoinModule
 import com.youversion.platform.reader.screens.bible.BibleScreen
 import com.youversion.platform.reader.screens.fonts.FontsScreen
@@ -34,7 +33,6 @@ import com.youversion.platform.ui.views.audio.BibleAudioTransport
 import com.youversion.platform.ui.views.versions.BibleVersionsViewModel
 import com.youversion.platform.ui.views.versions.LanguagesScreen
 import com.youversion.platform.ui.views.versions.VersionsScreen
-import kotlinx.coroutines.flow.map
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.KoinIsolatedContext
 import org.koin.compose.module.rememberKoinModules
@@ -242,15 +240,7 @@ private fun BibleReaderContent(
                 parametersOf(
                     BibleAudioTransport.current(context),
                     audioBibleSelection,
-                    ReaderPassageHost(
-                        passages =
-                            bibleReaderViewModel.state.map {
-                                ReaderPassage(it.audioReference, it.bibleVersion, it.isNavigationPending)
-                            },
-                        openChapter = { reference ->
-                            bibleReaderViewModel.onAction(BibleReaderViewModel.Action.SelectReference(reference))
-                        },
-                    ),
+                    readerPassageHost(bibleReaderViewModel),
                     audioMode,
                 )
             }

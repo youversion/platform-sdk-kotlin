@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -38,11 +39,13 @@ import kotlin.time.Duration
  * that chapter. Every load takes a new generation, and a result applies only to the generation that is still current.
  * Audio starts only while the generation, the play intent, the sleep deadline, and ownership of [transport] all still
  * allow it. A pause withdraws permission to open the next chapter, including a pause from outside the session, such as
- * headphones unplugged or audio focus lost.
+ * headphones unplugged or audio focus lost. Another owner starting audio withdraws the play intent too, even when its
+ * audio stops before the session's chapter is ready.
  *
  * A navigation the reader has pending comes before moving on by itself. A chapter that ends meanwhile waits with its
- * play intent kept, so the passage the reader settles on plays. When the reader stays where it was, as after a version
- * fails to load, the next chapter plays.
+ * play intent kept, so another passage the reader settles on plays. When the reader stays where it was because a version
+ * failed to load, the next chapter plays. When it stays because it was asked for the passage it already showed, such as
+ * by a search result in the same chapter, the session stays there too, silent.
  *
  * Only a narrator the user selects is saved to [userSettingsRepository], by its stable id. Every load prefers the
  * saved narrator when the host's selection allows it, and a fallback to another recording leaves it saved. A selected
@@ -104,13 +107,18 @@ internal class ReaderLyricsViewModel(
                 if (isCurrentOwner && transportState.phase == BibleAudioPlaybackPhase.Paused) {
                     shouldAdvanceOnCompletion = false
                 }
-                if (!isCurrentOwner && transportState.activeOwnerId != null) stopAwaitingNavigation()
                 val position = if (isCurrentOwner) transportState.positionMilliseconds else null
                 if (position != null) {
                     moveTo(position, transportState)
                 } else {
                     _state.update { it.copy(showsPause = showsPauseFor(it.phase, transportState)) }
                 }
+            }.launchIn(viewModelScope)
+        transport.state
+            .map { it.activeOwnerId to it.isPlaybackRequested }
+            .distinctUntilChanged()
+            .onEach { (activeOwnerId, isPlaybackRequested) ->
+                if (activeOwnerId != null && activeOwnerId != ownerId && isPlaybackRequested) withdrawPlayIntent()
             }.launchIn(viewModelScope)
     }
 
@@ -140,12 +148,14 @@ internal class ReaderLyricsViewModel(
     /**
      * Brings the session in line with [passage]. While a requested chapter has yet to show, a passage the reader is
      * still leaving is ignored, and one it settled on is followed even when it is not that chapter. A sleep timer past
-     * its deadline expires first, so a play intent it should have ended neither opens a chapter nor carries over.
+     * its deadline expires first, so a play intent it should have ended neither opens a chapter nor carries over. A
+     * navigation that landed on the session's own chapter keeps an ended chapter from moving on to the next.
      */
     private fun syncReader(
         passage: ReaderPassage,
         chapterRequestId: Long?,
     ) {
+        val hasLandedNavigation = passage.navigationCount != readerPassage.navigationCount
         readerPassage = passage
         expireSleepIfDue()
         val reference = passage.reference
@@ -160,9 +170,10 @@ internal class ReaderLyricsViewModel(
                 if (media is Media.Loading && load?.generation != media.generation) {
                     startLoad(active.reference, media.generation)
                 }
-                if (media is Media.Ready && media.isAwaitingNavigation && !passage.isNavigationPending) {
-                    stopAwaitingNavigation()
-                    playNextChapter()
+                val hasSettled = hasLandedNavigation || !passage.isNavigationPending
+                if (media is Media.Ready && media.isAwaitingNavigation && hasSettled) {
+                    withdrawPlayIntent()
+                    if (!hasLandedNavigation) playNextChapter()
                 }
             }
 
@@ -460,7 +471,7 @@ internal class ReaderLyricsViewModel(
             is Media.Ready -> {
                 when {
                     media.isAwaitingNavigation -> {
-                        stopAwaitingNavigation()
+                        withdrawPlayIntent()
                     }
 
                     isOwner && transport.state.value.isPlaybackRequested -> {
@@ -563,6 +574,7 @@ internal class ReaderLyricsViewModel(
         val recording = active?.recording ?: return
         val clamped = position.coerceIn(recording.startMilliseconds, recording.endMilliseconds)
         _state.update { it.copy(seekCount = it.seekCount + 1, isReadAlongSuspended = false) }
+        passageHost.onSeek()
         if (isOwner) transport.seek(ownerId, clamped)
         moveTo(clamped, transport.state.value)
     }
@@ -632,15 +644,8 @@ internal class ReaderLyricsViewModel(
         val active = active ?: return
         val sleep = active.sleep as? Sleep.Armed ?: return
         if (sleep.generation != generation) return
-        shouldAdvanceOnCompletion = false
-        val media = active.media
-        render(
-            active.copy(
-                sleep = Sleep.Off,
-                media = if (media is Media.Loading) media.copy(intent = TransportIntent.Paused) else media,
-            ),
-        )
-        stopAwaitingNavigation()
+        render(active.copy(sleep = Sleep.Off))
+        withdrawPlayIntent()
         transport.pause(ownerId)
     }
 
@@ -679,11 +684,20 @@ internal class ReaderLyricsViewModel(
         openChapter(active, next, TransportIntent.Playing)
     }
 
-    /** Withdraws the play intent of a chapter that ended while the reader was moving elsewhere. */
-    private fun stopAwaitingNavigation() {
+    /**
+     * Withdraws the wish to hear a chapter that is still loading, one that ended while the reader was moving elsewhere,
+     * and the chapter after the one playing. Audio already playing keeps playing.
+     */
+    private fun withdrawPlayIntent() {
+        shouldAdvanceOnCompletion = false
         val active = active ?: return
-        val media = active.media as? Media.Ready ?: return
-        if (media.isAwaitingNavigation) render(active.copy(media = media.copy(isAwaitingNavigation = false)))
+        val media =
+            when (val media = active.media) {
+                is Media.Loading -> media.copy(intent = TransportIntent.Paused)
+                is Media.Ready -> media.copy(isAwaitingNavigation = false)
+                is Media.Failed -> media
+            }
+        if (media != active.media) render(active.copy(media = media))
     }
 
     private fun loadText(reference: BibleReference) {

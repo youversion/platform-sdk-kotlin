@@ -670,9 +670,10 @@ internal class BibleReaderViewModel(
     }
 
     /**
-     * Lands the reader on [reference] in [version], or on the intro of [introBookUSFM] when one is given, and saves the
-     * reference as the last one read. This replaces a navigation still pending: its selection is cancelled, and the
-     * passage and the end of the wait reach [state] together, so no observer sees the old passage as settled.
+     * Lands the reader on [reference] in [version], or on the intro of [introBookUSFM] when one is given, saves the
+     * reference as the last one read, and counts the landing in [State.navigationCount]. This replaces a navigation
+     * still pending: its selection is cancelled, and the passage and the end of the wait reach [state] together, so no
+     * observer sees the old passage as settled.
      */
     private fun showPassage(
         reference: BibleReference,
@@ -692,6 +693,7 @@ internal class BibleReaderViewModel(
                 focusedReference = it.focusedReference?.takeIf { focus -> reference.contains(focus) },
                 scrollTargetReference = it.scrollTargetReference?.takeIf { target -> reference.contains(target) },
                 isNavigationPending = false,
+                navigationCount = it.navigationCount + 1,
             )
         }
     }
@@ -712,6 +714,7 @@ internal class BibleReaderViewModel(
                 focusedReference = null,
                 scrollTargetReference = null,
                 isNavigationPending = false,
+                navigationCount = it.navigationCount + 1,
             )
         }
     }
@@ -1489,6 +1492,11 @@ internal class BibleReaderViewModel(
         val isWriteNotesGranted: Boolean = false,
         /** Whether a selected reference or version has yet to show, as while its version loads. */
         val isNavigationPending: Boolean = false,
+        /**
+         * How many times the reader landed on a passage it was asked for, including the one it already showed. It only
+         * grows, and a version that fails to load leaves it alone, so a change means a navigation succeeded.
+         */
+        val navigationCount: Int = 0,
     ) {
         /**
          * Whether the verse action sheet offers highlight colors. A signed-in reader keeps them even where sign-in is

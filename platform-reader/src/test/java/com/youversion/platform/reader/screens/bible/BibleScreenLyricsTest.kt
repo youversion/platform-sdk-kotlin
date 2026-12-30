@@ -64,11 +64,10 @@ import com.youversion.platform.reader.audio.READER_AUDIO_PLAYING_BARS_TAG
 import com.youversion.platform.reader.audio.ReaderLyricsFixture
 import com.youversion.platform.reader.audio.ReaderLyricsPhase
 import com.youversion.platform.reader.audio.ReaderLyricsViewModel
-import com.youversion.platform.reader.audio.ReaderPassage
-import com.youversion.platform.reader.audio.ReaderPassageHost
 import com.youversion.platform.reader.audio.audioBible
 import com.youversion.platform.reader.audio.genesis1
 import com.youversion.platform.reader.audio.genesis2
+import com.youversion.platform.reader.audio.readerPassageHost
 import com.youversion.platform.reader.audio.testVersion
 import com.youversion.platform.reader.components.turnOnReducedMotion
 import com.youversion.platform.ui.views.rendering.BibleTextBlock
@@ -81,7 +80,6 @@ import io.mockk.unmockkObject
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -168,13 +166,7 @@ class BibleScreenLyricsTest {
         fixture.chapter("a", genesis2)
         val lyrics =
             fixture.viewModel(
-                passageHost =
-                    ReaderPassageHost(
-                        passages = readerState.map { ReaderPassage(it.audioReference, it.bibleVersion) },
-                        openChapter = { reference ->
-                            reader.onAction(BibleReaderViewModel.Action.SelectReference(reference))
-                        },
-                    ),
+                passageHost = readerPassageHost(reader),
                 audioMode = audioMode,
             )
         prepare()

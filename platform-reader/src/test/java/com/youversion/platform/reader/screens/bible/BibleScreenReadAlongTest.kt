@@ -1,8 +1,12 @@
 package com.youversion.platform.reader.screens.bible
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
@@ -23,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
@@ -49,16 +54,17 @@ import com.youversion.platform.reader.BibleReaderAudioMode
 import com.youversion.platform.reader.BibleReaderViewModel
 import com.youversion.platform.reader.audio.READER_AUDIO_DRAWER_TAG
 import com.youversion.platform.reader.audio.READ_ALONG_BAR_TAG
+import com.youversion.platform.reader.audio.ReadAlongOverlay
 import com.youversion.platform.reader.audio.ReaderLyricsFixture
 import com.youversion.platform.reader.audio.ReaderLyricsViewModel
-import com.youversion.platform.reader.audio.ReaderPassage
-import com.youversion.platform.reader.audio.ReaderPassageHost
 import com.youversion.platform.reader.audio.VERSION_ID
 import com.youversion.platform.reader.audio.audioBible
 import com.youversion.platform.reader.audio.genesis1
 import com.youversion.platform.reader.audio.genesis2
+import com.youversion.platform.reader.audio.readerPassageHost
 import com.youversion.platform.reader.audio.testVersion
 import com.youversion.platform.reader.components.turnOnReducedMotion
+import com.youversion.platform.ui.views.BibleTextLayoutState
 import com.youversion.platform.ui.views.rendering.BibleReferenceAttribute
 import com.youversion.platform.ui.views.rendering.BibleTextBlock
 import com.youversion.platform.ui.views.rendering.BibleVersionRendering
@@ -70,7 +76,6 @@ import io.mockk.unmockkObject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -209,11 +214,7 @@ class BibleScreenReadAlongTest {
         fixture.chapter("a", genesis2, verseTimings(genesis2), durationMilliseconds = 60 * VERSE_MILLIS.toInt())
         val lyrics =
             fixture.viewModel(
-                passageHost =
-                    ReaderPassageHost(
-                        passages = readerState.map { ReaderPassage(it.audioReference, it.bibleVersion) },
-                        openChapter = { reader.onAction(BibleReaderViewModel.Action.SelectReference(it)) },
-                    ),
+                passageHost = readerPassageHost(reader),
                 audioMode = BibleReaderAudioMode.Drawer,
             )
         prepare()
@@ -282,6 +283,12 @@ class BibleScreenReadAlongTest {
             advanceEventTime(500)
             up()
         }
+        composeTestRule.waitForIdle()
+    }
+
+    /** Scrolls the text down by [byY] pixels with the action an accessibility service uses, which is not a drag. */
+    private fun scrollTextByAction(byY: Float) {
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, byY) }
         composeTestRule.waitForIdle()
     }
 
@@ -938,6 +945,114 @@ class BibleScreenReadAlongTest {
         }
 
     @Test
+    fun `text scrolled by an accessibility service while the audio loads stays put once it arrives, until a seek`() =
+        readAlongTest { lyrics ->
+            val heldAudio = stepToGenesis2BeforeAudio()
+            assertFalse(lyrics.state.value.isReadAlongSuspended)
+            scrollTextByAction(byY = 1_500f)
+            verse(1).assertDoesNotExist()
+            verse(42).assertIsDisplayed()
+            val place = verse(42).getUnclippedBoundsInRoot()
+
+            heldAudio.complete(genesis2Audio())
+            sync()
+
+            assertEquals(place, verse(42).getUnclippedBoundsInRoot())
+            playTo(2)
+            assertEquals(place, verse(42).getUnclippedBoundsInRoot())
+
+            stepToVerse(3)
+            assertAtTop(3)
+            playTo(40)
+            assertAtTop(40)
+        }
+
+    @Test
+    fun `text an accessibility service nudged while the audio loads follows when verse 1 is in view as it arrives`() =
+        readAlongTest { lyrics ->
+            val heldAudio = stepToGenesis2BeforeAudio()
+            val top = verse(1).getUnclippedBoundsInRoot().top
+            scrollTextByAction(byY = 40f)
+            verse(1).assertIsDisplayed()
+            assertTrue(verse(1).getUnclippedBoundsInRoot().top < top)
+            assertTrue(lyrics.state.value.isReadAlongSuspended)
+
+            heldAudio.complete(genesis2Audio())
+            sync()
+            assertFalse(lyrics.state.value.isReadAlongSuspended)
+
+            playTo(40)
+            assertAtTop(40)
+        }
+
+    @Test
+    fun `text scrolled by an accessibility service during the narration stops following until a seek`() =
+        readAlongTest { lyrics ->
+            scrollTextByAction(byY = 1_500f)
+            verse(1).assertDoesNotExist()
+            assertTrue(lyrics.state.value.isReadAlongSuspended)
+            val place = verse(42).getUnclippedBoundsInRoot()
+
+            playTo(2)
+            assertEquals(place, verse(42).getUnclippedBoundsInRoot())
+
+            stepToVerse(3)
+            assertAtTop(3)
+        }
+
+    @Test
+    fun `a chapter step while the text is still scrolling to a verse follows the new chapter`() =
+        readAlongTest { lyrics ->
+            val heldAudio = holdChapter("a", genesis2)
+            composeTestRule.mainClock.autoAdvance = false
+            transport.tick(29 * VERSE_MILLIS)
+            repeat(12) { if (!list.fetchSemanticsNode().isScrolled) composeTestRule.mainClock.advanceTimeByFrame() }
+            assertTrue(list.fetchSemanticsNode().isScrolled)
+            verse(30).assertDoesNotExist()
+
+            lyrics.onAction(ReaderLyricsViewModel.Action.GoToAdjacentChapter(isNext = true))
+            composeTestRule.mainClock.autoAdvance = true
+            sync()
+
+            assertEquals(genesis2, readerState.value.bibleReference)
+            assertFalse(lyrics.state.value.isReadAlongSuspended)
+            heldAudio.complete(genesis2Audio())
+            sync()
+            playTo(40)
+            assertAtTop(40)
+        }
+
+    @Test
+    fun `text restyled while the audio loads keeps the reader's place and still follows`() =
+        readAlongTest { lyrics ->
+            val heldAudio = stepToGenesis2BeforeAudio()
+
+            readerState.update { it.copy(fontSize = 30.sp) }
+            sync()
+
+            assertFalse(lyrics.state.value.isReadAlongSuspended)
+            heldAudio.complete(genesis2Audio())
+            sync()
+            playTo(40)
+            assertAtTop(40)
+        }
+
+    @Test
+    fun `Play after an accessibility service scrolled the text with no session follows from verse 1`() =
+        readAlongTest(
+            beforePlay = {
+                scrollTextByAction(byY = 1_500f)
+                scrollTextByAction(byY = -150f)
+                verse(1).assertDoesNotExist()
+            },
+        ) {
+            assertAtTop(1)
+
+            playTo(40)
+            assertAtTop(40)
+        }
+
+    @Test
     fun `Play after scrolling the text by hand with no session follows from verse 1`() =
         readAlongTest(
             beforePlay = {
@@ -1016,6 +1131,53 @@ class BibleScreenReadAlongTest {
 
             assertNull(readerState.value.focusedReference)
             assertAtTop(1)
+        }
+
+    @Test
+    fun `moving playback clears the focus of a search result opened during the session and follows again`() {
+        val result = BibleReference(VERSION_ID, "GEN", 1, 40)
+        val moves =
+            listOf<Pair<Int, ReaderLyricsFixture.(ReaderLyricsViewModel) -> Unit>>(
+                3 to { stepToVerse(3) },
+                5 to { stepToVerse(5) },
+                31 to { lyrics ->
+                    lyrics.onAction(ReaderLyricsViewModel.Action.Seek(0.5f))
+                    sync()
+                },
+            )
+        readAlongTest { lyrics ->
+            moves.forEach { (destination, move) ->
+                playTo(4)
+                openSearchResult(result)
+                verse(40).assertIsDisplayed()
+                playTo(4)
+                assertEquals(result, readerState.value.focusedReference)
+
+                move(lyrics)
+
+                assertNull(readerState.value.focusedReference)
+                assertAtTop(destination)
+                assertBarBeside(destination)
+            }
+        }
+    }
+
+    @Test
+    fun `a search result opened after a seek stays focused while playback moves on and the screen is recreated`() =
+        readAlongTest { lyrics ->
+            val result = BibleReference(VERSION_ID, "GEN", 1, 40)
+            stepToVerse(2)
+            assertTrue(lyrics.state.value.seekCount > 0)
+            openSearchResult(result)
+
+            playTo(3)
+            assertEquals(result, readerState.value.focusedReference)
+            restorationTester.emulateSavedInstanceStateRestore()
+            sync()
+            playTo(4)
+
+            assertEquals(result, readerState.value.focusedReference)
+            verse(40).assertIsDisplayed()
         }
 
     @Test
@@ -1110,4 +1272,40 @@ class BibleScreenReadAlongTest {
             val frameCountOfScroll = tops.count { it < tops.first() && it > tops.last() + 1.dp }
             assertTrue(frameCountOfScroll in 4..20, "the scroll took $frameCountOfScroll frames: $tops")
         }
+
+    @Test
+    fun `a scroll made before the audio arrives is reported unless a jump is still being placed`() {
+        val reports = mutableListOf<Boolean>()
+        val isScrollPending = mutableStateOf(true)
+        val layoutState = mockk<BibleTextLayoutState>(relaxed = true)
+        composeTestRule.setContent {
+            val listState = rememberLazyListState()
+            LazyColumn(state = listState) { items(60) { Text("Verse text $it") } }
+            ReadAlongOverlay(
+                verse = null,
+                seekCount = 0,
+                chapterReference = genesis1,
+                isVersionRightToLeft = false,
+                isDrawerExpanded = false,
+                horizontalMargin = 32.dp,
+                listState = listState,
+                layoutState = layoutState,
+                leadingItemCount = 0,
+                isChapterLoaded = true,
+                externalScrollTarget = null,
+                isScrollPending = isScrollPending.value,
+                isSuspended = false,
+                onSuspendedChange = reports::add,
+            )
+        }
+
+        scrollTextByAction(100f)
+        assertTrue(list.fetchSemanticsNode().isScrolled)
+        assertEquals(emptyList(), reports)
+
+        isScrollPending.value = false
+        composeTestRule.waitForIdle()
+        scrollTextByAction(100f)
+        assertEquals(listOf(true), reports)
+    }
 }
