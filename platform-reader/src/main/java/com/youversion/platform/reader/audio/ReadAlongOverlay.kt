@@ -33,6 +33,7 @@ import com.youversion.platform.ui.views.VerseVerticalSpan
 import com.youversion.platform.ui.views.audio.BibleAudioVerse
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -53,8 +54,9 @@ private val BarShape = RoundedCornerShape(1.5.dp)
  * bar and the list jump instead. [ReadAlongScrollPolicy] decides when the list scrolls.
  *
  * A jump to a verse of the chapter stops the list following the narration, as scrolling away by hand does. The caller
- * keeps [isSuspended] for as long as the chapter's audio session lasts, so that a jump made while the audio is still
- * loading counts once it arrives, and a recreated screen leaves the text where the reader put it.
+ * keeps [isSuspended] for as long as the chapter's audio session lasts, so that a jump or a drag made while the audio is
+ * still loading counts once it arrives, and a recreated screen leaves the text where the reader put it. The list still
+ * follows when the first narrated verse is in view as the audio arrives.
  *
  * @param verse The verse to mark, or `null` to mark none, which also ends the current session's scrolling.
  * @param seekCount How many times the listener has moved playback, as `ReaderLyricsViewModel.State.seekCount`.
@@ -71,7 +73,9 @@ private val BarShape = RoundedCornerShape(1.5.dp)
  *     scroll.
  * @param isSuspended Whether the reader already scrolled or jumped away from the narration in this session. It is read
  *     only when the list starts following a chapter, and changes after that go to [onSuspendedChange].
- * @param onSuspendedChange Called when the list stops following the narration and when it follows again.
+ * @param onSuspendedChange Called when the list stops following the narration and when it follows again. While [verse]
+ *     is `null` every drag of the text reports `true`, with or without an audio session, so the caller ignores it when
+ *     there is none.
  */
 @Composable
 internal fun ReadAlongOverlay(
@@ -117,7 +121,10 @@ internal fun ReadAlongOverlay(
     }
 
     LaunchedEffect(scrollPolicy) {
-        if (!hasVerse) return@LaunchedEffect
+        if (!hasVerse) {
+            target.collectDragStarts { currentOnSuspendedChange(true) }
+            return@LaunchedEffect
+        }
         target.follow(scrollPolicy, isAnimated = { !isCurrentReducedMotion }) {
             target.sample(
                 currentVerse,
@@ -289,6 +296,13 @@ private class ReadAlongTarget(
                 }
             }
         }
+    }
+
+    /** Calls [onDragStart] each time the reader starts dragging the text, until cancelled. */
+    suspend fun collectDragStarts(onDragStart: () -> Unit) {
+        listState.interactionSource.interactions
+            .filterIsInstance<DragInteraction.Start>()
+            .collect { onDragStart() }
     }
 
     private fun listSpanOf(verse: BibleAudioVerse?): VerseVerticalSpan? =

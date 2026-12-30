@@ -274,6 +274,17 @@ class BibleScreenReadAlongTest {
         composeTestRule.waitForIdle()
     }
 
+    /** Drags the text by [byY] pixels and holds it still before letting go, so it does not fling. */
+    private fun dragText(byY: Float) {
+        list.performTouchInput {
+            down(center)
+            repeat(5) { moveBy(Offset(0f, byY / 5), delayMillis = 100) }
+            advanceEventTime(500)
+            up()
+        }
+        composeTestRule.waitForIdle()
+    }
+
     private fun assertClose(
         expected: Dp,
         actual: Dp,
@@ -866,6 +877,79 @@ class BibleScreenReadAlongTest {
             sync()
 
             assertAtTop(1)
+        }
+
+    /** Steps to Genesis 2, whose text shows from verse 1 while its audio loads. Returns the held audio lookup. */
+    private fun ReaderLyricsFixture.stepToGenesis2BeforeAudio(): CompletableDeferred<AudioBibleChapter?> {
+        val heldAudio = holdChapter("a", genesis2)
+        drawerControl("Next chapter").performClick()
+        sync()
+
+        assertEquals(genesis2, readerState.value.bibleReference)
+        verse(1).assertIsDisplayed()
+        bar.assertDoesNotExist()
+        return heldAudio
+    }
+
+    @Test
+    fun `text scrolled by hand while the audio loads stays put once it arrives, until a seek`() =
+        readAlongTest { lyrics ->
+            val heldAudio = stepToGenesis2BeforeAudio()
+            swipeText(isUp = true)
+            verse(1).assertDoesNotExist()
+            val lowest = lowestVisibleVerse()
+            val place = verse(lowest).getUnclippedBoundsInRoot()
+
+            heldAudio.complete(genesis2Audio())
+            sync()
+
+            assertEquals(
+                listOf(BibleReference(VERSION_ID, "GEN", 2, 1)),
+                lyrics.state.value
+                    .readAlongVerse(genesis2)
+                    ?.references,
+            )
+            assertEquals(place, verse(lowest).getUnclippedBoundsInRoot())
+            playTo(2)
+            assertEquals(place, verse(lowest).getUnclippedBoundsInRoot())
+
+            stepToVerse(3)
+            assertAtTop(3)
+            playTo(40)
+            assertAtTop(40)
+        }
+
+    @Test
+    fun `text nudged while the audio loads still follows when verse 1 is in view as it arrives`() =
+        readAlongTest { lyrics ->
+            val heldAudio = stepToGenesis2BeforeAudio()
+            val top = verse(1).getUnclippedBoundsInRoot().top
+            dragText(byY = -80f)
+            verse(1).assertIsDisplayed()
+            assertTrue(verse(1).getUnclippedBoundsInRoot().top < top)
+            assertTrue(lyrics.state.value.isReadAlongSuspended)
+
+            heldAudio.complete(genesis2Audio())
+            sync()
+            assertFalse(lyrics.state.value.isReadAlongSuspended)
+
+            playTo(40)
+            assertAtTop(40)
+        }
+
+    @Test
+    fun `Play after scrolling the text by hand with no session follows from verse 1`() =
+        readAlongTest(
+            beforePlay = {
+                repeat(2) { swipeText(isUp = true) }
+                dragText(byY = 150f)
+                verse(1).assertDoesNotExist()
+            },
+        ) {
+            assertAtTop(1)
+
+            playTo(40)
+            assertAtTop(40)
         }
 
     /** Opens [verse] as a search result does, and closes the search sheet, which leaves the verse focused. */
