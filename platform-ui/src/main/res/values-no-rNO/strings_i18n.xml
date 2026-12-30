@@ -98,7 +98,6 @@
     <string name="yv_offline_download_tagline">Les den når som helst, hvor som helst – også uten nett</string>
     <string name="yv_ok">OK</string>
     <string name="yv_passage_unavailable">Dette avsnittet er ikke tilgjengelig i den valgte bibelutgaven.</string>
-    <string name="yv_placeholder_offline">Vi har problemer med tilkoblingen. Vennligst last ned en bibelversjon når du er tilkoblet internett.</string>
     <string name="yv_placeholder_offline_icon_content_desc">Frakoblet</string>
     <string name="yv_placeholder_version_unavailable_icon_content_desc">Utgave ikke tilgjengelig</string>
     <string name="yv_previous_chapter_aria_label">Forrige kapittel</string>
@@ -123,7 +122,6 @@
     <string name="yv_sign_in_prompt_paragraph">**%1$s** ønsker å koble til YouVersion **Bibelappen✱-kontoen din. Dette lar dem se og samhandle med aktiviteten din i Bibelappen. Vil du fortsette?</string>
     <string name="yv_sign_in_yes_button">Ja, gjerne</string>
     <string name="yv_sign_out">Logg ut</string>
-    <string name="yv_sign_out_confirmation_message">Er du sikker på at du vil logge ut av YouVersion? Du må logge inn igjen for å få tilgang til markeringene dine.</string>
     <string name="yv_sign_out_explanation">Du må logge inn igjen for å få tilgang til markeringene dine.</string>
     <string name="yv_sign_out_pending_highlights_confirm">Logg ut likevel</string>
     <string name="yv_sign_out_pending_highlights_explanation">Du har markeringer som ikke er lagret ennå. De vil gå tapt hvis du logger ut. Vil du logge ut likevel?</string>

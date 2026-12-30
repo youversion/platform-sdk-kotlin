@@ -98,7 +98,6 @@
     <string name="yv_offline_download_tagline">Darllena unrhyw bryd, unrhyw le—hyd yn oed all-lein</string>
     <string name="yv_ok">Iawn</string>
     <string name="yv_passage_unavailable">Nid yw\'r darn hwn ar gael yn y fersiwn Beibl a ddewiswyd.</string>
-    <string name="yv_placeholder_offline">Rydym yn cael anawsterau gyda\'ch cysylltiad. Lawrlwythwch fersiwn o\'r Beibl pan fyddwch ar-lein.</string>
     <string name="yv_placeholder_offline_icon_content_desc">All-lein</string>
     <string name="yv_placeholder_version_unavailable_icon_content_desc">Fersiwn ddim ar gael</string>
     <string name="yv_previous_chapter_aria_label">Pennod flaenorol</string>
@@ -123,7 +122,6 @@
     <string name="yv_sign_in_prompt_paragraph">Mae **%1$s** am gysylltu â\'th gyfrif **Bible App** YouVersion. Bydd hyn yn caniatáu iddyn nhw weld a rhyngweithio â\'th weithgaredd Bible App. Hoffet ti fwrw ymlaen?</string>
     <string name="yv_sign_in_yes_button">Ie, Os Gwelwch yn Dda</string>
     <string name="yv_sign_out">Allgofnodi</string>
-    <string name="yv_sign_out_confirmation_message">Wyt ti\'n siŵr dy fod eisiau allgofnodi o YouVersion? Bydd angen i ti fewngofnodi eto i gael mynediad at dy uchafbwyntiau.</string>
     <string name="yv_sign_out_explanation">Bydd angen i ti fewngofnodi eto i gael mynediad at dy amlygiadau.</string>
     <string name="yv_sign_out_pending_highlights_confirm">Allgofnodi beth bynnag</string>
     <string name="yv_sign_out_pending_highlights_explanation">Nid yw rhai o\'th amlygiadau wedi\'u cadw eto, a byddan nhw\'n cael eu colli os byddi di\'n allgofnodi. Wyt ti am allgofnodi beth bynnag?</string>

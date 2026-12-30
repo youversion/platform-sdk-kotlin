@@ -93,7 +93,6 @@
     <string name="yv_offline_download_tagline">Läs den när som helst, var som helst – även offline</string>
     <string name="yv_ok">OK</string>
     <string name="yv_passage_unavailable">Det här avsnittet finns inte i den valda bibelöversättningen.</string>
-    <string name="yv_placeholder_offline">Vi har problem med din anslutning. Ladda gärna ner en bibelversion när du är online.</string>
     <string name="yv_placeholder_offline_icon_content_desc">Offline</string>
     <string name="yv_placeholder_version_unavailable_icon_content_desc">Översättningen är inte tillgänglig</string>
     <string name="yv_previous_chapter_aria_label">Föregående kapitel</string>
@@ -118,7 +117,6 @@
     <string name="yv_sign_in_prompt_paragraph">**%1$s vill ansluta till ditt konto i YouVersion Bible App. Detta gör det möjligt för dem att se och vara delaktiga i din aktivitet i Bibelappen. Vill du fortsätta?</string>
     <string name="yv_sign_in_yes_button">Ja tack</string>
     <string name="yv_sign_out">Logga ut</string>
-    <string name="yv_sign_out_confirmation_message">Är du säker på att du vill logga ut från YouVersion? Du måste logga in igen för att komma åt dina markeringar.</string>
     <string name="yv_sign_out_explanation">Du måste logga in igen för att komma åt dina markeringar.</string>
     <string name="yv_sign_out_pending_highlights_confirm">Logga ut ändå</string>
     <string name="yv_sign_out_pending_highlights_explanation">Vissa av dina markeringar har inte sparats ännu och de kommer att gå förlorade om du loggar ut. Vill du logga ut ändå?</string>

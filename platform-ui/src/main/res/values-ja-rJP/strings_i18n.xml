@@ -98,7 +98,6 @@
     <string name="yv_offline_download_tagline">いつでも、どこでも　オフラインでも読める</string>
     <string name="yv_ok">OK</string>
     <string name="yv_passage_unavailable">この聖書箇所は、選択した聖書の訳では利用できません。</string>
-    <string name="yv_placeholder_offline">接続に問題が発生しています。オンラインのときに聖書の訳をダウンロードしてください。</string>
     <string name="yv_placeholder_offline_icon_content_desc">オフライン</string>
     <string name="yv_placeholder_version_unavailable_icon_content_desc">聖書の訳が利用不可</string>
     <string name="yv_previous_chapter_aria_label">前の章</string>
@@ -121,7 +120,6 @@
     <string name="yv_sign_in_prompt_paragraph">**%1$s** はあなたのYouVersion **Bible App**アカウントへの接続を求めています。これにより、あなたのBible Appのアクティビティを閲覧・操作できるようになります。続行しますか？</string>
     <string name="yv_sign_in_yes_button">はい、お願いします</string>
     <string name="yv_sign_out">サインアウト</string>
-    <string name="yv_sign_out_confirmation_message">YouVersionからサインアウトしてもよろしいですか？ハイライトにアクセスするには、再度サインインする必要があります。</string>
     <string name="yv_sign_out_explanation">ハイライトにアクセスするには、再度サインインする必要があります。</string>
     <string name="yv_sign_out_pending_highlights_explanation">一部のハイライトがまだ保存されていません。サインアウトすると、それらは失われます。それでもサインアウトしますか？</string>
     <string name="yv_sign_out_pending_highlights_question">ハイライトを保存しますか？</string>

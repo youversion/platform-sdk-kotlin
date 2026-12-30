@@ -98,7 +98,6 @@
     <string name="yv_offline_download_tagline">Lisez-le n\'importe quand, n\'importe où—même hors ligne</string>
     <string name="yv_ok">OK</string>
     <string name="yv_passage_unavailable">Ce passage n\'est pas disponible dans la version de la Bible sélectionnée.</string>
-    <string name="yv_placeholder_offline">Nous rencontrons des difficultés avec votre connexion. Veuillez télécharger une version de la Bible lorsque vous êtes en ligne.</string>
     <string name="yv_placeholder_offline_icon_content_desc">Hors ligne</string>
     <string name="yv_placeholder_version_unavailable_icon_content_desc">Version non disponible</string>
     <string name="yv_previous_chapter_aria_label">Chapitre précédent</string>
@@ -123,7 +122,6 @@
     <string name="yv_sign_in_prompt_paragraph">**%1$s** souhaite se connecter à ton compte **Bible App** YouVersion. Cela permettra de voir et d\'interagir avec ton activité sur la Bible App. Souhaites-tu continuer ?</string>
     <string name="yv_sign_in_yes_button">Oui, s\'il vous plaît</string>
     <string name="yv_sign_out">Se déconnecter</string>
-    <string name="yv_sign_out_confirmation_message">Êtes-tu sûr•e de vouloir te déconnecter de YouVersion? Tu devras te reconnecter pour accéder à tes surlignages.</string>
     <string name="yv_sign_out_explanation">Vous devrez vous reconnecter pour accéder à vos surlignages.</string>
     <string name="yv_sign_out_pending_highlights_confirm">Se déconnecter quand même</string>
     <string name="yv_sign_out_pending_highlights_explanation">Certains de vos surlignages n\'ont pas encore été sauvegardés et seront perdus si vous vous déconnectez. Voulez-vous vous déconnecter quand même ?</string>

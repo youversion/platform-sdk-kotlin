@@ -98,7 +98,6 @@
     <string name="offline_download_tagline">@string/yv_offline_download_tagline</string>
     <string name="ok">@string/yv_ok</string>
     <string name="passage_unavailable">@string/yv_passage_unavailable</string>
-    <string name="placeholder_offline">@string/yv_placeholder_offline</string>
     <string name="placeholder_offline_icon_content_desc">@string/yv_placeholder_offline_icon_content_desc</string>
     <string name="placeholder_version_unavailable_icon_content_desc">@string/yv_placeholder_version_unavailable_icon_content_desc</string>
     <string name="previous_chapter_aria_label">@string/yv_previous_chapter_aria_label</string>
@@ -123,7 +122,6 @@
     <string name="sign_in_prompt_paragraph">@string/yv_sign_in_prompt_paragraph</string>
     <string name="sign_in_yes_button">@string/yv_sign_in_yes_button</string>
     <string name="sign_out">@string/yv_sign_out</string>
-    <string name="sign_out_confirmation_message">@string/yv_sign_out_confirmation_message</string>
     <string name="sign_out_explanation">@string/yv_sign_out_explanation</string>
     <string name="sign_out_pending_highlights_confirm">@string/yv_sign_out_pending_highlights_confirm</string>
     <string name="sign_out_pending_highlights_explanation">@string/yv_sign_out_pending_highlights_explanation</string>

@@ -102,7 +102,6 @@
     <string name="yv_offline_download_tagline">Read it anytime, anywhere—even offline</string>
     <string name="yv_ok">OK</string>
     <string name="yv_passage_unavailable">This passage is unavailable in the selected Bible version.</string>
-    <string name="yv_placeholder_offline">We’re having difficulties with your connection. Please download a Bible version when you’re online.</string>
     <string name="yv_placeholder_offline_icon_content_desc">Offline</string>
     <string name="yv_placeholder_version_unavailable_icon_content_desc">Version unavailable</string>
     <string name="yv_previous_chapter_aria_label">Previous chapter</string>
@@ -127,7 +126,6 @@
     <string name="yv_sign_in_prompt_paragraph">**%1$s** wants to connect to your YouVersion **Bible App** account. This will allow them to see and interact with your Bible App activity. Would you like to proceed?</string>
     <string name="yv_sign_in_yes_button">Yes Please</string>
     <string name="yv_sign_out">Sign out</string>
-    <string name="yv_sign_out_confirmation_message">Are you sure you want to sign out from YouVersion? You\'ll need to sign in again to access your highlights.</string>
     <string name="yv_sign_out_explanation">You\'ll need to sign in again to access your highlights.</string>
     <string name="yv_sign_out_pending_highlights_confirm">Sign out anyway</string>
     <string name="yv_sign_out_pending_highlights_explanation">Some of your highlights haven\'t been saved yet, and they will be lost if you sign out. Do you want to sign out anyway?</string>

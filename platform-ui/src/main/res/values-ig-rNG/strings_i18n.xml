@@ -98,7 +98,6 @@
     <string name="yv_offline_download_tagline">Gụọ ya oge ọbụla, ebe ọbụla—ọbụlagodi n\'enweghị ịntanetị</string>
     <string name="yv_ok">Ọ DỊ MMA</string>
     <string name="yv_passage_unavailable">Akụkụ Akwụkwọ Nsọ a adịghị na ụdị-nsụgharị Akwụkwọ Nsọ ahọpụtarà.</string>
-    <string name="yv_placeholder_offline">Anyị nà-ènwé nsogbu na njikọ ịntanetị gị. Biko budata ụdị-nsụgharị Akwụkwọ Nsọ mgbe ị nọ n\'ịntanetị.</string>
     <string name="yv_placeholder_offline_icon_content_desc">Offlaịnụ</string>
     <string name="yv_placeholder_version_unavailable_icon_content_desc">Ụdị Nsụgharị Adịghị</string>
     <string name="yv_previous_chapter_aria_label">Isi nke gara aga</string>
@@ -123,7 +122,6 @@
     <string name="yv_sign_in_prompt_paragraph">**%1$s** chọrọ ijikọ na akaụntụ **Ngwá Baịbụl** YouVersion gị. Nke a gà-ènyé ha ohere ịhụ ma sòró ihe omume Ngwá Baịbụl gị ná-èmekọrịtá ihe. Ị̀ gà-àchọ́ ịga n\'ihu?</string>
     <string name="yv_sign_in_yes_button">Ee</string>
     <string name="yv_sign_out">Pụọ n\'akara</string>
-    <string name="yv_sign_out_confirmation_message">Ị̀ jì n\'aka na ị chọrọ isi na YouVersion pụọ? Ọ gà-àdị́ mkpa ka ị bànyé ọzọ iji nweta ihe gị ndị ị merè ka ha pụta ìhè.</string>
     <string name="yv_sign_out_explanation">Ọ dị mkpa ka ị bànyé ọzọ iji nweta ihe gị ndị ị merè ka ha pụta ìhè.</string>
     <string name="yv_sign_out_pending_highlights_confirm">Pụọ n\'agbanyèghị</string>
     <string name="yv_sign_out_pending_highlights_explanation">Echekwabèghị ụfọdụ ihe ndị ị merè ka ha pụta ìhè, ma ha gá-efù ma ị pụọ. Ị̀ chọrọ̀ ịpụ n\'agbanyèghị?</string>

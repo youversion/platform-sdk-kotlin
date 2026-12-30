@@ -3,6 +3,5 @@
 <resources>
     <string name="yv_font_selected_check">字体已选中标记</string>
     <string name="yv_intro_chapter_label">简介</string>
-    <string name="yv_reader_menu_font_settings">字体 &amp; 设置</string>
     <string name="yv_theme_selected">已选择</string>
 </resources>

@@ -98,7 +98,6 @@
     <string name="yv_offline_download_tagline">Citește oricând, oriunde, chiar și fără conexiune la internet</string>
     <string name="yv_ok">OK</string>
     <string name="yv_passage_unavailable">Acest pasaj nu este disponibil în versiunea selectată a Bibliei.</string>
-    <string name="yv_placeholder_offline">Întâmpinăm dificultăți cu conexiunea ta. Te rugăm să descarci o versiune a Bibliei când ești online.</string>
     <string name="yv_placeholder_offline_icon_content_desc">Offline</string>
     <string name="yv_placeholder_version_unavailable_icon_content_desc">Versiune indisponibilă</string>
     <string name="yv_previous_chapter_aria_label">Capitolul anterior</string>
@@ -123,7 +122,6 @@
     <string name="yv_sign_in_prompt_paragraph">**%1$s** dorește să se conecteze la contul tău YouVersion **Bible App**. Acest lucru le va permite să vadă și să interacționeze cu activitatea ta din Bible App. Dorești să continui?</string>
     <string name="yv_sign_in_yes_button">Da, te rog</string>
     <string name="yv_sign_out">Deconectare</string>
-    <string name="yv_sign_out_confirmation_message">Sigur dorești să te deconectezi de la YouVersion? Va trebui să te autentifici din nou pentru a accesa evidențierile.</string>
     <string name="yv_sign_out_explanation">Va trebui să vă conectați din nou pentru a accesa evidențierile dvs.</string>
     <string name="yv_sign_out_pending_highlights_confirm">Deconectează-te oricum</string>
     <string name="yv_sign_out_pending_highlights_explanation">Unele dintre evidențierile dvs. nu au fost încă salvate și vor fi pierdute dacă vă deconectați. Doriți să vă deconectați oricum?</string>

@@ -95,7 +95,6 @@
     <string name="yv_offline_download_tagline">Leggila in qualsiasi momento, ovunque—anche offline</string>
     <string name="yv_ok">OK</string>
     <string name="yv_passage_unavailable">Questo brano non è disponibile nella versione della Bibbia selezionata.</string>
-    <string name="yv_placeholder_offline">Si sono verificati problemi con la tua connessione. Scarica una versione della Bibbia quando sei online.</string>
     <string name="yv_placeholder_offline_icon_content_desc">Offline</string>
     <string name="yv_placeholder_version_unavailable_icon_content_desc">Versione non disponibile</string>
     <string name="yv_previous_chapter_aria_label">Capitolo precedente</string>
@@ -120,7 +119,6 @@
     <string name="yv_sign_in_prompt_paragraph">**%1$s** vuole connettersi al tuo account **Bible App** di YouVersion. Questo consentirà loro di vedere e interagire con la tua attività su Bible App. Vuoi procedere?</string>
     <string name="yv_sign_in_yes_button">Sì, grazie</string>
     <string name="yv_sign_out">Disconnetti</string>
-    <string name="yv_sign_out_confirmation_message">Sei sicuro di voler uscire da YouVersion? Dovrai accedere di nuovo per visualizzare i tuoi evidenziati.</string>
     <string name="yv_sign_out_explanation">Dovrai accedere nuovamente per visualizzare le tue evidenziazioni.</string>
     <string name="yv_sign_out_pending_highlights_confirm">Esci comunque</string>
     <string name="yv_sign_out_pending_highlights_explanation">Alcune delle tue evidenziazioni non sono ancora state salvate e andranno perse se esci. Vuoi uscire comunque?</string>

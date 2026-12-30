@@ -98,7 +98,6 @@
     <string name="yv_offline_download_tagline">Čtěte kdykoli, kdekoli – i offline</string>
     <string name="yv_ok">OK</string>
     <string name="yv_passage_unavailable">Tato pasáž není dostupná ve vybrané verzi Bible.</string>
-    <string name="yv_placeholder_offline">Máme potíže s vaším připojením. Stáhněte si verzi Bible, když budete online.</string>
     <string name="yv_placeholder_offline_icon_content_desc">Offline</string>
     <string name="yv_placeholder_version_unavailable_icon_content_desc">Verze není dostupná</string>
     <string name="yv_previous_chapter_aria_label">Předchozí kapitola</string>
@@ -123,7 +122,6 @@
     <string name="yv_sign_in_prompt_paragraph">**%1$s** se chce připojit k vašemu účtu YouVersion **aplikace Bible**. Uvidí vaši činnost v aplikaci Bible a bude v ní moct pracovat. Chcete pokračovat?</string>
     <string name="yv_sign_in_yes_button">Ano, prosím</string>
     <string name="yv_sign_out">Odhlášení</string>
-    <string name="yv_sign_out_confirmation_message">Opravdu se chcete odhlásit z YouVersion? Pro přístup ke svým zvýrazněným pasážím se budete muset znovu přihlásit.</string>
     <string name="yv_sign_out_explanation">Pro přístup ke svým zvýrazněním se budete muset znovu přihlásit.</string>
     <string name="yv_sign_out_pending_highlights_confirm">Přesto se odhlásit</string>
     <string name="yv_sign_out_pending_highlights_explanation">Některá vaše zvýraznění ještě nebyla uložena a budou ztracena, pokud se odhlásíte. Chcete se přesto odhlásit?</string>
