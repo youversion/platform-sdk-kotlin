@@ -50,7 +50,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.youversion.platform.core.bibles.domain.BibleChapterRepository
 import com.youversion.platform.core.bibles.domain.BibleIntroRepository
@@ -97,7 +96,6 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -427,33 +425,6 @@ class BibleScreenLyricsTest {
             assertIs<ReaderLyricsPhase.Active>(lyrics.state.value.phase)
         }
 
-    @Test
-    fun `stopping the screen stops lyrics audio and leaves Lyrics`() =
-        lyricsTest { lyrics ->
-            composeTestRule.onNodeWithContentDescription("Play").performClick()
-            sync()
-            assertTrue(transport.isAudible)
-
-            composeTestRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
-            sync()
-
-            assertNull(transport.state.value.activeOwnerId)
-            assertIs<ReaderLyricsPhase.Idle>(lyrics.state.value.phase)
-        }
-
-    @Test
-    fun `rotating the screen leaves lyrics audio playing and Lyrics active`() =
-        lyricsTest { lyrics ->
-            composeTestRule.onNodeWithContentDescription("Play").performClick()
-            sync()
-
-            composeTestRule.activityRule.scenario.recreate()
-            sync()
-
-            assertTrue(transport.isAudible)
-            assertTrue(lyrics.state.value.isLyricsOpen)
-        }
-
     @OptIn(ExperimentalTestApi::class)
     @Test
     fun `with Lyrics open Tab and Enter cannot activate the reader passage`() {
@@ -674,29 +645,6 @@ class BibleScreenLyricsTest {
             assertTrue(lyrics.state.value.isDrawerCollapsed)
             assertTrue(transport.isAudible)
             assertFalse(dispatcher.hasEnabledCallbacks())
-        }
-
-    @Test
-    fun `stopping the screen stops a collapsed drawer's audio and ends its session`() =
-        drawerTest { lyrics ->
-            lyrics.onAction(ReaderLyricsViewModel.Action.ToggleControls)
-            sync()
-
-            composeTestRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
-            sync()
-
-            assertNull(transport.state.value.activeOwnerId)
-            assertIs<ReaderLyricsPhase.Idle>(lyrics.state.value.phase)
-        }
-
-    @Test
-    fun `rotating the screen leaves the drawer's audio playing`() =
-        drawerTest { lyrics ->
-            composeTestRule.activityRule.scenario.recreate()
-            sync()
-
-            assertTrue(transport.isAudible)
-            assertTrue(lyrics.state.value.isDrawerExpanded)
         }
 
     @Test

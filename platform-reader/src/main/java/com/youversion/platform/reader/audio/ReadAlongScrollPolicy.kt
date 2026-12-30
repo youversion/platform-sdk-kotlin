@@ -5,17 +5,29 @@ package com.youversion.platform.reader.audio
  *
  * It scrolls when the narration moves to a verse out of view, and stays out of the way once the reader scrolls that
  * verse out of view themselves. Following resumes when the verse is back in view, or when the listener seeks.
+ *
+ * Use one for each chapter of an audio session.
+ *
+ * @param isInitiallySuspended Whether the reader had already scrolled away, as when the screen is recreated.
+ * @param onSuspendedChange Called with [isSuspended] whenever it changes.
  */
-internal class ReadAlongScrollPolicy {
+internal class ReadAlongScrollPolicy(
+    isInitiallySuspended: Boolean = false,
+    private val onSuspendedChange: (Boolean) -> Unit = {},
+) {
     /** Whether a finger is dragging the text. */
     var isUserDragging: Boolean = false
         private set
 
     /** Whether the reader scrolled away from the narrated verse, so the text no longer follows it. */
-    var isSuspended: Boolean = false
-        private set
+    var isSuspended: Boolean = isInitiallySuspended
+        private set(value) {
+            if (field == value) return
+            field = value
+            onSuspendedChange(value)
+        }
 
-    /** The seek count last reported, or `null` before the session's first report. */
+    /** The seek count last reported, or `null` before the first report. */
     var previousSeekCount: Int? = null
         private set
 
@@ -23,17 +35,9 @@ internal class ReadAlongScrollPolicy {
     var isLastMarkerVisible: Boolean = false
         private set
 
-    /** Forgets everything, for a new session or chapter. */
-    fun resetSession() {
-        isUserDragging = false
-        isSuspended = false
-        previousSeekCount = null
-        isLastMarkerVisible = false
-    }
-
     /**
-     * Stops following at once, including at the start of a session, such as when a search jump opened this chapter.
-     * Following resumes when the narrated verse is back in view or the listener seeks.
+     * Stops following at once, even before the first report, as when the reader opens a search result. Following resumes
+     * when the narrated verse is back in view or the listener seeks.
      */
     fun suspendFollowing() {
         isSuspended = true
@@ -48,14 +52,6 @@ internal class ReadAlongScrollPolicy {
     /** The drag of the text ended. */
     fun onUserDragEnded() {
         isUserDragging = false
-    }
-
-    /**
-     * The reader jumped away from the narrated verse without a drag, as when a search result in the same chapter is
-     * opened. Following stays suspended until the verse is back in view or the listener seeks.
-     */
-    fun onExternalScroll() {
-        if (previousSeekCount != null) isSuspended = true
     }
 
     /**

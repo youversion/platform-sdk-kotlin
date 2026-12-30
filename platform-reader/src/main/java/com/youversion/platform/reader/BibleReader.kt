@@ -295,7 +295,6 @@ private fun BibleReaderContent(
                         verseActions = verseActions,
                         bottomBar = bottomBar,
                         lyricsViewModel = lyricsViewModel,
-                        shouldReleaseAudioOnLeave = false,
                     )
                 }
 

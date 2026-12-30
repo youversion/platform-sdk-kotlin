@@ -11,6 +11,7 @@ import com.youversion.platform.core.bibles.domain.BibleReference
 import com.youversion.platform.core.bibles.models.BibleBook
 import com.youversion.platform.core.bibles.models.BibleBookIntro
 import com.youversion.platform.core.bibles.models.BibleChapter
+import com.youversion.platform.core.bibles.models.BibleVerse
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.core.domain.Storage
 import com.youversion.platform.reader.BibleReaderAudioMode
@@ -38,6 +39,7 @@ internal val testVersion =
     BibleVersion(
         id = VERSION_ID,
         abbreviation = "NIV",
+        bookCodes = listOf("GEN", "EXO"),
         books =
             listOf(
                 book("GEN", chapterCount = 2),
@@ -73,7 +75,7 @@ private fun book(
                     id = "$it",
                     passageId = "$id.$it",
                     title = "$it",
-                    verses = null,
+                    verses = listOf(BibleVerse(id = "1", passageId = "$id.$it.1", title = "1")),
                 )
             },
         intro = intro,

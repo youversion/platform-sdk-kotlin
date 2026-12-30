@@ -4,11 +4,11 @@ import com.youversion.platform.reader.audio.ReadAlongScrollPolicy.Companion.isSp
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ReadAlongScrollPolicyTest {
-    private val policy = ReadAlongScrollPolicy()
+    private val suspendedChanges = mutableListOf<Boolean>()
+    private val policy = ReadAlongScrollPolicy(onSuspendedChange = suspendedChanges::add)
 
     private fun report(
         isVisible: Boolean,
@@ -88,7 +88,7 @@ class ReadAlongScrollPolicyTest {
     }
 
     @Test
-    fun `a drag before the session's first report does not stop following`() {
+    fun `a drag before the first report does not stop following`() {
         policy.onUserDragStarted()
         policy.onUserDragEnded()
 
@@ -97,31 +97,7 @@ class ReadAlongScrollPolicyTest {
     }
 
     @Test
-    fun `an external scroll after the session started stops following until the verse is back or a seek`() {
-        report(isVisible = true)
-
-        policy.onExternalScroll()
-
-        assertTrue(policy.isSuspended)
-        assertFalse(report(isVisible = false, hasChangedTarget = true))
-
-        report(isVisible = true)
-        assertFalse(policy.isSuspended)
-        policy.onExternalScroll()
-        assertTrue(report(isVisible = false, seekCount = 1))
-        assertFalse(policy.isSuspended)
-    }
-
-    @Test
-    fun `an external scroll before the session's first report does not stop following`() {
-        policy.onExternalScroll()
-
-        assertFalse(policy.isSuspended)
-        assertTrue(report(isVisible = false, hasChangedTarget = true))
-    }
-
-    @Test
-    fun `suspendFollowing stops following even before the session's first report`() {
+    fun `suspendFollowing stops following, even before the first report`() {
         policy.suspendFollowing()
 
         assertTrue(policy.isSuspended)
@@ -153,18 +129,28 @@ class ReadAlongScrollPolicyTest {
     }
 
     @Test
-    fun `a new session follows again after the reader scrolled away in the last one`() {
-        report(isVisible = true, seekCount = 3)
-        policy.onUserDragStarted()
-        report(isVisible = false, seekCount = 3)
+    fun `each change of the suspension is reported once`() {
+        report(isVisible = true)
+        dragAway()
+        policy.suspendFollowing()
+        assertEquals(listOf(true), suspendedChanges)
 
-        policy.resetSession()
+        report(isVisible = true)
+        report(isVisible = true)
+        assertEquals(listOf(true, false), suspendedChanges)
+    }
 
-        assertFalse(policy.isUserDragging)
+    @Test
+    fun `a policy that starts suspended follows again once the verse is back in view`() {
+        val policy = ReadAlongScrollPolicy(isInitiallySuspended = true, onSuspendedChange = suspendedChanges::add)
+
+        assertFalse(policy.shouldReveal(isVisible = false, hasChangedTarget = true, seekCount = 3, isScrolling = false))
+        assertTrue(policy.isSuspended)
+        assertEquals(emptyList(), suspendedChanges)
+
+        policy.shouldReveal(isVisible = true, hasChangedTarget = false, seekCount = 3, isScrolling = false)
         assertFalse(policy.isSuspended)
-        assertFalse(policy.isLastMarkerVisible)
-        assertNull(policy.previousSeekCount)
-        assertTrue(report(isVisible = false, hasChangedTarget = true, seekCount = 4))
+        assertEquals(listOf(false), suspendedChanges)
     }
 
     @Test

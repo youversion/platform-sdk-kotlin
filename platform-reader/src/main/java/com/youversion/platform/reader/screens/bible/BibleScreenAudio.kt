@@ -58,16 +58,24 @@ internal fun KeepToolbarsShown(
     }
 }
 
-/** Reads the lyrics state itself, so a position tick recomposes only the button and not the toolbar around it. */
+/**
+ * Reads the lyrics state itself, so a position tick recomposes only the button and not the toolbar around it.
+ *
+ * @param onStartAudio Called before a press that opens a session, but not one that expands or collapses the drawer.
+ */
 @Composable
 internal fun ReaderAudioToolbarButtonHost(
     state: () -> ReaderLyricsViewModel.State,
     onAction: (ReaderLyricsViewModel.Action) -> Unit,
+    onStartAudio: () -> Unit,
 ) {
     val lyricsState = state()
     ReaderAudioToolbarButton(
         playButtonState = lyricsState.playButtonState,
-        onClick = { onAction(ReaderLyricsViewModel.Action.Open) },
+        onClick = {
+            if (lyricsState.showsOpenButton) onStartAudio()
+            onAction(ReaderLyricsViewModel.Action.Open)
+        },
         isDrawerActive = lyricsState.isDrawerActive,
         isDrawerExpanded = lyricsState.isDrawerExpanded,
         showsPause = lyricsState.showsPause,
@@ -83,12 +91,12 @@ internal fun ReaderAudioToolbarButtonHost(
 @Composable
 internal fun ReadAlongOverlayHost(
     lyricsState: () -> ReaderLyricsViewModel.State,
+    onAction: (ReaderLyricsViewModel.Action) -> Unit,
     chapterReference: BibleReference,
     isVersionRightToLeft: Boolean,
     isDrawerExpanded: Boolean,
     isChapterLoaded: Boolean,
     externalScrollTarget: BibleReference?,
-    hasExternalFocus: Boolean,
     isScrollPending: Boolean,
     horizontalMargin: Dp,
     leadingItemCount: Int,
@@ -101,13 +109,12 @@ internal fun ReadAlongOverlayHost(
         derivedStateOf { currentLyricsState().readAlongVerse(chapterReference) }
     }
     val seekCount by remember { derivedStateOf { currentLyricsState().seekCount } }
-    val isDrawerActive by remember { derivedStateOf { currentLyricsState().isDrawerActive } }
+    val isSuspended by remember { derivedStateOf { currentLyricsState().isReadAlongSuspended } }
     ReadAlongOverlay(
         verse = verse,
         seekCount = seekCount,
         chapterReference = chapterReference,
         isVersionRightToLeft = isVersionRightToLeft,
-        isDrawerActive = isDrawerActive,
         isDrawerExpanded = isDrawerExpanded,
         horizontalMargin = horizontalMargin,
         listState = listState,
@@ -115,8 +122,9 @@ internal fun ReadAlongOverlayHost(
         leadingItemCount = leadingItemCount,
         isChapterLoaded = isChapterLoaded,
         externalScrollTarget = externalScrollTarget,
-        hasExternalFocus = hasExternalFocus,
         isScrollPending = isScrollPending,
+        isSuspended = isSuspended,
+        onSuspendedChange = { onAction(ReaderLyricsViewModel.Action.SetReadAlongSuspended(it)) },
         modifier = modifier,
     )
 }

@@ -72,7 +72,6 @@ import com.youversion.platform.reader.BibleReaderVerseAction
 import com.youversion.platform.reader.BibleReaderViewModel
 import com.youversion.platform.reader.R
 import com.youversion.platform.reader.audio.ReaderLyricsViewModel
-import com.youversion.platform.reader.audio.ReleaseOnLeave
 import com.youversion.platform.reader.components.BibleReaderBanner
 import com.youversion.platform.reader.components.BibleReaderBannerType
 import com.youversion.platform.reader.components.BibleReaderHeader
@@ -131,7 +130,6 @@ internal fun BibleScreen(
     verseActions: List<BibleReaderVerseAction> = BibleReaderVerseAction.defaults,
     bottomBar: @Composable (() -> Unit)? = null,
     lyricsViewModel: ReaderLyricsViewModel? = null,
-    shouldReleaseAudioOnLeave: Boolean = true,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val lyricsStateHolder = lyricsViewModel?.state?.collectAsStateWithLifecycle()
@@ -153,17 +151,12 @@ internal fun BibleScreen(
                 ReaderAudioToolbarButtonHost(
                     state = { lyricsStateHolder.value },
                     onAction = lyricsViewModel::onAction,
+                    onStartAudio = { viewModel.onAction(BibleReaderViewModel.Action.ClearFocusedReference) },
                 )
             }
         } else {
             null
         }
-
-    if (lyricsViewModel != null && shouldReleaseAudioOnLeave) {
-        if (isLyricsOpen || isDrawerActive) {
-            ReleaseOnLeave { lyricsViewModel.onAction(ReaderLyricsViewModel.Action.Release) }
-        }
-    }
 
     val signInState by signInViewModel.state.collectAsStateWithLifecycle()
 
@@ -294,7 +287,8 @@ internal fun BibleScreen(
     val noteIndicators =
         rememberBibleNoteIndicators(chapterNotes = state.chapterNotes, textOptions = bibleTextOptions)
     val loadingPhase = chapterBlocks?.loadingPhase ?: introLoadingPhase
-    val chapterListState = rememberLazyListState()
+    val chapterListState = rememberChapterListState(state.bibleReference, introPassageId.takeIf { isShowingIntro })
+    val loadingListState = rememberLazyListState()
 
     // The chapter is held out of sight between laying out and the target being placed, so the frame it spends at
     // the top is never seen. Swift hides its own text the same way while a verse scroll is pending.
@@ -323,7 +317,7 @@ internal fun BibleScreen(
         viewModel.onAction(BibleReaderViewModel.Action.ScrollTargetReached)
     }
 
-    LaunchedEffect(chapterLayout) {
+    LaunchedEffect(chapterLayout, chapterListState) {
         chapterLayout?.keepReadingPosition(chapterListState, leadingItemCount = CHAPTER_HEADER_ITEM_COUNT)
     }
 
@@ -543,7 +537,12 @@ internal fun BibleScreen(
                         Column {
                             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                 LazyColumn(
-                                    state = chapterListState,
+                                    state =
+                                        if (chapterBlocks == null || loadingPhase == BibleTextLoadingPhase.SUCCESS) {
+                                            chapterListState
+                                        } else {
+                                            loadingListState
+                                        },
                                     contentPadding = PaddingValues(horizontal = ChapterHorizontalMargin),
                                     modifier =
                                         Modifier
@@ -638,12 +637,12 @@ internal fun BibleScreen(
                                 if (lyricsStateHolder != null && chapterBlocks != null && chapterLayout != null) {
                                     ReadAlongOverlayHost(
                                         lyricsState = { lyricsStateHolder.value },
+                                        onAction = lyricsViewModel::onAction,
                                         chapterReference = state.bibleReference,
                                         isVersionRightToLeft = chapterBlocks.isVersionRightToLeft,
                                         isDrawerExpanded = isDrawerExpanded && !showsVerseActionSheet,
                                         isChapterLoaded = chapterBlocks.loadingPhase == BibleTextLoadingPhase.SUCCESS,
                                         externalScrollTarget = state.scrollTargetReference,
-                                        hasExternalFocus = state.focusedReference != null,
                                         isScrollPending = isScrollPending,
                                         horizontalMargin = ChapterHorizontalMargin,
                                         leadingItemCount = CHAPTER_HEADER_ITEM_COUNT,

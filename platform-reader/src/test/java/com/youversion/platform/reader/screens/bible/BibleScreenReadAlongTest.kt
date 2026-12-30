@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -98,6 +99,8 @@ class BibleScreenReadAlongTest {
     @get:Rule
     val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
+    private val restorationTester = StateRestorationTester(composeTestRule)
+
     private val versionRepository = mockk<BibleVersionRepository>(relaxed = true)
 
     private val readerState =
@@ -113,6 +116,9 @@ class BibleScreenReadAlongTest {
                 }
                 if (action is BibleReaderViewModel.Action.ScrollTargetReached) {
                     readerState.update { it.copy(scrollTargetReference = null) }
+                }
+                if (action is BibleReaderViewModel.Action.ClearFocusedReference) {
+                    readerState.update { it.copy(focusedReference = null) }
                 }
             }
         }
@@ -209,7 +215,7 @@ class BibleScreenReadAlongTest {
                 audioMode = BibleReaderAudioMode.Drawer,
             )
         prepare()
-        composeTestRule.setContent {
+        restorationTester.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides deviceDirection) {
                 BibleScreen(
                     viewModel = reader,
@@ -828,6 +834,23 @@ class BibleScreenReadAlongTest {
         }
 
     @Test
+    fun `a cross-chapter search result focused before the audio arrives stays put and stays focused`() =
+        readAlongTest { lyrics ->
+            val heldAudio = landOnGenesis2Verse40BeforeAudio()
+            val result = BibleReference(VERSION_ID, "GEN", 2, 40)
+            readerState.update { it.copy(focusedReference = result) }
+            val place = verse(40).getUnclippedBoundsInRoot()
+
+            heldAudio.complete(genesis2Audio())
+            sync()
+            playTo(2)
+
+            assertTrue(lyrics.state.value.isReadAlongSuspended)
+            assertEquals(place, verse(40).getUnclippedBoundsInRoot())
+            assertEquals(result, readerState.value.focusedReference)
+        }
+
+    @Test
     fun `a new session follows from its first verse although a search jump landed before the last one had audio`() =
         readAlongTest { lyrics ->
             val heldAudio = landOnGenesis2Verse40BeforeAudio()
@@ -840,6 +863,114 @@ class BibleScreenReadAlongTest {
             sync()
 
             assertAtTop(1)
+        }
+
+    /** Opens [verse] as a search result does, and closes the search sheet, which leaves the verse focused. */
+    private fun openSearchResult(verse: BibleReference) {
+        readerState.update {
+            it.copy(
+                bibleReference = BibleReference(VERSION_ID, verse.bookUSFM, verse.chapter),
+                scrollTargetReference = verse,
+            )
+        }
+        composeTestRule.waitForIdle()
+        readerState.update { it.copy(focusedReference = verse) }
+        composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun `Play after opening a search result clears its focus and follows from verse 1`() {
+        val result = BibleReference(VERSION_ID, "GEN", 1, 40)
+        readAlongTest(
+            beforePlay = {
+                openSearchResult(result)
+                verse(40).assertIsDisplayed()
+                verse(1).assertDoesNotExist()
+                assertEquals(result, readerState.value.focusedReference)
+            },
+        ) {
+            assertNull(readerState.value.focusedReference)
+            assertAtTop(1)
+
+            playTo(30)
+            assertAtTop(30)
+        }
+    }
+
+    @Test
+    fun `Play pressed before a search result lands still follows the narration`() {
+        val held = CompletableDeferred<List<BibleTextBlock>>()
+        readAlongTest(
+            blocks = { held.await() },
+            beforePlay = { openSearchResult(BibleReference(VERSION_ID, "GEN", 1, 40)) },
+        ) { lyrics ->
+            held.complete((1..60).map { block(it) })
+            sync()
+
+            assertNull(readerState.value.scrollTargetReference)
+            assertFalse(lyrics.state.value.isReadAlongSuspended)
+            assertAtTop(1)
+        }
+    }
+
+    @Test
+    fun `Play after a session that ended on a search result clears its focus and follows from verse 1`() =
+        readAlongTest { lyrics ->
+            val result = BibleReference(VERSION_ID, "GEN", 1, 40)
+            openSearchResult(result)
+            playTo(2)
+            verse(40).assertIsDisplayed()
+            lyrics.onAction(ReaderLyricsViewModel.Action.Release)
+            sync()
+            assertEquals(result, readerState.value.focusedReference)
+
+            composeTestRule.onNodeWithContentDescription("Play").performClick()
+            sync()
+
+            assertNull(readerState.value.focusedReference)
+            assertAtTop(1)
+        }
+
+    @Test
+    fun `expanding and collapsing the drawer keeps a search result opened during the session focused`() =
+        readAlongTest { lyrics ->
+            val result = BibleReference(VERSION_ID, "GEN", 1, 40)
+            openSearchResult(result)
+
+            listOf("Collapse audio controls", "Expand audio controls").forEach { label ->
+                composeTestRule
+                    .onNode(hasContentDescription(label) and !hasAnyAncestor(hasTestTag(READER_AUDIO_DRAWER_TAG)))
+                    .performClick()
+                sync()
+            }
+
+            assertTrue(lyrics.state.value.isDrawerExpanded)
+            assertEquals(result, readerState.value.focusedReference)
+            verse(40).assertIsDisplayed()
+        }
+
+    @Test
+    fun `text the reader scrolled away stays put when the screen is recreated, until a seek`() =
+        readAlongTest { lyrics ->
+            playTo(20)
+            list.performTouchInput { swipeUp(durationMillis = 2_000) }
+            composeTestRule.waitForIdle()
+            verse(20).assertDoesNotExist()
+            val lowest = lowestVisibleVerse()
+            val place = verse(lowest).getUnclippedBoundsInRoot()
+
+            restorationTester.emulateSavedInstanceStateRestore()
+            sync()
+
+            assertTrue(lyrics.state.value.isReadAlongSuspended)
+            assertEquals(place, verse(lowest).getUnclippedBoundsInRoot())
+            playTo(21)
+            assertEquals(place, verse(lowest).getUnclippedBoundsInRoot())
+
+            stepToVerse(22)
+            assertAtTop(22)
+            playTo(50)
+            assertAtTop(50)
         }
 
     @Test

@@ -477,6 +477,88 @@ class ReaderLyricsDrawerTests {
             assertEquals(2, viewModel.state.value.seekCount)
         }
 
+    private fun ReaderLyricsFixture.suspendedDrawer(): ReaderLyricsViewModel =
+        drawerViewModel().also {
+            it.openOn(genesis1)
+            it.onAction(Action.SetReadAlongSuspended(true))
+            assertTrue(it.state.value.isReadAlongSuspended)
+        }
+
+    @Test
+    fun `suspended Read Along lasts while the chapter plays, until the text follows again`() =
+        drawerTest {
+            val viewModel = suspendedDrawer()
+
+            transport.tick(3_500)
+            viewModel.onAction(Action.TogglePlayback)
+            viewModel.onAction(Action.ToggleControls)
+            assertTrue(viewModel.state.value.isReadAlongSuspended)
+
+            viewModel.onAction(Action.SetReadAlongSuspended(false))
+            assertFalse(viewModel.state.value.isReadAlongSuspended)
+        }
+
+    @Test
+    fun `another chapter or version clears suspended Read Along`() =
+        drawerTest {
+            catalog(audioBible("b", versionId = 1), versionId = 1)
+            chapter("b", BibleReference(1, "GEN", 1))
+            val moves =
+                listOf<ReaderLyricsFixture.(ReaderLyricsViewModel) -> Unit>(
+                    { it.onAction(Action.GoToAdjacentChapter(isNext = true)) },
+                    { it.showInReader(genesis2) },
+                    { it.showInReader(BibleReference(1, "GEN", 1)) },
+                )
+            moves.forEachIndexed { index, move ->
+                val viewModel = suspendedDrawer()
+
+                move(viewModel)
+
+                assertTrue(viewModel.state.value.isDrawerActive, "$index")
+                assertFalse(viewModel.state.value.isReadAlongSuspended, "$index")
+                viewModel.onAction(Action.Release)
+            }
+        }
+
+    @Test
+    fun `a jump made while the chapter's audio loads keeps Read Along suspended once it is ready`() =
+        drawerTest {
+            val held = holdChapter("a", genesis2)
+            val viewModel = drawerViewModel()
+            viewModel.openOn(genesis1)
+            viewModel.showInReader(genesis2)
+            viewModel.onAction(Action.SetReadAlongSuspended(true))
+
+            held.complete(audioChapter("a", genesis2))
+            settle()
+
+            assertIs<Media.Ready>(viewModel.active.media)
+            assertTrue(viewModel.state.value.isReadAlongSuspended)
+        }
+
+    @Test
+    fun `ending the session clears suspended Read Along, and nothing suspends it without a drawer session`() =
+        drawerTest {
+            val viewModel = suspendedDrawer()
+
+            viewModel.onAction(Action.Release)
+            assertFalse(viewModel.state.value.isReadAlongSuspended)
+
+            viewModel.onAction(Action.SetReadAlongSuspended(true))
+            assertFalse(viewModel.state.value.isReadAlongSuspended)
+
+            viewModel.onAction(Action.Open)
+            assertTrue(viewModel.state.value.isDrawerActive)
+            assertFalse(viewModel.state.value.isReadAlongSuspended)
+
+            viewModel.onAction(Action.Release)
+            viewModel.onAction(Action.UpdateAudioMode(BibleReaderAudioMode.Lyrics))
+            viewModel.onAction(Action.Open)
+            viewModel.onAction(Action.SetReadAlongSuspended(true))
+            assertTrue(viewModel.state.value.isLyricsOpen)
+            assertFalse(viewModel.state.value.isReadAlongSuspended)
+        }
+
     @Test
     fun `changing the mode moves an open session, and loads text only for Lyrics`() =
         drawerTest {

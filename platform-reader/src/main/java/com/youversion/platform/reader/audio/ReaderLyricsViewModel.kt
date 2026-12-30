@@ -126,6 +126,7 @@ internal class ReaderLyricsViewModel(
             is Action.SetSleepTimer -> setSleepTimer(action.duration)
             is Action.UpdateAudioBibleSelection -> selection = action.selection
             is Action.UpdateAudioMode -> updateAudioMode(action.audioMode)
+            is Action.SetReadAlongSuspended -> setReadAlongSuspended(action.isSuspended)
         }
     }
 
@@ -379,6 +380,10 @@ internal class ReaderLyricsViewModel(
         if (active.presentation == audioMode.presentation) return
         render(active.copy(presentation = audioMode.presentation).withReachableRetry())
         if (audioMode.presentation == AudioPresentation.Lyrics) loadText(active.reference)
+    }
+
+    private fun setReadAlongSuspended(isSuspended: Boolean) {
+        _state.update { if (it.isDrawerActive) it.copy(isReadAlongSuspended = isSuspended) else it }
     }
 
     private fun goBack() {
@@ -696,9 +701,13 @@ internal class ReaderLyricsViewModel(
                 isRightToLeft = readerVersion?.isRightToLeft == true,
                 showsPause = showsPauseFor(phase, transportState),
                 positionMilliseconds = positionMilliseconds,
+                isReadAlongSuspended = it.isReadAlongSuspended && it.phase.isSameSessionChapterAs(phase),
             )
         }
     }
+
+    private fun ReaderLyricsPhase.isSameSessionChapterAs(other: ReaderLyricsPhase): Boolean =
+        this is ReaderLyricsPhase.Active && other is ReaderLyricsPhase.Active && reference == other.reference
 
     private fun showsPauseFor(
         phase: ReaderLyricsPhase,
@@ -782,6 +791,8 @@ internal class ReaderLyricsViewModel(
      * @property positionMilliseconds Where playback is in the chapter audio.
      * @property seekCount How many times the listener moved playback by the scrubber or a verse step. It only grows,
      *     so a change means a jump rather than playback moving on.
+     * @property isReadAlongSuspended Whether the reader scrolled or jumped away from the narrated verse, so the text no
+     *     longer follows it. Another chapter or version and the end of the session clear it.
      */
     data class State(
         val phase: ReaderLyricsPhase = ReaderLyricsPhase.Idle(Availability.Checking()),
@@ -792,6 +803,7 @@ internal class ReaderLyricsViewModel(
         val showsPause: Boolean = false,
         val positionMilliseconds: Long = 0L,
         val seekCount: Int = 0,
+        val isReadAlongSuspended: Boolean = false,
     ) {
         /** Whether Lyrics is open over the reader. */
         val isLyricsOpen: Boolean
@@ -1032,6 +1044,14 @@ internal class ReaderLyricsViewModel(
         /** Updates how the host presents audio. An open session moves to [audioMode] and plays on. */
         data class UpdateAudioMode(
             val audioMode: BibleReaderAudioMode,
+        ) : Action
+
+        /**
+         * Records whether the text has stopped following the narrated verse. Ignored unless the audio drawer has a
+         * session.
+         */
+        data class SetReadAlongSuspended(
+            val isSuspended: Boolean,
         ) : Action
     }
 }
