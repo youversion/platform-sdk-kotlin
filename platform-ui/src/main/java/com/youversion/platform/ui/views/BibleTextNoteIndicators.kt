@@ -59,8 +59,9 @@ public fun rememberBibleNoteIndicators(
 
 /**
  * The signed-in user's notes in the chapter holding [reference], as [BibleChapterNotesRepository.chapterNotes] loads
- * them, or `null` until they have loaded. They load and stay loaded for as long as this is composed, also while its
- * lifecycle is stopped, so a restart never drops them.
+ * them: `null` until they have loaded, and again once the user signs out, another account signs in, or the notes
+ * permission is lost; none, marked as failed, once the server refused access. They load and stay loaded for as long as
+ * this is composed, also while its lifecycle is stopped, so a restart never drops them.
  */
 @Composable
 internal fun rememberBibleChapterNotes(

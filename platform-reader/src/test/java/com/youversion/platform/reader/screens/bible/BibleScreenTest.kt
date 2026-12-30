@@ -1,5 +1,6 @@
 package com.youversion.platform.reader.screens.bible
 
+import androidx.activity.ComponentDialog
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
@@ -14,11 +15,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -31,6 +35,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
@@ -42,7 +47,6 @@ import androidx.core.app.ActivityOptionsCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.youversion.platform.core.Config
 import com.youversion.platform.core.YouVersionPlatformConfiguration
-import com.youversion.platform.core.api.PaginatedResponse
 import com.youversion.platform.core.api.YouVersionApi
 import com.youversion.platform.core.bibles.domain.BibleChapterRepository
 import com.youversion.platform.core.bibles.domain.BibleIntroRepository
@@ -52,16 +56,15 @@ import com.youversion.platform.core.bibles.models.BibleBook
 import com.youversion.platform.core.bibles.models.BibleVersion
 import com.youversion.platform.core.di.PlatformKoinGraph
 import com.youversion.platform.core.highlights.domain.BibleHighlightsRepository
-import com.youversion.platform.core.notes.api.NotesApi
 import com.youversion.platform.core.notes.domain.BibleChapterNotes
 import com.youversion.platform.core.notes.models.Note
 import com.youversion.platform.core.notes.models.NoteStatus
 import com.youversion.platform.core.users.api.UsersApi
-import com.youversion.platform.core.users.model.YouVersionPermissions
 import com.youversion.platform.core.utilities.exceptions.BibleVersionApiException
 import com.youversion.platform.reader.BibleReaderVerseAction
 import com.youversion.platform.reader.BibleReaderViewModel
 import com.youversion.platform.reader.domain.NoteDraft
+import com.youversion.platform.reader.domain.NoteQuestion
 import com.youversion.platform.reader.sheets.HighlightColor
 import com.youversion.platform.reader.sheets.HighlightSwatch
 import com.youversion.platform.ui.theme.ui.BibleReaderTheme
@@ -70,6 +73,7 @@ import com.youversion.platform.ui.views.rendering.BibleTextBlock
 import com.youversion.platform.ui.views.rendering.BibleTextCategory
 import com.youversion.platform.ui.views.rendering.BibleTextCategoryAttribute
 import com.youversion.platform.ui.views.rendering.BibleVersionRendering
+import io.mockk.clearAllMocks
 import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -88,6 +92,7 @@ import org.junit.runner.RunWith
 import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 import java.util.UUID
 import kotlin.math.absoluteValue
 import kotlin.test.assertEquals
@@ -157,6 +162,7 @@ class BibleScreenTest {
     @After
     fun tearDown() {
         PlatformKoinGraph.stop()
+        clearAllMocks()
         unmockkObject(BibleVersionRendering)
         BibleReaderTheme.selectedColorScheme.value = null
     }
@@ -1657,6 +1663,7 @@ class BibleScreenTest {
                         chapter = defaultReference,
                         sessionId = "session-a",
                         notes = listOf(note("first", 1), note("both", 1, 2), note("unrelated", 5)),
+                        changeCount = 0,
                     ),
             )
         }
@@ -1679,6 +1686,136 @@ class BibleScreenTest {
         } finally {
             cleanUpSignedInConfig()
         }
+    }
+
+    @Test
+    fun `a list-only reader with read notes and no sign-in sees saved notes that cannot be acted on`() {
+        val note =
+            Note("n1", null, "Saved", null, listOf(verseReference(1)), null, null, NoteStatus.PRIVATE, null, null)
+        stateFlow.value =
+            BibleReaderViewModel.State(
+                bibleReference = defaultReference,
+                bibleVersion = testVersion,
+                isSignedIn = true,
+                isSignInEnabled = false,
+                isWriteNotesGranted = false,
+                noteDraft =
+                    NoteDraft(
+                        references = listOf(verseReference(1)),
+                        selection = setOf(verseReference(1)),
+                        referenceTitle = "Genesis 1:1",
+                        sessionId = "session-a",
+                        savedNotes = listOf(note),
+                        isSavedNotesOnly = true,
+                    ),
+            )
+        stubSuccessfulTextLoad()
+        composeTestRule.setContent {
+            BibleScreen(
+                viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
+                onReferencesClick = {},
+                onVersionsClick = {},
+                onFontsClick = {},
+            )
+        }
+
+        val card = composeTestRule.onNodeWithTag("saved_note_card")
+        card.assertIsDisplayed()
+        card.performClick()
+        verify(exactly = 0) { mockViewModel.onAction(match { it is BibleReaderViewModel.Action.EditSavedNote }) }
+        card.performTouchInput { swipeLeft() }
+        composeTestRule.onNodeWithText("Delete saved note?").assertDoesNotExist()
+    }
+
+    @Test
+    fun `an edited note's Cancel and system Back reach the reader as Back, and dismissing it as Close`() {
+        val note =
+            Note("n1", null, "Saved", null, listOf(verseReference(1)), null, null, NoteStatus.PRIVATE, null, null)
+        stateFlow.value =
+            BibleReaderViewModel.State(
+                bibleReference = defaultReference,
+                bibleVersion = testVersion,
+                noteDraft =
+                    NoteDraft(
+                        references = listOf(verseReference(1)),
+                        selection = setOf(verseReference(1)),
+                        referenceTitle = "Genesis 1:1",
+                        sessionId = "session-a",
+                        savedNotes = listOf(note),
+                    ).editing(note),
+            )
+        stubSuccessfulTextLoad()
+        composeTestRule.setContent {
+            BibleScreen(
+                viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
+                onReferencesClick = {},
+                onVersionsClick = {},
+                onFontsClick = {},
+            )
+        }
+
+        composeTestRule.onNodeWithTag("note_cancel_button").performClick()
+        composeTestRule.runOnUiThread {
+            (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed()
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule
+            .onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))
+            .performSemanticsAction(SemanticsActions.Dismiss)
+        composeTestRule.waitForIdle()
+
+        verify(exactly = 2) { mockViewModel.onAction(BibleReaderViewModel.Action.RequestNoteBack) }
+        verify(exactly = 1) { mockViewModel.onAction(BibleReaderViewModel.Action.RequestDismissNote) }
+    }
+
+    @Test
+    fun `a tapped saved note and the replace question reach the reader with the field's text`() {
+        val note =
+            Note("n1", null, "Saved", null, listOf(verseReference(1)), null, null, NoteStatus.PRIVATE, null, null)
+        val composing =
+            NoteDraft(
+                references = listOf(verseReference(1)),
+                selection = setOf(verseReference(1)),
+                referenceTitle = "Genesis 1:1",
+                sessionId = "session-a",
+                savedNotes = listOf(note),
+            )
+        stateFlow.value =
+            BibleReaderViewModel.State(
+                bibleReference = defaultReference,
+                bibleVersion = testVersion,
+                isSignedIn = true,
+                isWriteNotesGranted = true,
+                noteDraft = composing,
+            )
+        stubSuccessfulTextLoad()
+        composeTestRule.setContent {
+            BibleScreen(
+                viewModel = mockViewModel,
+                searchViewModel = viewModel(),
+                signInViewModel = viewModel(),
+                onReferencesClick = {},
+                onVersionsClick = {},
+                onFontsClick = {},
+            )
+        }
+
+        composeTestRule.onNodeWithTag("saved_note_card").performClick()
+        verify {
+            mockViewModel.onAction(BibleReaderViewModel.Action.EditSavedNote(composing.viewKey, "", note))
+        }
+        stateFlow.update {
+            it.copy(noteDraft = composing.copy(content = "typed", pendingQuestion = NoteQuestion.Replace(note.id)))
+        }
+        composeTestRule.onNodeWithText("Replace").performClick()
+        composeTestRule.onNode(hasText("Cancel") and hasAnySibling(hasText("Replace"))).performClick()
+
+        verify(exactly = 1) { mockViewModel.onAction(BibleReaderViewModel.Action.ConfirmReplaceNote) }
+        verify(exactly = 1) { mockViewModel.onAction(BibleReaderViewModel.Action.CancelReplaceNote) }
     }
 
     @Test

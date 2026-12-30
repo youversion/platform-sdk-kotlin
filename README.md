@@ -224,7 +224,7 @@ BibleText(
 )
 ```
 
-Notes load only for a signed-in user who granted `YouVersionPermissions.READ_NOTES`. A note created, updated, or deleted through `YouVersionApi.notes` reloads the marks and the chapter's highlights. `BibleReader` shows these marks itself, and tapping one opens the notes composer with the verse's saved notes listed below.
+Notes load only for a signed-in user who granted `YouVersionPermissions.READ_NOTES`. A note created, updated, or deleted through `YouVersionApi.notes` reloads the marks and the chapter's highlights. `BibleReader` shows these marks itself, and tapping one opens a list of that verse's saved notes, without the composer. To add a note, readers select verses and choose Save.
 
 ### Bible Reader
 

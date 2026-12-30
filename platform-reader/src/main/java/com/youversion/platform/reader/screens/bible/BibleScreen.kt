@@ -679,17 +679,35 @@ internal fun BibleScreen(
                         state.noteDraft?.let { draft ->
                             BibleReaderNoteComposerSheet(
                                 draft = draft,
+                                hasSavedNoteActions = state.showsSaveAction,
                                 noteReferenceTitle = state::noteReferenceTitle,
-                                onUpdate = { content, isPublic, hexColor ->
+                                onContentChange = { viewKey, content ->
+                                    viewModel.onAction(BibleReaderViewModel.Action.UpdateNoteContent(viewKey, content))
+                                },
+                                onVisibilityChange = { viewKey, isPublic ->
                                     viewModel.onAction(
-                                        BibleReaderViewModel.Action.UpdateNote(content, isPublic, hexColor),
+                                        BibleReaderViewModel.Action.UpdateNoteVisibility(viewKey, isPublic),
                                     )
                                 },
+                                onColorChange = { viewKey, hexColor ->
+                                    viewModel.onAction(BibleReaderViewModel.Action.UpdateNoteColor(viewKey, hexColor))
+                                },
                                 onSave = { viewModel.onAction(BibleReaderViewModel.Action.SaveNote) },
-                                onEditSavedNote = { viewModel.onAction(BibleReaderViewModel.Action.EditSavedNote(it)) },
+                                onEditSavedNote = { viewKey, content, note ->
+                                    viewModel.onAction(
+                                        BibleReaderViewModel.Action.EditSavedNote(viewKey, content, note),
+                                    )
+                                },
+                                onConfirmReplace = {
+                                    viewModel.onAction(
+                                        BibleReaderViewModel.Action.ConfirmReplaceNote,
+                                    )
+                                },
+                                onCancelReplace = { viewModel.onAction(BibleReaderViewModel.Action.CancelReplaceNote) },
                                 onDeleteSavedNote = {
                                     viewModel.onAction(BibleReaderViewModel.Action.DeleteSavedNote(it))
                                 },
+                                onBack = { viewModel.onAction(BibleReaderViewModel.Action.RequestNoteBack) },
                                 onDismissRequest = {
                                     viewModel.onAction(BibleReaderViewModel.Action.RequestDismissNote)
                                 },

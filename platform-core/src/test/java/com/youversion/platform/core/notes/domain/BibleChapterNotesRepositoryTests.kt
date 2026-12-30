@@ -186,7 +186,7 @@ class BibleChapterNotesRepositoryTests {
     fun `lists each note touching a selection once`() {
         val spread = note("spread", verse(1), verse(2), verse(4))
         val second = note("second", verse(2))
-        val notes = BibleChapterNotes(chapter, "user:a", listOf(spread, second))
+        val notes = BibleChapterNotes(chapter, "user:a", listOf(spread, second), changeCount = 0)
 
         fun savedIds(vararg verses: Int) = notes.notes(verses.map(::verse)).map { it.id }
 
@@ -227,8 +227,20 @@ class BibleChapterNotesRepositoryTests {
             assertTrue(api.requestedTokens.isEmpty())
         }
 
+    private fun assertRefused(
+        notes: BibleChapterNotes?,
+        changeCount: Int = noteChangeCount.value,
+    ) {
+        val refused = assertNotNull(notes)
+        assertEquals(chapter, refused.chapter)
+        assertEquals(sessionId, refused.sessionId)
+        assertEquals(changeCount, refused.changeCount)
+        assertTrue(refused.hasLoadFailed)
+        assertTrue(refused.notes(chapter).isEmpty())
+    }
+
     @Test
-    fun `a failed refresh keeps the notes and a refused one clears them`() =
+    fun `a failed refresh keeps the notes and a refused one clears them, marked as failed`() =
         runTest {
             signIn()
             val loadedPage: suspend (String?) -> PaginatedResponse<Note> =
@@ -243,14 +255,95 @@ class BibleChapterNotesRepositoryTests {
 
             api.page = { throw YouVersionNetworkException(YouVersionNetworkException.Reason.NOT_PERMITTED) }
             noteChangeCount.value++
-            assertNull(notes())
+            assertRefused(notes())
+
+            api.page = { throw java.io.IOException("offline") }
+            noteChangeCount.value++
+            assertRefused(notes())
 
             api.page = loadedPage
             noteChangeCount.value++
             assertEquals(1, assertNotNull(notes()).notes(verse(1)).size)
+            assertFalse(assertNotNull(notes()).hasLoadFailed)
 
             api.page = { throw YouVersionNetworkException(YouVersionNetworkException.Reason.MISSING_AUTHENTICATION) }
             noteChangeCount.value++
+            assertRefused(notes())
+        }
+
+    @Test
+    fun `a first load the server refuses lists no notes, marked as failed`() =
+        runTest {
+            signIn()
+            noteChangeCount.value = 3
+            val refusal = YouVersionNetworkException(YouVersionNetworkException.Reason.NOT_PERMITTED)
+            val notes = collect(FakeNotesApi { throw refusal })
+
+            assertRefused(notes(), changeCount = 3)
+        }
+
+    @Test
+    fun `after a refusal, losing the read permission or signing out still makes the notes null`() =
+        runTest {
+            signIn()
+            val notes =
+                collect(
+                    FakeNotesApi { throw YouVersionNetworkException(YouVersionNetworkException.Reason.NOT_PERMITTED) },
+                )
+            assertRefused(notes())
+
+            signIn(permissions = setOf(YouVersionPermissions.HIGHLIGHTS))
+            assertNull(notes())
+
+            signIn()
+            assertRefused(notes())
+
+            sessionId = null
+            configState.value = null
+            assertNull(notes())
+        }
+
+    @Test
+    fun `the notes carry the note change count their latest load reflects, whether it succeeded or failed`() =
+        runTest {
+            signIn()
+            noteChangeCount.value = 4
+            val api = FakeNotesApi { PaginatedResponse(listOf(note("n", verse(1)))) }
+            val notes = collect(api)
+            assertEquals(4, assertNotNull(notes()).changeCount)
+
+            val reload = CompletableDeferred<PaginatedResponse<Note>>()
+            api.page = { reload.await() }
+            noteChangeCount.value++
+            assertEquals(4, assertNotNull(notes()).changeCount)
+            reload.complete(PaginatedResponse(emptyList()))
+            assertEquals(5, assertNotNull(notes()).changeCount)
+            assertFalse(assertNotNull(notes()).hasLoadFailed)
+
+            api.page = { throw java.io.IOException("offline") }
+            noteChangeCount.value++
+            val failed = assertNotNull(notes())
+            assertEquals(6, failed.changeCount)
+            assertTrue(failed.hasLoadFailed)
+            assertTrue(failed.notes(verse(1)).isEmpty())
+
+            api.page = { PaginatedResponse(emptyList()) }
+            noteChangeCount.value++
+            assertFalse(assertNotNull(notes()).hasLoadFailed)
+        }
+
+    @Test
+    fun `a failed load after another account signs in still lists none of the previous account's notes`() =
+        runTest {
+            signIn("user:a")
+            val api = FakeNotesApi { PaginatedResponse(listOf(note("a", verse(1)))) }
+            val notes = collect(api)
+            assertNotNull(notes())
+
+            api.page = { throw java.io.IOException("offline") }
+            signIn("user:b")
+            noteChangeCount.value++
+
             assertNull(notes())
         }
 
