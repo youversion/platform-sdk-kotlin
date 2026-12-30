@@ -499,6 +499,42 @@ class ReaderLyricsDrawerTests {
         }
 
     @Test
+    fun `a seek or a verse step clears suspended Read Along without the text reporting back`() =
+        drawerTest {
+            val seeks =
+                listOf(
+                    1_000L to Action.Seek(0.5f),
+                    1_000L to Action.GoToVerse(isNext = true),
+                    3_500L to Action.GoToVerse(isNext = false),
+                )
+            seeks.forEach { (position, seek) ->
+                val viewModel = suspendedDrawer()
+                transport.tick(position)
+                assertTrue(viewModel.state.value.isReadAlongSuspended, "$seek")
+
+                viewModel.onAction(seek)
+
+                assertEquals(1, viewModel.state.value.seekCount, "$seek")
+                assertFalse(viewModel.state.value.isReadAlongSuspended, "$seek")
+                viewModel.onAction(Action.Release)
+            }
+        }
+
+    @Test
+    fun `moving the session to Lyrics clears suspended Read Along, and it stays clear back in the drawer`() =
+        drawerTest {
+            val viewModel = suspendedDrawer()
+
+            viewModel.onAction(Action.UpdateAudioMode(BibleReaderAudioMode.Lyrics))
+            assertTrue(viewModel.state.value.isLyricsOpen)
+            assertFalse(viewModel.state.value.isReadAlongSuspended)
+
+            viewModel.onAction(Action.UpdateAudioMode(BibleReaderAudioMode.Drawer))
+            assertTrue(viewModel.state.value.isDrawerActive)
+            assertFalse(viewModel.state.value.isReadAlongSuspended)
+        }
+
+    @Test
     fun `another chapter or version clears suspended Read Along`() =
         drawerTest {
             catalog(audioBible("b", versionId = 1), versionId = 1)

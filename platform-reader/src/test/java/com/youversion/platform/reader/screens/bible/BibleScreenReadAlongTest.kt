@@ -2,6 +2,7 @@ package com.youversion.platform.reader.screens.bible
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
@@ -197,6 +198,7 @@ class BibleScreenReadAlongTest {
         },
         prepare: () -> Unit = {},
         beforePlay: () -> Unit = {},
+        onScreenDisposed: (ReaderLyricsViewModel) -> Unit = {},
         block: suspend ReaderLyricsFixture.(ReaderLyricsViewModel) -> Unit,
     ) = runTest {
         coEvery { versionRepository.version(any()) } returns version
@@ -216,6 +218,7 @@ class BibleScreenReadAlongTest {
             )
         prepare()
         restorationTester.setContent {
+            DisposableEffect(Unit) { onDispose { onScreenDisposed(lyrics) } }
             CompositionLocalProvider(LocalLayoutDirection provides deviceDirection) {
                 BibleScreen(
                     viewModel = reader,
@@ -972,6 +975,33 @@ class BibleScreenReadAlongTest {
             playTo(50)
             assertAtTop(50)
         }
+
+    @Test
+    fun `a seek made while the screen is recreated scrolls the restored text to the verse`() {
+        var suspendedAtSeek: Boolean? = null
+        readAlongTest(
+            onScreenDisposed = { lyrics ->
+                if (suspendedAtSeek == null) {
+                    suspendedAtSeek = lyrics.state.value.isReadAlongSuspended
+                    lyrics.onAction(ReaderLyricsViewModel.Action.GoToVerse(isNext = true))
+                }
+            },
+        ) { lyrics ->
+            playTo(20)
+            list.performTouchInput { swipeUp(durationMillis = 2_000) }
+            composeTestRule.waitForIdle()
+            verse(20).assertDoesNotExist()
+
+            restorationTester.emulateSavedInstanceStateRestore()
+            sync()
+
+            assertEquals(true, suspendedAtSeek)
+            assertFalse(lyrics.state.value.isReadAlongSuspended)
+            assertAtTop(21)
+            playTo(50)
+            assertAtTop(50)
+        }
+    }
 
     @Test
     fun `scrolling to a covered verse is not held up by the drawer still sliding up`() =

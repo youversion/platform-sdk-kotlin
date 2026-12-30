@@ -546,7 +546,7 @@ internal class ReaderLyricsViewModel(
     private fun seek(position: Long) {
         val recording = active?.recording ?: return
         val clamped = position.coerceIn(recording.startMilliseconds, recording.endMilliseconds)
-        _state.update { it.copy(seekCount = it.seekCount + 1) }
+        _state.update { it.copy(seekCount = it.seekCount + 1, isReadAlongSuspended = false) }
         if (isOwner) transport.seek(ownerId, clamped)
         moveTo(clamped, transport.state.value)
     }
@@ -706,8 +706,13 @@ internal class ReaderLyricsViewModel(
         }
     }
 
+    /** Whether this phase and [other] are both an audio drawer session on the same chapter and version. */
     private fun ReaderLyricsPhase.isSameSessionChapterAs(other: ReaderLyricsPhase): Boolean =
-        this is ReaderLyricsPhase.Active && other is ReaderLyricsPhase.Active && reference == other.reference
+        this is ReaderLyricsPhase.Active &&
+            other is ReaderLyricsPhase.Active &&
+            presentation == AudioPresentation.Drawer &&
+            other.presentation == AudioPresentation.Drawer &&
+            reference == other.reference
 
     private fun showsPauseFor(
         phase: ReaderLyricsPhase,
@@ -792,7 +797,7 @@ internal class ReaderLyricsViewModel(
      * @property seekCount How many times the listener moved playback by the scrubber or a verse step. It only grows,
      *     so a change means a jump rather than playback moving on.
      * @property isReadAlongSuspended Whether the reader scrolled or jumped away from the narrated verse, so the text no
-     *     longer follows it. Another chapter or version and the end of the session clear it.
+     *     longer follows it. A seek, another chapter or version, a move to Lyrics, and the end of the session clear it.
      */
     data class State(
         val phase: ReaderLyricsPhase = ReaderLyricsPhase.Idle(Availability.Checking()),
